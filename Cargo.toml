@@ -4,6 +4,7 @@ members = [
     "crates/rookbin",
     "crates/rookcc",
     "crates/rookcc-ffi",
+    "crates/rookcc-wasm",
 ]
 
 [workspace.package]
