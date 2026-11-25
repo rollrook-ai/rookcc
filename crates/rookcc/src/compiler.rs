@@ -2,10 +2,11 @@ use crate::ast::Program;
 use crate::checker::Checker;
 use crate::diagnostic::{Code, Diagnostic};
 use crate::lexer::Lexer;
+use crate::lower::Lowerer;
 use crate::parser::Parser;
 use crate::source::SourceFile;
 use crate::tasks::TaskTable;
-use rookbin::{Position, Span};
+use rookbin::{Position, Rookbin, Span};
 
 /// What checking a program found: its syntax tree and every diagnostic, in source order.
 #[derive(Debug, Clone)]
@@ -14,6 +15,15 @@ pub struct Analysis {
     pub program: Program,
     /// Every diagnostic, in the order of where they are.
     pub list_diagnostics: Vec<Diagnostic>,
+}
+
+/// What building a program gave: what checking it found, and the rookbin when nothing refused it.
+#[derive(Debug, Clone)]
+pub struct Build {
+    /// What checking the program found.
+    pub analysis: Analysis,
+    /// The compiled program; `None` when a diagnostic refused it.
+    pub rookbin: Option<Rookbin>,
 }
 
 /// The compiler's passes, from source to diagnostics and rookbin.
@@ -56,6 +66,26 @@ impl Compiler {
         Analysis {
             program,
             list_diagnostics,
+        }
+    }
+}
+
+impl Compiler {
+    /// Parse, check and, when nothing refuses it, compile a program.
+    pub fn build(source: &SourceFile) -> Build {
+        let analysis = Compiler::analyse(source);
+        if analysis.has_errors() {
+            return Build {
+                analysis,
+                rookbin: None,
+            };
+        }
+        let mut list_unused = Vec::new();
+        let table = TaskTable::build(&analysis.program, &mut list_unused);
+        let rookbin = Lowerer::new(&analysis.program, &table).lower(source);
+        Build {
+            rookbin: Some(rookbin),
+            analysis,
         }
     }
 }
