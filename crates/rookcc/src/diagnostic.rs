@@ -83,7 +83,7 @@ pub enum Code {
     NotInDefer,
     /// A `return` with a value inside a defer.
     ReturnValueInDefer,
-    /// A reference to a name no variable or constant has here.
+    /// A reference to a name no variable or global has here.
     UnknownName,
     /// A field the value does not have.
     UnknownField,
@@ -91,16 +91,16 @@ pub enum Code {
     NotAList,
     /// `wait` on a name that does not hold a job.
     NotAJob,
-    /// Two constants of one name.
-    DuplicateConstant,
+    /// Two globals of one name.
+    DuplicateGlobal,
     /// A keyword or a built-in name used as a name.
     ReservedName,
     /// `is empty` on a value that is not text or a list.
     EmptyTestNotText,
     /// A reference inside a handler's pattern.
     ReferenceInPattern,
-    /// A reference inside a constant.
-    ReferenceInConstant,
+    /// A reference inside a global.
+    ReferenceInGlobal,
     /// A statement that can never run.
     Unreachable,
     /// A `return` with a value in a handler, which nothing reads.
@@ -147,11 +147,11 @@ impl Code {
             Code::UnknownField => "RL0111",
             Code::NotAList => "RL0112",
             Code::NotAJob => "RL0113",
-            Code::DuplicateConstant => "RL0114",
+            Code::DuplicateGlobal => "RL0114",
             Code::ReservedName => "RL0115",
             Code::EmptyTestNotText => "RL0116",
             Code::ReferenceInPattern => "RL0117",
-            Code::ReferenceInConstant => "RL0118",
+            Code::ReferenceInGlobal => "RL0118",
             Code::Unreachable => "RL0901",
             Code::HandlerReturnValue => "RL0902",
         }

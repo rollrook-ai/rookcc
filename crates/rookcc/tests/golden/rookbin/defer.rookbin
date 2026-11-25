@@ -8,7 +8,7 @@
     "length": 166,
     "text": "task release\n  defer do \"Delete the branch tmp-release.\"\n  defer do \"Tell the user the release is done.\"\n  do \"Cut tmp-release and build it.\"\n  do \"Tag the release.\"\n"
   },
-  "constants": [],
+  "globals": [],
   "rules": [],
   "start": null,
   "handlers": [],

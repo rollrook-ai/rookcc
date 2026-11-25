@@ -12,8 +12,8 @@ pub struct Scopes<B: Clone> {
 pub enum Resolution<B> {
     /// A variable of the task or handler.
     Variable(B),
-    /// A constant of the program, by its index.
-    Constant(usize),
+    /// A global of the program, by its index.
+    Global(usize),
     /// `error`, what a task ended with.
     Error,
     /// `agent`, the facts about the agent.
@@ -58,21 +58,21 @@ impl<B: Clone> Scopes<B> {
             .find_map(|scope| scope.get(name))
     }
 
-    /// What a name is: a variable, else a constant, else a built-in name.
+    /// What a name is: a variable, else a global, else a built-in name.
     ///
     /// # Arguments
     ///
-    /// * `map_constants` - the program's constants, by name, with their index
+    /// * `map_globals` - the program's globals, by name, with their index
     pub fn resolve(
         &self,
         name: &str,
-        map_constants: &BTreeMap<String, usize>,
+        map_globals: &BTreeMap<String, usize>,
     ) -> Option<Resolution<B>> {
         if let Some(binding) = self.variable(name) {
             return Some(Resolution::Variable(binding.clone()));
         }
-        if let Some(index) = map_constants.get(name) {
-            return Some(Resolution::Constant(*index));
+        if let Some(index) = map_globals.get(name) {
+            return Some(Resolution::Global(*index));
         }
         match name {
             Self::SCOPE_ERROR_NAME => Some(Resolution::Error),

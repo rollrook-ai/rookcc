@@ -8,7 +8,7 @@
     "length": 175,
     "text": "task review\n  for file in ask list \"Which files changed?\"\n    if file contains \"vendor/\"\n      continue\n    if file contains \"migrations/\"\n      break\n    do \"Review {file}.\"\n"
   },
-  "constants": [],
+  "globals": [],
   "rules": [],
   "start": null,
   "handlers": [],

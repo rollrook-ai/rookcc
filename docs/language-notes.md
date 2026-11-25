@@ -19,14 +19,14 @@ The docs say a defer holds no `defer`, `fail`, `stop`, `break` or `continue`. ca
 
 ## Names and scope
 
-- **References are checked.** A `{name}` or `{name.field}` in any text, a reference value, and every `wait` name must resolve where it is written: to a variable set earlier in the same block or a block around it, in the same task or handler, then to a constant, then to `error` or `agent`. cawlang.py left these to fail as the program ran.
-- **A task reads only its own variables** and the program's constants, as rook-caw's runtime does (its lookup stops at the task's frame). The example on the site's `inspecting.md` reads `{version}`, set by the task that runs `build`, inside `build`; rookcc refuses it. The page should pass the version some other way, or the language should decide to let a task read its caller's variables.
+- **References are checked.** A `{name}` or `{name.field}` in any text, a reference value, and every `wait` name must resolve where it is written: to a variable set earlier in the same block or a block around it, in the same task or handler, then to a global, then to `error` or `agent`. cawlang.py left these to fail as the program ran.
+- **A task reads only its own variables** and the program's globals, as rook-caw's runtime does (its lookup stops at the task's frame). The example on the site's `inspecting.md` reads `{version}`, set by the task that runs `build`, inside `build`; rookcc refuses it. The page should pass the version some other way, or the language should decide to let a task read its caller's variables.
 - A variable lasts from its `let` to the end of its block; a `let` inside an `if` body is gone after it. A second `let` of a name in an inner block shadows the outer one for that block; in the same block it replaces it.
 - **Fields** are checked against the value's kind: a command result has `ok`, `out` and `code`; a job `result` and `error`; text, lists and answers have none. A job read with no field is its result.
 - `agent.model` and `agent.harness` are built in (the site's overview tests `agent.model`); the runtime supplies them. `agent` with no field, or another field, is refused.
-- **Keywords are reserved**: no task, variable or constant may be named one of the 34 keywords, and no variable or constant may be named `error` or `agent`. cawlang.py accepted `let in = "1"`.
-- Constants cannot be set twice, and a constant's text names nothing: `{x}` in a constant is refused (RL0118), as rook-caw never filled it in. A handler's pattern names nothing either (RL0117).
-- Rules, top-level and task rules, may name constants and `agent`, filled in as the rule is told.
+- **Keywords are reserved**: no task, variable or global may be named one of the 34 keywords, and no variable or global may be named `error` or `agent`. cawlang.py accepted `let in = "1"`.
+- Globals cannot be set twice, and a global's text names nothing: `{x}` in a global is refused (RL0118), as rook-caw never filled it in. A handler's pattern names nothing either (RL0117).
+- Rules, top-level and task rules, may name globals and `agent`, filled in as the rule is told.
 
 ## Values and conditions
 

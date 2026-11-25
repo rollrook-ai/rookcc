@@ -45,8 +45,8 @@ impl Place {
 pub struct Checker<'p, 'd> {
     program: &'p Program,
     table: &'d TaskTable<'p>,
-    map_constants: BTreeMap<String, usize>,
-    map_constant_kinds: BTreeMap<String, ValueKind>,
+    map_globals: BTreeMap<String, usize>,
+    map_global_kinds: BTreeMap<String, ValueKind>,
     scopes: Scopes<Binding>,
     place: Place,
     list_diagnostics: &'d mut Vec<Diagnostic>,
@@ -65,8 +65,8 @@ impl<'p, 'd> Checker<'p, 'd> {
         Checker {
             program,
             table,
-            map_constants: BTreeMap::new(),
-            map_constant_kinds: BTreeMap::new(),
+            map_globals: BTreeMap::new(),
+            map_global_kinds: BTreeMap::new(),
             scopes: Scopes::new(),
             place: Place::FUNCTION_TOP,
             list_diagnostics,
@@ -108,7 +108,7 @@ impl<'p, 'd> Checker<'p, 'd> {
         let mut start: Option<Span> = None;
         for item in &self.program.list_items {
             match item {
-                Item::Constant(constant) => self.constant(constant),
+                Item::Global(global) => self.global(global),
                 Item::Start(start_item) => {
                     if let Some(first) = start {
                         self.report(
@@ -160,10 +160,10 @@ impl<'p, 'd> Checker<'p, 'd> {
         }
     }
 
-    fn constant(&mut self, constant: &crate::ast::Constant) {
-        let name = &constant.name;
-        self.reserved(name, "constant");
-        let (kind, list_texts): (ValueKind, Vec<&Text>) = match &constant.value {
+    fn global(&mut self, global: &crate::ast::Global) {
+        let name = &global.name;
+        self.reserved(name, "global");
+        let (kind, list_texts): (ValueKind, Vec<&Text>) = match &global.value {
             Value::List { list_items, .. } => (ValueKind::List, list_items.iter().collect()),
             Value::Text(text) => (ValueKind::Text, vec![text]),
             _ => (ValueKind::Text, Vec::new()),
@@ -172,37 +172,37 @@ impl<'p, 'd> Checker<'p, 'd> {
             for reference in text.references() {
                 self.report(
                     Diagnostic::new(
-                        Code::ReferenceInConstant,
+                        Code::ReferenceInGlobal,
                         reference.span,
-                        "a constant's text is fixed: it cannot name a variable or a constant",
+                        "a global's text is fixed: it cannot name a variable or a global",
                     )
                     .with_note("write \\{ or \\} for a brace itself"),
                 );
             }
         }
-        if let Some(first) = self.map_constants.get(&name.name) {
-            let first_line = self.constant_span(*first).map_or(0, |span| span.start.line);
+        if let Some(first) = self.map_globals.get(&name.name) {
+            let first_line = self.global_span(*first).map_or(0, |span| span.start.line);
             self.report(
                 Diagnostic::new(
-                    Code::DuplicateConstant,
+                    Code::DuplicateGlobal,
                     name.span,
-                    format!("constant {} is set twice", name.name),
+                    format!("global {} is set twice", name.name),
                 )
                 .with_note(format!("it is first set at line {first_line}")),
             );
             return;
         }
-        let index = self.map_constants.len();
-        self.map_constants.insert(name.name.clone(), index);
-        self.map_constant_kinds.insert(name.name.clone(), kind);
+        let index = self.map_globals.len();
+        self.map_globals.insert(name.name.clone(), index);
+        self.map_global_kinds.insert(name.name.clone(), kind);
     }
 
-    fn constant_span(&self, index: usize) -> Option<Span> {
+    fn global_span(&self, index: usize) -> Option<Span> {
         self.program
             .list_items
             .iter()
             .filter_map(|item| match item {
-                Item::Constant(constant) => Some(constant.span),
+                Item::Global(global) => Some(global.span),
                 _ => None,
             })
             .nth(index)
@@ -229,7 +229,7 @@ impl<'p, 'd> Checker<'p, 'd> {
         self.block(&handler.body);
     }
 
-    /// A text read with no variable in scope: a rule's, which names only constants and the agent.
+    /// A text read with no variable in scope: a rule's, which names only globals and the agent.
     fn fixed_text(&mut self, text: &Text) {
         let saved = std::mem::take(&mut self.scopes);
         self.text(text);
@@ -332,7 +332,7 @@ impl<'p, 'd> Checker<'p, 'd> {
                             format!("for walks a list, and this is {}", Self::kind_name(kind)),
                         )
                         .with_note(
-                            "walk a list literal, a list constant, or the answer to an ask list",
+                            "walk a list literal, a list global, or the answer to an ask list",
                         ),
                     );
                 }
@@ -579,13 +579,13 @@ impl<'p, 'd> Checker<'p, 'd> {
     /// Check a reference, returning the kind of the value it reads when it is known.
     fn reference(&mut self, reference: &Reference) -> Option<ValueKind> {
         let name = &reference.name;
-        let Some(resolution) = self.scopes.resolve(&name.name, &self.map_constants) else {
+        let Some(resolution) = self.scopes.resolve(&name.name, &self.map_globals) else {
             self.unknown_name(reference);
             return None;
         };
         let kind = match resolution {
             Resolution::Variable(binding) => binding.kind?,
-            Resolution::Constant(_) => *self.map_constant_kinds.get(&name.name)?,
+            Resolution::Global(_) => *self.map_global_kinds.get(&name.name)?,
             Resolution::Error => ValueKind::Text,
             Resolution::Agent => {
                 let Some(field) = &reference.field else {
@@ -637,23 +637,23 @@ impl<'p, 'd> Checker<'p, 'd> {
         let mut diagnostic = Diagnostic::new(
             Code::UnknownName,
             reference.span,
-            format!("no variable or constant named {name} here"),
+            format!("no variable or global named {name} here"),
         )
         .with_label("not set here");
         let mut list_candidates = self.scopes.names();
-        list_candidates.extend(self.map_constants.keys().cloned());
+        list_candidates.extend(self.map_globals.keys().cloned());
         list_candidates.push(Scopes::<Binding>::SCOPE_ERROR_NAME.to_string());
         let list_owners = self.tasks_setting(name);
         if let Some(near) = Self::closest(name, &list_candidates) {
             diagnostic = diagnostic.with_note(format!("did you mean {near}?"));
         } else if !list_owners.is_empty() {
             diagnostic = diagnostic.with_note(format!(
-                "{name} is set in task {}, and a task reads only its own variables and the program's constants",
+                "{name} is set in task {}, and a task reads only its own variables and the program's globals",
                 list_owners.join(", ")
             ));
         } else {
             diagnostic = diagnostic.with_note(
-                "a variable is read from its let to the end of its block; a task reads only its own variables and the program's constants",
+                "a variable is read from its let to the end of its block; a task reads only its own variables and the program's globals",
             );
         }
         self.report(diagnostic);

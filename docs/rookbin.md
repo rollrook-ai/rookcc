@@ -10,7 +10,7 @@ rookbin is what rookcc compiles a RookLang program to, what rookrt runs and what
   "version": 1,
   "compiler": "rookcc 0.1.0",
   "source": { "name": "release.rook", "hash": "sha256:…", "length": 412, "text": "…" },
-  "constants": [ … ],
+  "globals": [ … ],
   "rules": [ … ],
   "start": { "function": 0, "span": … },
   "handlers": [ … ],
@@ -25,7 +25,7 @@ rookbin is what rookcc compiles a RookLang program to, what rookrt runs and what
 | `version` | `1`. A reader refuses any other version (`Rookbin::from_json`); a change a version-1 reader would misread bumps it |
 | `compiler` | the compiler that wrote it |
 | `source` | the source: its file name (`null` for source from a string), `sha256:` and the SHA-256 of its UTF-8 bytes, its length in bytes, and the text itself, so a debugger can show lines without fetching the playbook |
-| `constants` | the top-level `let`s, in order; a `ConstantId` is an index here |
+| `globals` | the top-level `let`s, in order; a `GlobalId` is an index here |
 | `rules` | the top-level `rule`s, in order |
 | `start` | the task `start` names, or `null` |
 | `handlers` | the `on` handlers, in the order written |
@@ -34,11 +34,11 @@ rookbin is what rookcc compiles a RookLang program to, what rookrt runs and what
 
 A **span** everywhere is `{"start": {"line", "column", "offset"}, "end": {…}}`: lines and columns from 1, columns counted in characters (Unicode scalar values), byte offsets from 0, `end` just past the last character.
 
-## Constants, rules, start and handlers
+## Globals, rules, start and handlers
 
-A constant is `{"name", "value", "span"}` with `value` either `{"kind": "text", "text": "…"}` or `{"kind": "list", "items": ["…"]}`. A constant's text is fixed: it names no variable.
+A global is `{"name", "value", "span"}` with `value` either `{"kind": "text", "text": "…"}` or `{"kind": "list", "items": ["…"]}`. A global's text is fixed: it names no variable.
 
-A rule is `{"text": <template>, "span"}`. Its template reads only constants and `agent` (below), and is filled in each time the rule is told.
+A rule is `{"text": <template>, "span"}`. Its template reads only globals and `agent` (below), and is filled in each time the rule is told.
 
 A handler is `{"event", "pattern", "function", "span"}`. `event` is `start`, `edit`, `command`, `prompt` or `idle`. `pattern` is the glob a path (`edit`, `*` within a directory, `**` across them) or a command (`command`, `*` anything) must match, the text a prompt must contain (`prompt`), or `null`. `function` is the handler's function, which begins by testing the handler's `if`, if it has one.
 
@@ -94,7 +94,7 @@ An **operand** is a value an instruction reads:
 | `{"kind": "list", "items": [<template>, …]}` | a list, each item filled in |
 | `{"kind": "slot", "slot": n}` | the slot's value |
 | `{"kind": "slot", "slot": n, "field": f}` | a field: `ok` (an answer), `out`, `code` of a command result; `result`, `error` of a job |
-| `{"kind": "constant", "constant": n}` | a constant |
+| `{"kind": "global", "global": n}` | a global |
 | `{"kind": "error"}` | the frame's error |
 | `{"kind": "agent", "field": "model" \| "harness"}` | a fact about the agent the run is in, from the harness |
 

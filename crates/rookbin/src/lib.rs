@@ -10,12 +10,12 @@ mod span;
 
 pub use error::RookbinError;
 pub use instruction::{
-    AgentField, AskForm, ConstantId, Field, FunctionId, Instruction, InstructionId, Op, Operand,
+    AgentField, AskForm, Field, FunctionId, GlobalId, Instruction, InstructionId, Op, Operand,
     Part, RegionId, Slot, StatementId, Template, Test,
 };
 pub use program::{
-    Constant, ConstantValue, Event, Function, FunctionKind, Handler, Region, Rookbin, Rule,
-    SourceInfo, Start,
+    Event, Function, FunctionKind, Global, GlobalValue, Handler, Region, Rookbin, Rule, SourceInfo,
+    Start,
 };
 pub use source_map::{
     FunctionSourceMap, InstructionSource, Local, RegionSource, SourceMap, StatementInfo,

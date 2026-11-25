@@ -15,9 +15,9 @@ pub struct Rookbin {
     pub compiler: String,
     /// The source the program was compiled from.
     pub source: SourceInfo,
-    /// The program's constants, set by `let` at the top level.
-    #[serde(rename = "constants")]
-    pub list_constants: Vec<Constant>,
+    /// The program's globals, set by `let` at the top level.
+    #[serde(rename = "globals")]
+    pub list_globals: Vec<Global>,
     /// The program's standing rules, told to the agent once a session.
     #[serde(rename = "rules")]
     pub list_rules: Vec<Rule>,
@@ -46,21 +46,21 @@ pub struct SourceInfo {
     pub text: String,
 }
 
-/// A constant of the program.
+/// A global of the program.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Constant {
+pub struct Global {
     /// Its name.
     pub name: String,
     /// Its value.
-    pub value: ConstantValue,
+    pub value: GlobalValue,
     /// Where it is written.
     pub span: Span,
 }
 
-/// The value of a constant: fixed text, or a fixed list of text.
+/// The value of a global: fixed text, or a fixed list of text.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
-pub enum ConstantValue {
+pub enum GlobalValue {
     /// Text.
     Text {
         /// The text.
@@ -77,7 +77,7 @@ pub enum ConstantValue {
 /// A standing rule.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Rule {
-    /// The rule, filled in from the program's constants as it is told.
+    /// The rule, filled in from the program's globals as it is told.
     pub text: Template,
     /// Where it is written.
     pub span: Span,

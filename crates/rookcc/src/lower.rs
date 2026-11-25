@@ -7,7 +7,7 @@ use crate::scope::{Resolution, Scopes};
 use crate::source::SourceFile;
 use crate::tasks::TaskTable;
 use rookbin::{
-    Constant, ConstantId, ConstantValue, Function, FunctionId, FunctionKind, FunctionSourceMap,
+    Function, FunctionId, FunctionKind, FunctionSourceMap, Global, GlobalId, GlobalValue,
     Instruction, InstructionId, InstructionSource, Local, Op, Operand, Part, Region, RegionId,
     RegionSource, Rookbin, Rule, Slot, SourceInfo, SourceMap, Span, Start, StatementId,
     StatementInfo, Template, Test, ValueKind,
@@ -18,7 +18,7 @@ use std::collections::BTreeMap;
 pub struct Lowerer<'p, 't> {
     program: &'p Program,
     table: &'t TaskTable<'p>,
-    map_constants: BTreeMap<String, usize>,
+    map_globals: BTreeMap<String, usize>,
 }
 
 /// What the lowering keeps of a variable: its slot, the kind of value in it, and its debug entry.
@@ -79,19 +79,17 @@ struct FunctionBuilder<'p, 'l> {
 impl<'p, 't> Lowerer<'p, 't> {
     /// A lowering of a checked program whose tasks are numbered.
     pub fn new(program: &'p Program, table: &'t TaskTable<'p>) -> Lowerer<'p, 't> {
-        let mut map_constants = BTreeMap::new();
+        let mut map_globals = BTreeMap::new();
         for item in &program.list_items {
-            if let Item::Constant(constant) = item {
-                let index = map_constants.len();
-                map_constants
-                    .entry(constant.name.name.clone())
-                    .or_insert(index);
+            if let Item::Global(global) = item {
+                let index = map_globals.len();
+                map_globals.entry(global.name.name.clone()).or_insert(index);
             }
         }
         Lowerer {
             program,
             table,
-            map_constants,
+            map_globals,
         }
     }
 
@@ -147,25 +145,25 @@ impl<'p, 't> Lowerer<'p, 't> {
                 });
             }
         }
-        let mut list_constants = Vec::new();
+        let mut list_globals = Vec::new();
         let mut list_rules = Vec::new();
         let mut start = None;
         for item in &self.program.list_items {
             match item {
-                Item::Constant(constant) => list_constants.push(Constant {
-                    name: constant.name.name.clone(),
-                    value: match &constant.value {
-                        Value::List { list_items, .. } => ConstantValue::List {
+                Item::Global(global) => list_globals.push(Global {
+                    name: global.name.name.clone(),
+                    value: match &global.value {
+                        Value::List { list_items, .. } => GlobalValue::List {
                             list_items: list_items.iter().map(Text::plain).collect(),
                         },
-                        other => ConstantValue::Text {
+                        other => GlobalValue::Text {
                             text: match other {
                                 Value::Text(text) => text.plain(),
                                 _ => String::new(),
                             },
                         },
                     },
-                    span: constant.span,
+                    span: global.span,
                 }),
                 Item::Rule(rule) => list_rules.push(Rule {
                     text: self.fixed_template(&rule.text),
@@ -193,7 +191,7 @@ impl<'p, 't> Lowerer<'p, 't> {
                 length: source.text().len(),
                 text: source.text().to_string(),
             },
-            list_constants,
+            list_globals,
             list_rules,
             start,
             list_handlers,
@@ -222,7 +220,7 @@ impl<'p, 't> Lowerer<'p, 't> {
         }
     }
 
-    /// A rule's text, which reads only the program's constants and the agent.
+    /// A rule's text, which reads only the program's globals and the agent.
     fn fixed_template(&self, text: &Text) -> Template {
         self.template(text, &Scopes::new())
     }
@@ -243,15 +241,15 @@ impl<'p, 't> Lowerer<'p, 't> {
     /// The operand a checked reference reads.
     fn reference(&self, reference: &Reference, scopes: &Scopes<SlotBinding>) -> Operand {
         let field_name = reference.field.as_ref().map(|field| field.name.as_str());
-        match scopes.resolve(&reference.name.name, &self.map_constants) {
+        match scopes.resolve(&reference.name.name, &self.map_globals) {
             Some(Resolution::Variable(binding)) => Operand::Slot {
                 slot: binding.slot,
                 field: field_name
                     .and_then(|name| Checker::field_of(binding.kind, name))
                     .map(|(field, _)| field),
             },
-            Some(Resolution::Constant(index)) => Operand::Constant {
-                constant: ConstantId(index),
+            Some(Resolution::Global(index)) => Operand::Global {
+                global: GlobalId(index),
             },
             Some(Resolution::Agent) => match field_name.and_then(Checker::agent_field) {
                 Some(field) => Operand::Agent { field },
@@ -264,9 +262,9 @@ impl<'p, 't> Lowerer<'p, 't> {
     /// The kind of value a checked reference reads.
     fn reference_kind(&self, reference: &Reference, scopes: &Scopes<SlotBinding>) -> ValueKind {
         let field_name = reference.field.as_ref().map(|field| field.name.as_str());
-        let kind = match scopes.resolve(&reference.name.name, &self.map_constants) {
+        let kind = match scopes.resolve(&reference.name.name, &self.map_globals) {
             Some(Resolution::Variable(binding)) => binding.kind,
-            Some(Resolution::Constant(index)) => self.constant_kind(index),
+            Some(Resolution::Global(index)) => self.global_kind(index),
             Some(Resolution::Error | Resolution::Agent) | None => ValueKind::Text,
         };
         field_name
@@ -274,17 +272,17 @@ impl<'p, 't> Lowerer<'p, 't> {
             .map_or(kind, |(_, field_kind)| field_kind)
     }
 
-    fn constant_kind(&self, index: usize) -> ValueKind {
+    fn global_kind(&self, index: usize) -> ValueKind {
         let is_list = self
             .program
             .list_items
             .iter()
             .filter_map(|item| match item {
-                Item::Constant(constant) => Some(constant),
+                Item::Global(global) => Some(global),
                 _ => None,
             })
             .nth(index)
-            .is_some_and(|constant| matches!(constant.value, Value::List { .. }));
+            .is_some_and(|global| matches!(global.value, Value::List { .. }));
         if is_list {
             ValueKind::List
         } else {

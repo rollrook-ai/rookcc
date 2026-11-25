@@ -36,15 +36,15 @@ Every diagnostic carries a stable code: `RL00xx` for what does not parse, `RL01x
 | `RL0107` | error | `break` or `continue` outside a loop. |
 | `RL0108` | error | A statement a defer cannot hold. |
 | `RL0109` | error | A `return` with a value inside a defer. |
-| `RL0110` | error | A reference to a name no variable or constant has here. |
+| `RL0110` | error | A reference to a name no variable or global has here. |
 | `RL0111` | error | A field the value does not have. |
 | `RL0112` | error | `for` over a value that is not a list. |
 | `RL0113` | error | `wait` on a name that does not hold a job. |
-| `RL0114` | error | Two constants of one name. |
+| `RL0114` | error | Two globals of one name. |
 | `RL0115` | error | A keyword or a built-in name used as a name. |
 | `RL0116` | error | `is empty` on a value that is not text or a list. |
 | `RL0117` | error | A reference inside a handler's pattern. |
-| `RL0118` | error | A reference inside a constant. |
+| `RL0118` | error | A reference inside a global. |
 | `RL0901` | warning | A statement that can never run. |
 | `RL0902` | warning | A `return` with a value in a handler, which nothing reads. |
 
@@ -64,7 +64,7 @@ Human output, on stderr, follows rustc: `error[RL0110]: message`, the file, line
     {
       "code": "RL0110",
       "severity": "error",
-      "message": "no variable or constant named vrsion here",
+      "message": "no variable or global named vrsion here",
       "span": { "start": { "line": 6, "column": 21, "offset": 142 }, "end": { "line": 6, "column": 29, "offset": 150 } },
       "label": "not set here",
       "notes": ["did you mean version?"]

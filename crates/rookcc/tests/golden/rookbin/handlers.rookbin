@@ -8,7 +8,7 @@
     "length": 504,
     "text": "let repo = \"web-app\"\nrule \"Never force-push {repo}.\"\n\non edit \"src/**\" if sh \"test -f marker\"\n  let check = sh \"make lint\"\n  if not check.ok\n    do \"Lint failed:\\n{check.out}\"\n\non prompt \"ship\"\n  run ship\n\ntask ship\n  rule \"Never tag on a dirty tree.\"\n  task check\n    do \"Run every test.\"\n  while ask \"Is any test still failing?\" max 5\n    run check\n  if agent.model contains \"opus\" and not (sh \"git status --porcelain\" contains \"M\")\n    do \"Tag {repo}.\"\n  else\n    fail \"the tree is dirty\"\n\nstart ship\n"
   },
-  "constants": [
+  "globals": [
     {
       "name": "repo",
       "value": {
@@ -37,8 +37,8 @@
         },
         {
           "ref": {
-            "kind": "constant",
-            "constant": 0
+            "kind": "global",
+            "global": 0
           }
         },
         {
@@ -244,8 +244,8 @@
             },
             {
               "ref": {
-                "kind": "constant",
-                "constant": 0
+                "kind": "global",
+                "global": 0
               }
             },
             {

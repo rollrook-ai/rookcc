@@ -20,10 +20,10 @@ pub struct Slot(pub usize);
 #[serde(transparent)]
 pub struct RegionId(pub usize);
 
-/// The index of a constant in the program's `constants`.
+/// The index of a global in the program's `globals`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
-pub struct ConstantId(pub usize);
+pub struct GlobalId(pub usize);
 
 /// The index of a statement in its function's source map.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -199,10 +199,10 @@ pub enum Operand {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         field: Option<Field>,
     },
-    /// A constant of the program.
-    Constant {
-        /// The constant.
-        constant: ConstantId,
+    /// A global of the program.
+    Global {
+        /// The global.
+        global: GlobalId,
     },
     /// The frame's `error`: empty until a task it ran fails, or, in a defer, why the frame ended.
     Error,
@@ -394,20 +394,20 @@ impl Operand {
                 }
             }
             Operand::Slot { slot, .. } => list_slots.push(*slot),
-            Operand::Constant { .. } | Operand::Error | Operand::Agent { .. } => {}
+            Operand::Global { .. } | Operand::Error | Operand::Agent { .. } => {}
         }
     }
 
-    /// The constants this operand reads.
-    pub fn collect_constants(&self, list_constants: &mut Vec<ConstantId>) {
+    /// The globals this operand reads.
+    pub fn collect_globals(&self, list_globals: &mut Vec<GlobalId>) {
         match self {
-            Operand::Text { text } => text.collect_constants(list_constants),
+            Operand::Text { text } => text.collect_globals(list_globals),
             Operand::List { list_items } => {
                 for item in list_items {
-                    item.collect_constants(list_constants);
+                    item.collect_globals(list_globals);
                 }
             }
-            Operand::Constant { constant } => list_constants.push(*constant),
+            Operand::Global { global } => list_globals.push(*global),
             Operand::Slot { .. } | Operand::Error | Operand::Agent { .. } => {}
         }
     }
@@ -430,11 +430,11 @@ impl Template {
         }
     }
 
-    /// Add the constants the template's references read to a list.
-    pub fn collect_constants(&self, list_constants: &mut Vec<ConstantId>) {
+    /// Add the globals the template's references read to a list.
+    pub fn collect_globals(&self, list_globals: &mut Vec<GlobalId>) {
         for part in &self.list_parts {
             if let Part::Ref(operand) = part {
-                operand.collect_constants(list_constants);
+                operand.collect_globals(list_globals);
             }
         }
     }

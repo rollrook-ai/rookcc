@@ -1,4 +1,4 @@
-error[RL0110]: no variable or constant named vrsion here
+error[RL0110]: no variable or global named vrsion here
  --> names.rook:6:21
   |
 6 |   do "Tag {repo} as {vrsion}."
@@ -20,7 +20,7 @@ error[RL0112]: for walks a list, and this is a command result
 8 |   for file in tests
   |               ^^^^^
   |
-  = note: walk a list literal, a list constant, or the answer to an ask list
+  = note: walk a list literal, a list global, or the answer to an ask list
 
 error[RL0113]: wait waits for a job, and tests is a command result
   --> names.rook:10:8

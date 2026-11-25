@@ -8,7 +8,7 @@
     "length": 207,
     "text": "task ship\n  let tests = async run tests\n  do \"Write the changelog while the tests run.\"\n  wait tests\n  do \"Tell the user the tests say: {tests.result}\"\n\ntask tests\n  do \"Run every test.\"\n  return \"all pass\"\n"
   },
-  "constants": [],
+  "globals": [],
   "rules": [],
   "start": null,
   "handlers": [],

@@ -22,7 +22,7 @@ pub enum Item {
     /// `start <name>`.
     Start(StartItem),
     /// `let <name> = <text or list>`.
-    Constant(Constant),
+    Global(Global),
 }
 
 /// A name as written.
@@ -57,7 +57,7 @@ pub enum TextPart {
     Reference(Reference),
 }
 
-/// A reference to a variable or a constant, or to one of its fields.
+/// A reference to a variable or a global, or to one of its fields.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Reference {
     /// The name.
@@ -126,8 +126,8 @@ pub struct StartItem {
 
 /// `let <name> = <text or list>` at the top level.
 #[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct Constant {
-    /// The constant's name.
+pub struct Global {
+    /// The global's name.
     pub name: Ident,
     /// Its value: a text or a list literal.
     pub value: Value,
@@ -416,7 +416,7 @@ impl Text {
         })
     }
 
-    /// The text with its references written back as `{name}`, for a pattern or a constant that
+    /// The text with its references written back as `{name}`, for a pattern or a global that
     /// takes none.
     pub fn plain(&self) -> String {
         self.list_parts

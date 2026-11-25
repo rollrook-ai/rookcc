@@ -1,5 +1,5 @@
 use crate::ast::{
-    Block, Branch, CompareOp, Condition, Constant, ElseBranch, Handler, Ident, Item, LoopLimit,
+    Block, Branch, CompareOp, Condition, ElseBranch, Global, Handler, Ident, Item, LoopLimit,
     Program, Reference, Rule, StartItem, Statement, StatementKind, Task, Value,
 };
 use crate::cursor::Cursor;
@@ -16,7 +16,7 @@ pub struct Parser<'a> {
 }
 
 impl<'a> Parser<'a> {
-    /// The words RookLang keeps for itself, which no task, variable or constant may be named.
+    /// The words RookLang keeps for itself, which no task, variable or global may be named.
     pub const PARSER_KEYWORDS: [&'static str; 34] = [
         "rule", "on", "task", "start", "let", "do", "ask", "list", "text", "sh", "if", "elif",
         "else", "for", "in", "while", "max", "break", "continue", "run", "stop", "fail", "return",
@@ -99,7 +99,7 @@ impl<'a> Parser<'a> {
                 .map(|handler| Item::Handler(Box::new(handler))),
             "task" => self.task(cursor).map(|task| Item::Task(Box::new(task))),
             "start" => self.start_item(cursor).map(Item::Start),
-            "let" => self.constant(cursor).map(Item::Constant),
+            "let" => self.global(cursor).map(Item::Global),
             other => Err(Diagnostic::new(
                 Code::NotTopLevelStatement,
                 keyword.span,
@@ -144,7 +144,7 @@ impl<'a> Parser<'a> {
         })
     }
 
-    fn constant(&mut self, cursor: &mut Cursor) -> Result<Constant, Diagnostic> {
+    fn global(&mut self, cursor: &mut Cursor) -> Result<Global, Diagnostic> {
         let name = cursor.word("a name")?;
         cursor.symbol(Symbol::Equals)?;
         let value = if cursor.is_at_symbol(Symbol::OpenBracket) {
@@ -164,12 +164,12 @@ impl<'a> Parser<'a> {
                 None => cursor.missing("a quoted text or a list"),
             };
             return Err(diagnostic.with_note(
-                "a constant at the top level is a text or a list; set other values inside a task",
+                "a global at the top level is a text or a list; set other values inside a task",
             ));
         };
         cursor.end()?;
         self.no_body(cursor.body());
-        Ok(Constant {
+        Ok(Global {
             name,
             value,
             span: cursor.line_span(),
