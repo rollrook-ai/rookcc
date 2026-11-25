@@ -1,0 +1,13 @@
+task release
+  defer
+    stop
+  defer
+    for branch in ["a", "b"]
+      break
+    return "done"
+  for branch in ["a", "b"]
+    defer
+      continue
+  do "Tag the release."
+  stop
+  do "Never."

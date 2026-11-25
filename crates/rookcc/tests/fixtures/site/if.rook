@@ -1,0 +1,7 @@
+task ship
+  if ask "Do all the tests pass?"
+    do "Open a pull request."
+  elif ask "Are the failures flaky?"
+    do "Re-run the failing tests."
+  else
+    do "Fix the failing tests."

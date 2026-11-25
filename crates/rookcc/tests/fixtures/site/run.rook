@@ -1,0 +1,6 @@
+task release
+  run check
+  do "Tag the release."
+
+task check
+  do "Run every test."

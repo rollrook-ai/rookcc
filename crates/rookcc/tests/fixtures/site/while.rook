@@ -1,0 +1,3 @@
+task green
+  while ask "Is any test still failing?" max 5
+    do "Fix the next failing test."

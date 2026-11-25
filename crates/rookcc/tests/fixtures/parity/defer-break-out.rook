@@ -1,0 +1,5 @@
+task a
+  for i in ["1"]
+    defer
+      break
+  do "x"

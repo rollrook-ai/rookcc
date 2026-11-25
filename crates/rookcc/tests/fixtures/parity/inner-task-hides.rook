@@ -1,0 +1,6 @@
+task release
+  task check
+    do "x"
+  run check
+task check
+  do "y"

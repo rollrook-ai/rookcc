@@ -1,0 +1,5 @@
+task release
+  let version = "2.4"
+  do "Cut tmp-release and build it."
+  if ask "Do the tests pass?"
+    do "Tag the release."

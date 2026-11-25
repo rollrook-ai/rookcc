@@ -1,0 +1,94 @@
+{
+  "format": "rookcc-diagnostics",
+  "version": 1,
+  "file": "defer.rook",
+  "ok": false,
+  "error_count": 3,
+  "warning_count": 1,
+  "diagnostics": [
+    {
+      "code": "RL0108",
+      "severity": "error",
+      "message": "stop has no place in what a defer runs",
+      "span": {
+        "start": {
+          "line": 3,
+          "column": 5,
+          "offset": 25
+        },
+        "end": {
+          "line": 3,
+          "column": 9,
+          "offset": 29
+        }
+      },
+      "label": null,
+      "notes": [
+        "a defer runs as its task ends, however it ends; it cannot end it again"
+      ]
+    },
+    {
+      "code": "RL0109",
+      "severity": "error",
+      "message": "a defer cannot change what its task returns",
+      "span": {
+        "start": {
+          "line": 7,
+          "column": 12,
+          "offset": 90
+        },
+        "end": {
+          "line": 7,
+          "column": 18,
+          "offset": 96
+        }
+      },
+      "label": null,
+      "notes": [
+        "return with no value ends the defer"
+      ]
+    },
+    {
+      "code": "RL0108",
+      "severity": "error",
+      "message": "continue cannot leave the defer it is in",
+      "span": {
+        "start": {
+          "line": 10,
+          "column": 7,
+          "offset": 140
+        },
+        "end": {
+          "line": 10,
+          "column": 15,
+          "offset": 148
+        }
+      },
+      "label": null,
+      "notes": [
+        "a defer may break or continue only a loop inside it"
+      ]
+    },
+    {
+      "code": "RL0901",
+      "severity": "warning",
+      "message": "this statement never runs",
+      "span": {
+        "start": {
+          "line": 13,
+          "column": 3,
+          "offset": 182
+        },
+        "end": {
+          "line": 13,
+          "column": 14,
+          "offset": 193
+        }
+      },
+      "label": null,
+      "notes": [
+        "it follows the stop at line 12, which leaves the block"
+      ]
+    }
+  ]
+}

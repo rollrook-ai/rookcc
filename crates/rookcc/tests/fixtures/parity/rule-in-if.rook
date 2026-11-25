@@ -1,0 +1,4 @@
+task a
+  if true
+    rule "x"
+  do "y"

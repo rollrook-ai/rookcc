@@ -1,0 +1,3 @@
+task a
+  defer fail "no"
+  do "x"

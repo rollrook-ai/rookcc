@@ -1,0 +1,3 @@
+task notes
+  let log = sh "git log --oneline"
+  do "Write the notes from {log.out}."

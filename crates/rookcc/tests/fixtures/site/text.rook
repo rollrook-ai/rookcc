@@ -1,0 +1,3 @@
+task release
+  let version = "2.4.0"
+  do "Tag release {version} and push the tag."

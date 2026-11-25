@@ -1,0 +1,3 @@
+task a
+  for item in "not a list"
+    do "{item}"

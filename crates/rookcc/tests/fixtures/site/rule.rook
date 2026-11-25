@@ -1,0 +1,4 @@
+task release
+  rule "Never tag on a dirty tree."
+  do "Commit the changelog."
+  do "Tag the release."

@@ -1,0 +1,5 @@
+let repo = "web-app"
+
+task release
+  let version = ask text "Which version is this release?"
+  do "Tag {repo} as {version} and push the tag."

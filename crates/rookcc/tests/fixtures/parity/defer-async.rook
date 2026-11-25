@@ -1,0 +1,4 @@
+task a
+  defer
+    let j = async run a
+  do "x"

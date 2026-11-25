@@ -1,0 +1,3 @@
+task a
+  let r = sh "ls"
+  do "{r.output}"

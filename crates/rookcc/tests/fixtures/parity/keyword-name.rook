@@ -1,0 +1,3 @@
+task a
+  let in = "1"
+  do "x"

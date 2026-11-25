@@ -1,0 +1,4 @@
+task release
+  if ask "Did the tests pass?"
+    do "Tag the release."
+  do "Tell the user."

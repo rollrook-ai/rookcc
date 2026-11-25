@@ -1,0 +1,16 @@
+let repo = "web-app"
+
+task release
+  let version = ask text "Which version is this release?"
+  let tests = sh "make test"
+  do "Tag {repo} as {vrsion}."
+  do "The tests printed {tests.output}."
+  for file in tests
+    do "Review {file}."
+  wait tests
+  run chek
+
+task check
+  do "Run every test."
+
+start releas

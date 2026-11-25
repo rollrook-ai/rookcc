@@ -1,0 +1,2 @@
+on edit "src/**"
+  do "Run the tests."

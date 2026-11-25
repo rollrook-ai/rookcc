@@ -1,0 +1,6 @@
+task ship
+  let job = async run check
+  wait job
+  do "{job.result}"
+task check
+  return "ok"

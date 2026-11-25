@@ -1,0 +1,6 @@
+task release
+  let version = ask text "Which version is this?"
+  run build
+
+task build
+  do "Build version {version}."

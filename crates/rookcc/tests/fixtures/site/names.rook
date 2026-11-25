@@ -1,0 +1,3 @@
+task review-pr-42
+  let base_branch = "main"
+  do "Review the pull request against {base_branch}."

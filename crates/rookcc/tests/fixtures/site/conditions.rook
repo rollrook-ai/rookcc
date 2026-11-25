@@ -1,0 +1,4 @@
+task ship
+  let tests = sh "make test"
+  if tests.ok and ask "Are the release notes ready?"
+    do "Deploy the release."

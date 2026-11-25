@@ -1,0 +1,3 @@
+task a
+  if agent.model contains "opus"
+    do "x"

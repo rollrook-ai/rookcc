@@ -1,0 +1,3 @@
+task review
+  if ask "Is the pull request ready?"
+    do "Merge the pull request."

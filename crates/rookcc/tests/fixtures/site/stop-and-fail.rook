@@ -1,0 +1,6 @@
+task release
+  if ask "Is this version already released?"
+    stop
+  if not ask "Do the tests pass?"
+    fail "the tests failed"
+  do "Tag the release."

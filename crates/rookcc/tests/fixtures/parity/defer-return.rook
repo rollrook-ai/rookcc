@@ -1,0 +1,5 @@
+task a
+  defer
+    if error
+      return
+  do "x"

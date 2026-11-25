@@ -1,0 +1,47 @@
+error[RL0110]: no variable or constant named vrsion here
+ --> names.rook:6:21
+  |
+6 |   do "Tag {repo} as {vrsion}."
+  |                     ^^^^^^^^ not set here
+  |
+  = note: did you mean version?
+
+error[RL0111]: tests has no field output
+ --> names.rook:7:32
+  |
+7 |   do "The tests printed {tests.output}."
+  |                                ^^^^^^
+  |
+  = note: a command result has the fields ok, out and code
+
+error[RL0112]: for walks a list, and this is a command result
+ --> names.rook:8:15
+  |
+8 |   for file in tests
+  |               ^^^^^
+  |
+  = note: walk a list literal, a list constant, or the answer to an ask list
+
+error[RL0113]: wait waits for a job, and tests is a command result
+  --> names.rook:10:8
+   |
+10 |   wait tests
+   |        ^^^^^
+   |
+   = note: set the name with let name = async run <task>
+
+error[RL0105]: no such task seen here: chek
+  --> names.rook:11:7
+   |
+11 |   run chek
+   |       ^^^^
+   |
+   = note: did you mean check?
+
+error[RL0104]: no such task at the top level: releas
+  --> names.rook:16:7
+   |
+16 | start releas
+   |       ^^^^^^
+
+error: names.rook refused: 6 errors

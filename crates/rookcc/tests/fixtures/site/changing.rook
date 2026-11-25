@@ -1,0 +1,4 @@
+task release
+  let version = "2.4"
+  if ask "Do the tests pass?"
+    do "Tag version {version}."

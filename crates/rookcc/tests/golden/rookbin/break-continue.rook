@@ -1,0 +1,7 @@
+task review
+  for file in ask list "Which files changed?"
+    if file contains "vendor/"
+      continue
+    if file contains "migrations/"
+      break
+    do "Review {file}."

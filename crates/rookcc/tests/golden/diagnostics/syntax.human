@@ -1,0 +1,57 @@
+error[RL0003]: this text never ends: close it with "
+ --> syntax.rook:1:6
+  |
+1 | rule "unclosed
+  |      ^ the text begins here
+
+error[RL0005]: a brace in text names a variable, as {name} or {name.field}
+ --> syntax.rook:3:11
+  |
+3 |   do "Tag {version" extra
+  |           ^
+  |
+  = note: write \{ or \} for a brace itself
+
+error[RL0012]: unexpected 'extra'
+ --> syntax.rook:3:21
+  |
+3 |   do "Tag {version" extra
+  |                     ^^^^^ the statement ends before this
+
+error[RL0018]: ask list gives no yes or no; set it with let first
+ --> syntax.rook:4:6
+  |
+4 |   if ask list "Which?"
+  |      ^^^^^^^^^^^^^^^^^
+  |
+  = note: let answer = ask list "...", then test the answer
+
+error[RL0010]: this statement needs a body indented under it
+ --> syntax.rook:6:3
+  |
+6 |   elif true
+  |   ^^^^^^^^^
+
+error[RL0002]: indent with spaces, not tabs
+ --> syntax.rook:7:1
+  |
+7 | 	do "tabbed"
+  | ^ a tab
+
+error[RL0014]: not a statement: frobnicate
+ --> syntax.rook:8:3
+  |
+8 |   frobnicate
+  |   ^^^^^^^^^^
+  |
+  = note: statements begin with do, let, if, for, while, run, async, wait, break, continue, stop, fail, return or defer
+
+error[RL0015]: no such event: boom
+ --> syntax.rook:9:4
+  |
+9 | on boom
+  |    ^^^^
+  |
+  = note: the events are start, edit, command, prompt and idle
+
+error: syntax.rook refused: 8 errors

@@ -1,0 +1,4 @@
+task a
+  if true
+    let x = "1"
+  do "{x}"

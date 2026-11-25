@@ -1,0 +1,3 @@
+task review
+  for branch in ["api", "web", "docs"]
+    do "Review the branch {branch}."

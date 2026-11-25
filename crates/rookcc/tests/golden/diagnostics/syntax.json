@@ -1,0 +1,170 @@
+{
+  "format": "rookcc-diagnostics",
+  "version": 1,
+  "file": "syntax.rook",
+  "ok": false,
+  "error_count": 8,
+  "warning_count": 0,
+  "diagnostics": [
+    {
+      "code": "RL0003",
+      "severity": "error",
+      "message": "this text never ends: close it with \"",
+      "span": {
+        "start": {
+          "line": 1,
+          "column": 6,
+          "offset": 5
+        },
+        "end": {
+          "line": 1,
+          "column": 7,
+          "offset": 6
+        }
+      },
+      "label": "the text begins here",
+      "notes": []
+    },
+    {
+      "code": "RL0005",
+      "severity": "error",
+      "message": "a brace in text names a variable, as {name} or {name.field}",
+      "span": {
+        "start": {
+          "line": 3,
+          "column": 11,
+          "offset": 38
+        },
+        "end": {
+          "line": 3,
+          "column": 12,
+          "offset": 39
+        }
+      },
+      "label": null,
+      "notes": [
+        "write \\{ or \\} for a brace itself"
+      ]
+    },
+    {
+      "code": "RL0012",
+      "severity": "error",
+      "message": "unexpected 'extra'",
+      "span": {
+        "start": {
+          "line": 3,
+          "column": 21,
+          "offset": 48
+        },
+        "end": {
+          "line": 3,
+          "column": 26,
+          "offset": 53
+        }
+      },
+      "label": "the statement ends before this",
+      "notes": []
+    },
+    {
+      "code": "RL0018",
+      "severity": "error",
+      "message": "ask list gives no yes or no; set it with let first",
+      "span": {
+        "start": {
+          "line": 4,
+          "column": 6,
+          "offset": 59
+        },
+        "end": {
+          "line": 4,
+          "column": 23,
+          "offset": 76
+        }
+      },
+      "label": null,
+      "notes": [
+        "let answer = ask list \"...\", then test the answer"
+      ]
+    },
+    {
+      "code": "RL0010",
+      "severity": "error",
+      "message": "this statement needs a body indented under it",
+      "span": {
+        "start": {
+          "line": 6,
+          "column": 3,
+          "offset": 88
+        },
+        "end": {
+          "line": 6,
+          "column": 12,
+          "offset": 97
+        }
+      },
+      "label": null,
+      "notes": []
+    },
+    {
+      "code": "RL0002",
+      "severity": "error",
+      "message": "indent with spaces, not tabs",
+      "span": {
+        "start": {
+          "line": 7,
+          "column": 1,
+          "offset": 98
+        },
+        "end": {
+          "line": 7,
+          "column": 2,
+          "offset": 99
+        }
+      },
+      "label": "a tab",
+      "notes": []
+    },
+    {
+      "code": "RL0014",
+      "severity": "error",
+      "message": "not a statement: frobnicate",
+      "span": {
+        "start": {
+          "line": 8,
+          "column": 3,
+          "offset": 113
+        },
+        "end": {
+          "line": 8,
+          "column": 13,
+          "offset": 123
+        }
+      },
+      "label": null,
+      "notes": [
+        "statements begin with do, let, if, for, while, run, async, wait, break, continue, stop, fail, return or defer"
+      ]
+    },
+    {
+      "code": "RL0015",
+      "severity": "error",
+      "message": "no such event: boom",
+      "span": {
+        "start": {
+          "line": 9,
+          "column": 4,
+          "offset": 127
+        },
+        "end": {
+          "line": 9,
+          "column": 8,
+          "offset": 131
+        }
+      },
+      "label": null,
+      "notes": [
+        "the events are start, edit, command, prompt and idle"
+      ]
+    }
+  ]
+}

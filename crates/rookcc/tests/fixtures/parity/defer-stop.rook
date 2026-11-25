@@ -1,0 +1,4 @@
+task a
+  defer
+    stop
+  do "x"

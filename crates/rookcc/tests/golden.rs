@@ -1,0 +1,83 @@
+//! Golden files: the human and JSON diagnostics of tests/golden/diagnostics/*.rook, and the rookbin
+//! of tests/golden/rookbin/*.rook. Run with ROOKCC_BLESS=1 to write them anew.
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+use rookcc::api::Api;
+use rookcc::compiler::Compiler;
+use rookcc::diagnostic::{Colour, HumanRenderer};
+use rookcc::source::SourceFile;
+use std::path::{Path, PathBuf};
+
+fn sources(directory: &str) -> Vec<PathBuf> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/golden")
+        .join(directory);
+    let mut list_paths: Vec<PathBuf> = std::fs::read_dir(root)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| {
+            path.extension()
+                .is_some_and(|extension| extension == "rook")
+        })
+        .collect();
+    list_paths.sort();
+    list_paths
+}
+
+fn source_of(path: &Path) -> SourceFile {
+    let name = path.file_name().unwrap().to_string_lossy().to_string();
+    SourceFile::new(Some(name), std::fs::read_to_string(path).unwrap())
+}
+
+fn compare(path: &Path, actual: &str) {
+    if std::env::var_os("ROOKCC_BLESS").is_some() {
+        std::fs::write(path, actual).unwrap();
+        return;
+    }
+    let expected = std::fs::read_to_string(path).unwrap_or_default();
+    assert_eq!(
+        expected,
+        actual,
+        "{} differs; run with ROOKCC_BLESS=1 if the change is meant",
+        path.display()
+    );
+}
+
+#[test]
+fn diagnostics_match_their_golden_files() {
+    let list_paths = sources("diagnostics");
+    assert!(!list_paths.is_empty());
+    for path in list_paths {
+        let source = source_of(&path);
+        let analysis = Compiler::analyse(&source);
+        assert!(
+            analysis.has_errors(),
+            "{} should be refused",
+            path.display()
+        );
+        let human =
+            HumanRenderer::new(&source, Colour::Never).render_all(&analysis.list_diagnostics);
+        compare(&path.with_extension("human"), &human);
+        compare(
+            &path.with_extension("json"),
+            &(Api::report_json(&source, &analysis, None) + "\n"),
+        );
+    }
+}
+
+#[test]
+fn rookbin_matches_its_golden_files() {
+    let list_paths = sources("rookbin");
+    assert!(!list_paths.is_empty());
+    for path in list_paths {
+        let source = source_of(&path);
+        let build = Compiler::build(&source);
+        let rookbin = build
+            .rookbin
+            .unwrap_or_else(|| panic!("{} is refused", path.display()));
+        compare(
+            &path.with_extension("rookbin"),
+            &(rookbin.to_json().unwrap() + "\n"),
+        );
+    }
+}
