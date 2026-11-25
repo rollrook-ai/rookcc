@@ -1,0 +1,9 @@
+//! rookcc, the RookLang compiler: it parses a program, checks that it holds together, reports every
+//! fault with a stable code, and compiles it to rookbin, the control-flow graph rookrt runs.
+
+pub mod ast;
+mod cursor;
+pub mod diagnostic;
+pub mod lexer;
+pub mod parser;
+pub mod source;
