@@ -11,7 +11,18 @@ rookbin.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
+thiserror.workspace = true
 unicode-width.workspace = true
+clap = { workspace = true, optional = true }
+
+[features]
+default = ["cli"]
+cli = ["dep:clap"]
+
+[[bin]]
+name = "rookcc"
+path = "src/main.rs"
+required-features = ["cli"]
 
 [lints]
 workspace = true
