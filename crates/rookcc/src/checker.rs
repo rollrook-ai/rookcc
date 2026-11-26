@@ -373,8 +373,7 @@ impl<'p, 'd> Checker<'p, 'd> {
             self.statement(statement);
             if matches!(
                 statement.kind,
-                StatementKind::Stop
-                    | StatementKind::Fail { .. }
+                StatementKind::Fail { .. }
                     | StatementKind::Return { .. }
                     | StatementKind::Break
                     | StatementKind::Continue
@@ -388,7 +387,6 @@ impl<'p, 'd> Checker<'p, 'd> {
 
     fn keyword_of(kind: &StatementKind) -> &'static str {
         match kind {
-            StatementKind::Stop => "stop",
             StatementKind::Fail { .. } => "fail",
             StatementKind::Return { .. } => "return",
             StatementKind::Break => "break",
@@ -498,7 +496,7 @@ impl<'p, 'd> Checker<'p, 'd> {
                     );
                 }
             }
-            StatementKind::Stop => self.not_in_defer(span, "stop"),
+            StatementKind::Warn { text } => self.text(text),
             StatementKind::Fail { reason } => {
                 self.not_in_defer(span, "fail");
                 self.text(reason);

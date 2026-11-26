@@ -47,7 +47,7 @@ fn names_are_checked_where_they_are_read() {
         "wait waits for a job",
     );
     assert_refused(
-        "task a\n  let r = sh \"ls\"\n  if r is empty\n    stop\n",
+        "task a\n  let r = sh \"ls\"\n  if r is empty\n    return\n",
         "RL0116",
         3,
         "is empty",
@@ -69,7 +69,7 @@ fn names_are_checked_where_they_are_read() {
     assert_refused("let r = \"1\"\nlet r = \"2\"\n", "RL0114", 2, "twice");
     assert_refused("task a\n  do \"{agent.colour}\"\n", "RL0111", 2, "agent");
     assert_refused(
-        "task a\n  while true max 0\n    stop\n",
+        "task a\n  while true max 0\n    return\n",
         "RL0017",
         2,
         "at least once",
@@ -78,7 +78,7 @@ fn names_are_checked_where_they_are_read() {
     assert_refused("task a\n  do \"\\q\"\n", "RL0004", 2, "unknown escape");
     assert_refused("on start \"x\"\n  do \"y\"\n", "RL0022", 1, "no pattern");
     assert_refused(
-        "task a\n  for x in async run a\n    stop\n",
+        "task a\n  for x in async run a\n    return\n",
         "RL0023",
         2,
         "async run",
@@ -101,7 +101,7 @@ fn what_the_docs_allow_is_accepted() {
 
 #[test]
 fn warnings_do_not_refuse() {
-    let analysis = analyse("task a\n  stop\n  do \"never\"\non idle\n  return \"r\"\n");
+    let analysis = analyse("task a\n  return\n  do \"never\"\non idle\n  return \"r\"\n");
     assert!(!analysis.has_errors());
     let list_codes: Vec<&str> = analysis
         .list_diagnostics

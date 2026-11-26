@@ -639,9 +639,10 @@ impl<'p, 'l> FunctionBuilder<'p, 'l> {
                 }
                 self.end_statement();
             }
-            StatementKind::Stop => {
-                self.begin_statement(rookbin::StatementKind::Stop, span);
-                self.emit(Op::Stop);
+            StatementKind::Warn { text } => {
+                self.begin_statement(rookbin::StatementKind::Warn, span);
+                let text = lowerer.template(text, &self.scopes);
+                self.emit(Op::Warn { text });
                 self.end_statement();
             }
             StatementKind::Fail { reason } => {

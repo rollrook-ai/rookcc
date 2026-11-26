@@ -17,10 +17,11 @@ pub struct Parser<'a> {
 
 impl<'a> Parser<'a> {
     /// The words RookLang keeps for itself, which no task, variable or global may be named.
-    pub const PARSER_KEYWORDS: [&'static str; 34] = [
+    pub const PARSER_KEYWORDS: [&'static str; 35] = [
         "rule", "on", "task", "start", "let", "do", "ask", "list", "text", "sh", "if", "elif",
         "else", "for", "in", "while", "max", "break", "continue", "run", "stop", "fail", "return",
         "defer", "async", "wait", "not", "and", "or", "is", "empty", "contains", "true", "false",
+        "warn",
     ];
     /// The most rounds a `while` may be given.
     pub const PARSER_WHILE_LIMIT: u64 = 10_000;
@@ -32,7 +33,7 @@ impl<'a> Parser<'a> {
         ("prompt", Event::Prompt),
         ("idle", Event::Idle),
     ];
-    const PARSER_STATEMENTS_NOTE: &'static str = "statements begin with do, let, if, for, while, run, async, wait, break, continue, stop, fail, return or defer";
+    const PARSER_STATEMENTS_NOTE: &'static str = "statements begin with do, let, if, for, while, run, async, wait, break, continue, return, warn, fail or defer";
     const PARSER_TOP_LEVEL_NOTE: &'static str = "the top level holds rule, on, task, start and let";
 
     /// A parser over a program's statement lines, reporting into a list of diagnostics.
@@ -532,13 +533,26 @@ impl<'a> Parser<'a> {
                 }
                 Ok(StatementKind::Wait { list_names })
             }
-            "break" | "continue" | "stop" => {
+            "break" | "continue" => {
                 cursor.end()?;
-                Ok(match keyword.name.as_str() {
-                    "break" => StatementKind::Break,
-                    "continue" => StatementKind::Continue,
-                    _ => StatementKind::Stop,
+                Ok(if keyword.name == "break" {
+                    StatementKind::Break
+                } else {
+                    StatementKind::Continue
                 })
+            }
+            "stop" => Err(Diagnostic::new(
+                Code::StopRemoved,
+                keyword.span,
+                "stop is gone: end a task or a handler with return",
+            )
+            .with_note(
+                "return ends the task or handler as it stands; return <value> also gives a value",
+            )),
+            "warn" => {
+                let text = cursor.text("a quoted text")?;
+                cursor.end()?;
+                Ok(StatementKind::Warn { text })
             }
             "fail" => {
                 let reason = cursor.text("a quoted text")?;

@@ -16,3 +16,9 @@ wait-unknown: rookcc refuses; wait names must hold jobs
 inspecting: rookcc accepts; the example passes version to task build as a parameter, which cawlang.py does not parse
 params: rookcc accepts; tasks take parameters and run passes arguments
 return-value: rookcc accepts; let takes the value a run returns
+stop: rookcc refuses; stop is gone, return ends a task
+warn: rookcc accepts; warn records a warning and the run carries on
+async: rookcc accepts; the site's example passes an argument to async run
+return-warn-fail: rookcc accepts; the site's example uses warn
+run: rookcc accepts; the site's example takes a return value through run
+task: rookcc accepts; the site's example declares a task parameter

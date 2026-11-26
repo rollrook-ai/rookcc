@@ -1,6 +1,6 @@
 task release
   defer
-    stop
+    fail "no"
   defer
     for branch in ["a", "b"]
       break
@@ -9,5 +9,5 @@ task release
     defer
       continue
   do "Tag the release."
-  stop
+  return
   do "Never."

@@ -40,7 +40,7 @@ task fix-issues
     break
 
 task release
-  stop
+  return
 
 start fix-issues
 "#;
@@ -152,7 +152,7 @@ fn a_program_that_does_not_parse_says_where() {
         ("task a\n  else\n    do \"x\"", "RL0016", 2, "follows an if"),
         ("task a\n  do \"{oops\"", "RL0005", 2, "brace"),
         (
-            "task a\n  if ask list \"x\"\n    stop",
+            "task a\n  if ask list \"x\"\n    return",
             "RL0018",
             2,
             "set it with let",
@@ -255,7 +255,7 @@ fn a_defer_keeps_what_it_runs_and_fail_says_why() {
 #[test]
 fn a_defer_runs_no_control_flow_of_its_own() {
     for (source, code, line) in [
-        ("task a\n  defer\n    stop\n  do \"x\"\n", "RL0108", 3),
+        ("task a\n  defer\n    stop\n  do \"x\"\n", "RL0024", 3),
         (
             "task a\n  defer\n    defer do \"y\"\n  do \"x\"\n",
             "RL0108",
@@ -320,7 +320,7 @@ fn the_programs_rook_caw_runs_are_accepted() {
         "rule \"top\"\ntask release\n  rule \"no dirty tags\"\n  task check\n    rule \"slow tests too\"\n    do \"Run the tests.\"\n  run check\n  do \"Tag it.\"\nstart release\n",
         "let stage = \"rc1\"\ntask release\n  defer do \"Delete tmp.\"\n  defer\n    if error\n      do \"Report: {error}\"\n  if not ask \"Do the tests pass?\"\n    fail \"the tests failed on {stage}\"\n  do \"Tag it.\"\ntask main\n  run release\n  if error\n    do \"The release failed: {error}\"\n  do \"Done.\"\nstart main\n",
         "rule \"be brief\"\ntask ship\n  task check\n    rule \"run the slow tests too\"\n    if ask \"Is the build clean?\"\n      do \"Run the tests.\"\n    return \"all pass\"\n  let job = async run check\n  do \"Write the changelog.\"\n  wait job\n  do \"Check said: {job.result} [{job.error}]\"\nstart ship\n",
-        "on edit \"src/**\" if sh \"test -f marker\"\n  let check = sh \"echo checked; exit 3\"\n  if not check.ok\n    do \"The check said {check.out} with {check.code}.\"\ntask t\n  while sh \"test ! -f done\" max 2\n    do \"Work.\"\n    break\n  run other\n  do \"Back from the run.\"\ntask other\n  stop\nstart t\n",
+        "on edit \"src/**\" if sh \"test -f marker\"\n  let check = sh \"echo checked; exit 3\"\n  if not check.ok\n    do \"The check said {check.out} with {check.code}.\"\ntask t\n  while sh \"test ! -f done\" max 2\n    do \"Work.\"\n    break\n  run other\n  do \"Back from the run.\"\ntask other\n  return\nstart t\n",
         "task t\n  do \"One.\"\n  do \"Two.\"\nstart t\n",
         "task t\n  let n = \"1\"\n  do \"One {n}.\"\n  do \"Two.\"\nstart t\n",
     ];

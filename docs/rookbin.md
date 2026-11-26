@@ -84,7 +84,7 @@ A frame is an array of `slot_count` slots. The first `param_count` slots are the
 | any of these | a parameter, or `call` with `dest`: the value a task returned | as that value is |
 | cursor, counter | `iter_start`, `round_start` | not shown |
 
-Each frame also keeps an **error**: empty when the frame begins, set to the callee's error after each `call`, and, while the frame ends, why it ended (empty for running out, `stop` or `return`; the reason for `fail`; the message for a runtime error).
+Each frame also keeps an **error**: empty when the frame begins, set to the callee's error after each `call`, and, while the frame ends, why it ended (empty for running out or `return`; the reason for `fail`; the message for a runtime error).
 
 ### Operands and templates
 
@@ -134,7 +134,7 @@ Every instruction is `{"id": n, "op": "<op>", …operands}`. Unless the table sa
 | `spawn` | `function`, `args`, `dest` | reads the arguments and starts the task with them as a job, beside this frame, in a subagent (in turn, as `call`, where no subagent can be); keeps the job in `dest` when it is not `null`, and records it as one of the frame's jobs |
 | `wait` | `jobs` | **yields** until the jobs in those slots, or with `null` every job the frame started, are done |
 | `return` | `value` | ends the frame as running out would, with the operand's value, of whatever kind, as what the `call` keeps in its `dest` and a job's `result`; `null` for none |
-| `stop` | | ends the frame, its error empty |
+| `warn` | `text` | records the filled text as a warning in the trace and shows it to the user; the run carries on, with no turn of the agent's |
 | `fail` | `reason` | ends the frame with the filled reason as its error |
 | `end` | | the end of the body: ends the frame as running out |
 | `defer` | `region`, `capture` | keeps the region with the current values of the `capture` slots |
@@ -145,14 +145,14 @@ Only `do`, `ask` and `wait` yield to the agent; everything between two of them r
 
 ### How a frame ends
 
-A frame ends at `return`, `stop`, `fail`, `end` or a runtime error. Then, in order:
+A frame ends at `return`, `fail`, `end` or a runtime error. Then, in order:
 
-1. Its error is set (empty for running out, `stop` and `return`; the reason for `fail`; the message for a runtime error), and its result for `return`.
+1. Its error is set (empty for running out and `return`; the reason for `fail`; the message for a runtime error), and its result for `return`.
 2. It waits, yielding, for every job it started that is not done.
 3. It runs its kept defers, the one kept last first. For each: the `capture` slots are given back the values kept with it, and the run goes on at the region's `entry` until its `defer_end`. A region that errs is left for the next one; its jobs are waited for at its `defer_end`.
 4. The task's own rules are lifted, and the frame is popped. A `call` that pushed it reads its error; a job it ran is done, with its result and error.
 
-`fail` and `stop` never appear inside a region, and every jump in a region stays inside it: the compiler compiles a bare `return` in a defer to a `jump` to the region's `defer_end`.
+`fail` never appears inside a region, and every jump in a region stays inside it: the compiler compiles a bare `return` in a defer to a `jump` to the region's `defer_end`.
 
 ## How each construct lowers
 
@@ -170,7 +170,7 @@ A frame ends at `return`, `stop`, `fail`, `end` or a runtime error. Then, in ord
 | `for x in v` | v's `ask` if it is one, `iter_start`, head: `iter_next`, body, `jump` head |
 | `while c max n` | `round_start`, head: `round`, c's branches, body, `jump` head |
 | `break` / `continue` | `jump` to the loop's exit / head |
-| `stop`, `fail "…"`, `return [v]` | `stop`, `fail`, `return` |
+| `warn "…"`, `fail "…"`, `return [v]` | `warn`, `fail`, `return` |
 | `defer …` | `defer`, and a region after the body's `end` |
 | task end | `end` |
 | `on e "p" if c` | c's branches, `decline`, body, `end` |
@@ -195,7 +195,7 @@ Conditions lower to branches, left to right, testing no more than needed: `a and
 | Field | Is |
 |---|---|
 | `span` | the task or handler as written, body included |
-| `statements` | every statement, by `StatementId`: its keyword (`do`, `let`, `if`, `elif`, `for`, `while`, `run`, `async`, `wait`, `break`, `continue`, `stop`, `fail`, `return`, `defer`, `condition` for a handler's `if`, `end` for the end of a body or of a defer region), its span (a block opener's first line only), and the instructions it begins at: its first, and for a loop its head too |
+| `statements` | every statement, by `StatementId`: its keyword (`do`, `let`, `if`, `elif`, `for`, `while`, `run`, `async`, `wait`, `break`, `continue`, `warn`, `fail`, `return`, `defer`, `condition` for a handler's `if`, `end` for the end of a body or of a defer region), its span (a block opener's first line only), and the instructions it begins at: its first, and for a loop its head too |
 | `instructions` | one per instruction: its span (an `ask` or a `sh` inside a statement has its own; others their statement's) and its statement |
 | `locals` | each named slot and the instructions `[from, to)` where its name reads it, parameters first, of kind `any`; a name set twice is two entries, and the later `from` wins |
 | `regions` | the `defer` each region came from |

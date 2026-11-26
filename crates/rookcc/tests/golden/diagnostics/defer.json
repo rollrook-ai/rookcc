@@ -9,7 +9,7 @@
     {
       "code": "RL0108",
       "severity": "error",
-      "message": "stop has no place in what a defer runs",
+      "message": "fail has no place in what a defer runs",
       "span": {
         "start": {
           "line": 3,
@@ -18,8 +18,8 @@
         },
         "end": {
           "line": 3,
-          "column": 9,
-          "offset": 29
+          "column": 14,
+          "offset": 34
         }
       },
       "label": null,
@@ -35,12 +35,12 @@
         "start": {
           "line": 7,
           "column": 12,
-          "offset": 90
+          "offset": 95
         },
         "end": {
           "line": 7,
           "column": 18,
-          "offset": 96
+          "offset": 101
         }
       },
       "label": null,
@@ -56,12 +56,12 @@
         "start": {
           "line": 10,
           "column": 7,
-          "offset": 140
+          "offset": 145
         },
         "end": {
           "line": 10,
           "column": 15,
-          "offset": 148
+          "offset": 153
         }
       },
       "label": null,
@@ -77,17 +77,17 @@
         "start": {
           "line": 13,
           "column": 3,
-          "offset": 182
+          "offset": 189
         },
         "end": {
           "line": 13,
           "column": 14,
-          "offset": 193
+          "offset": 200
         }
       },
       "label": null,
       "notes": [
-        "it follows the stop at line 12, which leaves the block"
+        "it follows the return at line 12, which leaves the block"
       ]
     }
   ]

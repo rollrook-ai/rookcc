@@ -1,8 +1,8 @@
-error[RL0108]: stop has no place in what a defer runs
+error[RL0108]: fail has no place in what a defer runs
  --> defer.rook:3:5
   |
-3 |     stop
-  |     ^^^^
+3 |     fail "no"
+  |     ^^^^^^^^^
   |
   = note: a defer runs as its task ends, however it ends; it cannot end it again
 
@@ -28,6 +28,6 @@ warning[RL0901]: this statement never runs
 13 |   do "Never."
    |   ^^^^^^^^^^^
    |
-   = note: it follows the stop at line 12, which leaves the block
+   = note: it follows the return at line 12, which leaves the block
 
 error: defer.rook refused: 3 errors, 1 warning

@@ -3,7 +3,7 @@
   "version": 1,
   "file": "syntax.rook",
   "ok": false,
-  "error_count": 8,
+  "error_count": 9,
   "warning_count": 0,
   "diagnostics": [
     {
@@ -87,6 +87,27 @@
       ]
     },
     {
+      "code": "RL0024",
+      "severity": "error",
+      "message": "stop is gone: end a task or a handler with return",
+      "span": {
+        "start": {
+          "line": 5,
+          "column": 5,
+          "offset": 81
+        },
+        "end": {
+          "line": 5,
+          "column": 9,
+          "offset": 85
+        }
+      },
+      "label": null,
+      "notes": [
+        "return ends the task or handler as it stands; return <value> also gives a value"
+      ]
+    },
+    {
       "code": "RL0010",
       "severity": "error",
       "message": "this statement needs a body indented under it",
@@ -142,7 +163,7 @@
       },
       "label": null,
       "notes": [
-        "statements begin with do, let, if, for, while, run, async, wait, break, continue, stop, fail, return or defer"
+        "statements begin with do, let, if, for, while, run, async, wait, break, continue, return, warn, fail or defer"
       ]
     },
     {

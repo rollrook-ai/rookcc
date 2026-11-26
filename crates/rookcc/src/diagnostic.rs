@@ -65,6 +65,8 @@ pub enum Code {
     PatternNotTaken,
     /// `run` or `async run` where a value belongs, outside a `let`.
     CallNotValue,
+    /// `stop`, which `return` has replaced.
+    StopRemoved,
     /// Two tasks of one name at one level.
     DuplicateTask,
     /// A task inside a task named as a task already seen there.
@@ -140,6 +142,7 @@ impl Code {
             Code::DeferOneLiner => "RL0021",
             Code::PatternNotTaken => "RL0022",
             Code::CallNotValue => "RL0023",
+            Code::StopRemoved => "RL0024",
             Code::DuplicateTask => "RL0101",
             Code::TaskNameTaken => "RL0102",
             Code::DuplicateStart => "RL0103",

@@ -27,6 +27,7 @@ Every diagnostic carries a stable code: `RL00xx` for what does not parse, `RL01x
 | `RL0021` | error | A `defer` followed by what it cannot run on its line. |
 | `RL0022` | error | A pattern after an event that takes none. |
 | `RL0023` | error | `run` or `async run` where a value belongs, outside a `let`. |
+| `RL0024` | error | `stop`, which `return` has replaced. |
 | `RL0101` | error | Two tasks of one name at one level. |
 | `RL0102` | error | A task inside a task named as a task already seen there. |
 | `RL0103` | error | More than one `start`. |

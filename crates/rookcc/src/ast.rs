@@ -213,8 +213,11 @@ pub enum StatementKind {
     Break,
     /// `continue`.
     Continue,
-    /// `stop`.
-    Stop,
+    /// `warn <text>`.
+    Warn {
+        /// The warning.
+        text: Text,
+    },
     /// `fail <text>`.
     Fail {
         /// Why.

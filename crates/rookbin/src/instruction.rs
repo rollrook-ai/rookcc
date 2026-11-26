@@ -152,8 +152,12 @@ pub enum Op {
         /// The result; `null` for none.
         value: Option<Operand>,
     },
-    /// End the frame then and there.
-    Stop,
+    /// Record a warning in the trace and show it to the user; the run carries on, with no turn of
+    /// the agent's.
+    Warn {
+        /// The warning, filled in as the instruction runs.
+        text: Template,
+    },
     /// End the frame as failed.
     Fail {
         /// Why, filled in as the instruction runs; it becomes the frame's `error`.
@@ -340,7 +344,6 @@ impl Op {
             Op::Jump { .. }
                 | Op::Branch { .. }
                 | Op::Return { .. }
-                | Op::Stop
                 | Op::Fail { .. }
                 | Op::End
                 | Op::DeferEnd
@@ -396,7 +399,8 @@ impl Op {
             }
             Op::Fail { reason } => reason.collect_slots(&mut list_slots),
             Op::Defer { capture, .. } => list_slots.extend(capture.iter().copied()),
-            Op::Jump { .. } | Op::Stop | Op::End | Op::DeferEnd | Op::Decline => {}
+            Op::Warn { text } => text.collect_slots(&mut list_slots),
+            Op::Jump { .. } | Op::End | Op::DeferEnd | Op::Decline => {}
         }
         list_slots
     }

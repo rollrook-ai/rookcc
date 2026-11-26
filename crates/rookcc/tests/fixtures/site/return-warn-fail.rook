@@ -1,6 +1,8 @@
 task release
   if ask "Is this version already released?"
-    stop
+    return
+  if ask "Were any tests skipped?"
+    warn "some tests were skipped"
   if not ask "Do the tests pass?"
     fail "the tests failed"
   do "Tag the release."

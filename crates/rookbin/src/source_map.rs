@@ -76,8 +76,8 @@ pub enum StatementKind {
     Break,
     /// `continue`.
     Continue,
-    /// `stop`.
-    Stop,
+    /// `warn`.
+    Warn,
     /// `fail`.
     Fail,
     /// `return`.

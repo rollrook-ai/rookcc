@@ -1,5 +1,8 @@
 task release
+  run tag("2.4")
+
+task tag(version)
   do "Run every test."
-  do "Tag the release."
+  do "Tag the release as {version}."
 
 start release

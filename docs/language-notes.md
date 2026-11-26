@@ -14,8 +14,8 @@ The docs say a defer holds no `defer`, `fail`, `stop`, `break` or `continue`. ca
 
 - `async run` and `wait` are allowed in a defer. A job a defer starts is waited for as the defer region ends.
 - A bare `return` is allowed and ends the defer, going on to the next one. `return <value>` is refused (RL0109): a defer cannot change its task's result.
-- `break` and `continue` of a loop inside the defer are allowed; one that would leave the defer is refused (RL0108). `stop`, `fail` and `defer` are refused anywhere in a defer.
-- A defer reads the variables in scope where it is written, with the values they had when it was kept. In `for b in list` / `defer do "Delete {b}."`, each defer deletes its own `b`. `error` is read as the defer runs: why the task ended.
+- `break` and `continue` of a loop inside the defer are allowed; one that would leave the defer is refused (RL0108). `fail` and `defer` are refused anywhere in a defer; `warn` is allowed.
+- A defer reads the variables in scope where it is written, with the values they had when the `defer` statement ran, as Go evaluates a deferred call's arguments. In `for b in list` / `defer do "Delete {b}."`, each defer deletes its own `b`. `error` is read as the defer runs: why the task ended.
 
 ## Names and scope
 
@@ -24,13 +24,19 @@ The docs say a defer holds no `defer`, `fail`, `stop`, `break` or `continue`. ca
 - **Parameters**, Go-style: `task build(version)`, `task deploy(env, version)`. A task with none is written `task name` or `task name()`. Parameters are the callee's first locals; their kind is known only as the task runs, so a field read on one (`{version.out}`) is checked only against the fields any value has (`ok`, `out`, `code`, `result`, `error`).
 - **Arguments**: `run build(version)`, `run deploy("prod", v)`, and `async run build(v)`. An argument is any value but a `run` or an `async run`, read before the task starts. A call gives exactly one argument per parameter (RL0119). Handlers take no parameters. `start` names a task that takes none (RL0120).
 - **Return values**: `let r = run build(v)` keeps the value `build` returns, of whatever kind (a list stays a list, a command result keeps its fields), or empty text when it returns none. `let job = async run build(v)` keeps the job, and `job.result` is the value its task returned.
-- The example on the site's `inspecting.md` read `{version}`, set by the task that runs `build`, inside `build`. The fixture `tests/fixtures/site/inspecting.rook` now passes it as a parameter; the page should follow.
+- The site's examples (`task.md`, `run.md`, `async.md`, `inspecting.md`, `return-warn-fail.md`) are written in this form, and `tests/site_examples.rs` checks each.
 - A variable lasts from its `let` to the end of its block; a `let` inside an `if` body is gone after it. A second `let` of a name in an inner block shadows the outer one for that block; in the same block it replaces it.
 - **Fields** are checked against the value's kind: a command result has `ok`, `out` and `code`; a job `result` and `error`; text, lists and answers have none. A job read with no field is its result; a value returned through `run` keeps the kind it had.
-- `agent.model` and `agent.harness` are built in (the site's overview tests `agent.model`); the runtime supplies them. `agent` with no field, or another field, is refused.
-- **Keywords are reserved**: no task, variable or global may be named one of the 34 keywords, and no variable or global may be named `error` or `agent`. cawlang.py accepted `let in = "1"`.
+- `agent.model` and `agent.harness` are built in (the site's overview tests `agent.model`); the runtime supplies them. `agent` with no field, or another field, is refused. `agent.memory` and `agent.context`, for data to flow between the program and the agent, are planned.
+- **Keywords are reserved**: no task, parameter, variable or global may be named one of the 35 keywords (`warn` among them, and `stop`, kept so its use is refused with a note), and no variable or global may be named `error` or `agent`. cawlang.py accepted `let in = "1"`.
 - Globals cannot be set twice, and a global's text names nothing: `{x}` in a global is refused (RL0118), as rook-caw never filled it in. A handler's pattern names nothing either (RL0117).
 - Rules, top-level and task rules, may name globals and `agent`, filled in as the rule is told.
+
+## Ending a task: return, warn and fail
+
+- **`stop` is gone**, folded into `return`: a bare `return` ends the task or handler as running out does, and `return <value>` also gives a value. `stop` is refused (RL0024) with a note to use `return`.
+- **`warn <text>`** records a warning in the trace and shows it to the user; the run carries on, with no turn of the agent's. It lowers to a `warn` instruction.
+- **`fail <text>`** ends the task as failed; the text is its `error`, which the task that ran it reads.
 
 ## Values and conditions
 
@@ -49,7 +55,7 @@ The docs say a defer holds no `defer`, `fail`, `stop`, `break` or `continue`. ca
 
 ## Warnings
 
-rookcc warns, without refusing, about a statement after `stop`, `fail`, `return`, `break` or `continue` in the same block (RL0901), and about `return <value>` in a handler, which nothing reads (RL0902).
+rookcc warns, without refusing, about a statement after `fail`, `return`, `break` or `continue` in the same block (RL0901), and about `return <value>` in a handler, which nothing reads (RL0902).
 
 ## Diagnostics
 

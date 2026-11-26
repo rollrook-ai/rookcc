@@ -26,6 +26,14 @@ error[RL0018]: ask list gives no yes or no; set it with let first
   |
   = note: let answer = ask list "...", then test the answer
 
+error[RL0024]: stop is gone: end a task or a handler with return
+ --> syntax.rook:5:5
+  |
+5 |     stop
+  |     ^^^^
+  |
+  = note: return ends the task or handler as it stands; return <value> also gives a value
+
 error[RL0010]: this statement needs a body indented under it
  --> syntax.rook:6:3
   |
@@ -44,7 +52,7 @@ error[RL0014]: not a statement: frobnicate
 8 |   frobnicate
   |   ^^^^^^^^^^
   |
-  = note: statements begin with do, let, if, for, while, run, async, wait, break, continue, stop, fail, return or defer
+  = note: statements begin with do, let, if, for, while, run, async, wait, break, continue, return, warn, fail or defer
 
 error[RL0015]: no such event: boom
  --> syntax.rook:9:4
@@ -54,4 +62,4 @@ error[RL0015]: no such event: boom
   |
   = note: the events are start, edit, command, prompt and idle
 
-error: syntax.rook refused: 8 errors
+error: syntax.rook refused: 9 errors

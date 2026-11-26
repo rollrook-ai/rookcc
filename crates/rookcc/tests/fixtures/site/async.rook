@@ -1,9 +1,9 @@
 task ship
-  let tests = async run tests
+  let tests = async run tests("web-app")
   do "Write the changelog while the tests run."
   wait tests
   do "Tell the user the tests say: {tests.result}"
 
-task tests
-  do "Run every test."
-  return "all pass"
+task tests(repo)
+  let found = ask text "Run every test in {repo}. What did they show?"
+  return found
