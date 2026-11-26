@@ -1,5 +1,7 @@
 //! One test per construct page of the RookLang docs: each page's example, copied into
-//! tests/fixtures/site, checks clean and builds to a rookbin that holds together.
+//! tests/fixtures/site, checks clean and builds to a rookbin that holds together. Whether the
+//! fixtures still match the site is checked only when ROOKCC_SITE_DIR names a rollrook-site
+//! checkout, so the result never depends on another repository's state unasked.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod common;
@@ -65,13 +67,16 @@ site_examples! {
 }
 
 #[test]
-fn the_fixtures_match_the_site_when_it_is_here() {
-    let site =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../rollrook-site/web/content/rooklang");
-    let Ok(list_pages) = std::fs::read_dir(&site) else {
-        eprintln!("skipped: {} is not here", site.display());
+fn the_fixtures_match_the_site_when_asked() {
+    let Some(site_dir) = std::env::var_os("ROOKCC_SITE_DIR") else {
+        eprintln!(
+            "skipped: set ROOKCC_SITE_DIR to a rollrook-site checkout to compare the fixtures with it"
+        );
         return;
     };
+    let site = Path::new(&site_dir).join("web/content/rooklang");
+    let list_pages = std::fs::read_dir(&site)
+        .unwrap_or_else(|error| panic!("ROOKCC_SITE_DIR has no {}: {error}", site.display()));
     for page in list_pages {
         let path = page.unwrap().path();
         let text = std::fs::read_to_string(&path).unwrap();

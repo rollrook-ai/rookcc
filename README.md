@@ -13,4 +13,8 @@ The input is the bare program a playbook keeps as its `source`. `check` exits 0 
 
 Native hosts link `crates/rookcc-ffi` (`include/rookcc.h`); the site and VS Code load the WebAssembly module, built with `cargo build -p rookcc-wasm --target wasm32-unknown-unknown --release` and driven by `crates/rookcc-wasm/js/rookcc.mjs`.
 
+`cargo test` runs the tests. To check that the fixtures under `crates/rookcc/tests/fixtures/site` still match the site's RookLang pages, point it at a rollrook-site checkout:
+
+    ROOKCC_SITE_DIR=../rollrook-site cargo test -p rookcc --test site_examples
+
 See [docs/rookbin.md](docs/rookbin.md) for the format, [docs/diagnostics.md](docs/diagnostics.md) for the codes, and [docs/language-notes.md](docs/language-notes.md) for what the compiler decides where the language docs are silent.
