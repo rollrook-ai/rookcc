@@ -22,3 +22,5 @@ To check that rookcc accepts and refuses what roost's `cawlang.py` does, but for
     ROOKCC_CAWLANG_DIR=../MuxShots/server cargo test -p rookcc --test parity
 
 See [docs/rookbin.md](docs/rookbin.md) for the format, [docs/diagnostics.md](docs/diagnostics.md) for the codes, and [docs/language-notes.md](docs/language-notes.md) for what the compiler decides where the language docs are silent.
+
+Pushing a tag `vX.Y.Z` builds `rookcc-<target>.tar.gz` for macOS and Linux, arm64 and x86-64, into a GitHub release (`.github/workflows/release.yml`), which roost's setup installs.
