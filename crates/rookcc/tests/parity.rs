@@ -1,7 +1,8 @@
-//! Parity with today's parser: when python3 and roost's cawlang.py are here, every fixture of
-//! tests/fixtures/site and tests/fixtures/parity is accepted or refused by both alike, except the
-//! fixtures fixtures/parity/differences.txt lists; a refusal is on a line rookcc also reports.
-//! ROOKCC_CAWLANG_DIR names the directory holding roost/, by default the MuxShots checkout beside.
+//! Parity with today's parser: every fixture of tests/fixtures/site and tests/fixtures/parity is
+//! accepted or refused by rookcc and roost's cawlang.py alike, except the fixtures
+//! fixtures/parity/differences.txt lists; a refusal is on a line rookcc also reports. It runs only
+//! when ROOKCC_CAWLANG_DIR names the directory holding roost/ (MuxShots' server/), so the result
+//! never depends on another repository's state unasked.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use rookcc::compiler::Compiler;
@@ -55,27 +56,30 @@ fn differences() -> BTreeMap<String, String> {
 
 #[test]
 fn rookcc_decides_as_cawlang_py_does_but_where_it_means_not_to() {
-    let cawlang_dir = std::env::var_os("ROOKCC_CAWLANG_DIR")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../MuxShots/server"));
-    if !cawlang_dir.join("roost/cawlang.py").exists() {
-        eprintln!("skipped: no roost/cawlang.py in {}", cawlang_dir.display());
+    let Some(cawlang_dir) = std::env::var_os("ROOKCC_CAWLANG_DIR").map(PathBuf::from) else {
+        eprintln!(
+            "skipped: set ROOKCC_CAWLANG_DIR to the directory holding roost/cawlang.py to compare with it"
+        );
         return;
-    }
+    };
+    assert!(
+        cawlang_dir.join("roost/cawlang.py").exists(),
+        "ROOKCC_CAWLANG_DIR has no roost/cawlang.py: {}",
+        cawlang_dir.display()
+    );
     let list_paths = fixtures();
-    let output = match Command::new("python3")
+    let output = Command::new("python3")
         .arg("-c")
         .arg(PARITY_SCRIPT)
         .arg(&cawlang_dir)
         .args(&list_paths)
         .output()
-    {
-        Ok(output) if output.status.success() => output,
-        _ => {
-            eprintln!("skipped: python3 could not run cawlang.py");
-            return;
-        }
-    };
+        .unwrap_or_else(|error| panic!("python3 could not run: {error}"));
+    assert!(
+        output.status.success(),
+        "cawlang.py could not check the fixtures: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     let map_python: BTreeMap<String, Option<usize>> =
         serde_json::from_slice(&output.stdout).unwrap();
     let map_differences = differences();

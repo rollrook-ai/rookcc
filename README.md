@@ -17,4 +17,8 @@ Native hosts link `crates/rookcc-ffi` (`include/rookcc.h`); the site and VS Code
 
     ROOKCC_SITE_DIR=../rollrook-site cargo test -p rookcc --test site_examples
 
+To check that rookcc accepts and refuses what roost's `cawlang.py` does, but for the differences `crates/rookcc/tests/fixtures/parity/differences.txt` lists, point it at the directory holding `roost/` (python3 must be installed):
+
+    ROOKCC_CAWLANG_DIR=../MuxShots/server cargo test -p rookcc --test parity
+
 See [docs/rookbin.md](docs/rookbin.md) for the format, [docs/diagnostics.md](docs/diagnostics.md) for the codes, and [docs/language-notes.md](docs/language-notes.md) for what the compiler decides where the language docs are silent.
