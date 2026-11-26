@@ -387,6 +387,11 @@ pub enum CompareOp {
     Contains,
 }
 
+impl LoopLimit {
+    /// The rounds a `while` with no `max` runs at most.
+    pub const LOOP_LIMIT_DEFAULT: u32 = 100;
+}
+
 impl Value {
     /// The value as written.
     pub fn span(&self) -> Span {

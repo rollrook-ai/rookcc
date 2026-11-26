@@ -1,6 +1,6 @@
 use crate::ast::{
-    Block, Call, CompareOp, Condition, Handler, Item, Program, Reference, Statement, StatementKind,
-    Text, TextPart, Value,
+    Block, Call, CompareOp, Condition, Handler, Item, LoopLimit, Program, Reference, Statement,
+    StatementKind, Text, TextPart, Value,
 };
 use crate::checker::Checker;
 use crate::scope::{Resolution, Scopes};
@@ -579,7 +579,7 @@ impl<'p, 'l> FunctionBuilder<'p, 'l> {
                 self.add_entry();
                 self.emit(Op::Round {
                     counter,
-                    max: max.map_or(Self::BUILDER_WHILE_DEFAULT_MAX, |limit| limit.count),
+                    max: max.map_or(LoopLimit::LOOP_LIMIT_DEFAULT, |limit| limit.count),
                     done: InstructionId(exit.0),
                 });
                 self.condition(
@@ -864,8 +864,6 @@ impl<'p, 'l> FunctionBuilder<'p, 'l> {
             Value::Async(_) => ValueKind::Job,
         }
     }
-
-    const BUILDER_WHILE_DEFAULT_MAX: u32 = 100;
 
     fn new_slot(&mut self) -> Slot {
         let slot = Slot(self.slot_count);
