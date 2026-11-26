@@ -128,6 +128,8 @@ pub enum ValueKind {
     Command,
     /// A job, a task run beside, with `result` and `error`.
     Job,
+    /// A value whose kind the compiler does not know: a parameter, or what a task returned.
+    Any,
 }
 
 /// Where a defer region is written.

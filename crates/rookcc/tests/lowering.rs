@@ -170,7 +170,9 @@ fn inner_tasks_are_functions_with_their_parent_and_path() {
     let rookbin = build("task release\n  task check\n    do \"x\"\n  run check\nstart release\n");
     let check = rookbin.task_at_path(&["release", "check"]).unwrap();
     assert_eq!(check.parent, Some(rookbin.list_functions[0].id));
-    assert!(matches!(ops(&rookbin, "release")[0], Op::Call { function } if function == check.id));
+    assert!(
+        matches!(ops(&rookbin, "release")[0], Op::Call { function, .. } if function == check.id)
+    );
     assert_eq!(
         rookbin.start.unwrap().function,
         rookbin.list_functions[0].id

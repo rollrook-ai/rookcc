@@ -119,16 +119,26 @@ pub enum Op {
         /// Where to go on when the rounds are used up.
         done: InstructionId,
     },
-    /// Run a task in a new frame, then come back to the next instruction with the frame's `error`
-    /// set to the task's.
+    /// Run a task in a new frame, its parameters given the arguments, then come back to the next
+    /// instruction with the frame's `error` set to the task's and, when `dest` is named, the value
+    /// the task returned in it.
     Call {
         /// The task run.
         function: FunctionId,
+        /// The arguments, one per parameter of the task, read before it starts.
+        #[serde(rename = "args")]
+        list_args: Vec<Operand>,
+        /// Where the returned value is kept; `null` when the program does not take it.
+        dest: Option<Slot>,
     },
-    /// Start a task beside this one, as a job in a subagent, and go on at once.
+    /// Start a task beside this one, as a job in a subagent, its parameters given the arguments, and
+    /// go on at once.
     Spawn {
         /// The task started.
         function: FunctionId,
+        /// The arguments, one per parameter of the task, read before it starts.
+        #[serde(rename = "args")]
+        list_args: Vec<Operand>,
         /// Where the job is kept, when the program names it.
         dest: Option<Slot>,
     },
@@ -223,7 +233,7 @@ pub enum Field {
     Out,
     /// A command result's: its exit status, as text.
     Code,
-    /// A job's: what its task returned, or the subagent's last reply when it returned nothing.
+    /// A job's: the value its task returned, or the subagent's last reply when it returned none.
     Result,
     /// A job's: why it failed, empty when it did not.
     Error,
@@ -367,7 +377,17 @@ impl Op {
             }
             Op::IterNext { iter, item, .. } => list_slots.extend([*iter, *item]),
             Op::RoundStart { counter } | Op::Round { counter, .. } => list_slots.push(*counter),
-            Op::Spawn { dest, .. } => list_slots.extend(dest.iter().copied()),
+            Op::Call {
+                list_args, dest, ..
+            }
+            | Op::Spawn {
+                list_args, dest, ..
+            } => {
+                for arg in list_args {
+                    arg.collect_slots(&mut list_slots);
+                }
+                list_slots.extend(dest.iter().copied());
+            }
             Op::Wait { jobs } => list_slots.extend(jobs.iter().flatten().copied()),
             Op::Return { value } => {
                 if let Some(value) = value {
@@ -376,8 +396,7 @@ impl Op {
             }
             Op::Fail { reason } => reason.collect_slots(&mut list_slots),
             Op::Defer { capture, .. } => list_slots.extend(capture.iter().copied()),
-            Op::Jump { .. } | Op::Call { .. } | Op::Stop | Op::End | Op::DeferEnd | Op::Decline => {
-            }
+            Op::Jump { .. } | Op::Stop | Op::End | Op::DeferEnd | Op::Decline => {}
         }
         list_slots
     }

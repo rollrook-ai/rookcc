@@ -47,7 +47,7 @@ A handler is `{"event", "pattern", "function", "span"}`. `event` is `start`, `ed
 ```json
 {
   "id": 1, "kind": "task", "name": "release.check", "path": ["release", "check"],
-  "parent": 0, "rules": [ … ], "slot_count": 3,
+  "parent": 0, "rules": [ … ], "param_count": 1, "slot_count": 3,
   "regions": [ { "id": 0, "entry": 12, "end": 14 } ],
   "instructions": [ { "id": 0, "op": "do", "text": [ … ] }, … ]
 }
@@ -61,6 +61,7 @@ A handler is `{"event", "pattern", "function", "span"}`. `event` is `start`, `ed
 | `path` | a task's names from the top level down; empty for a handler |
 | `parent` | the task this one is written in; `null` at the top level and for a handler |
 | `rules` | a task's own rules, in force from its start to its end, however it ends |
+| `param_count` | how many parameters the task takes; a call puts its arguments in slots `0..param_count`, in order; 0 for a handler |
 | `slot_count` | how many slots its frame holds |
 | `regions` | its defer regions, by `RegionId` |
 | `instructions` | its instructions; a frame begins at instruction 0 |
@@ -71,7 +72,7 @@ The instructions of a function are laid out as: the handler's condition and its 
 
 ### Slots
 
-A frame is an array of `slot_count` slots. The compiler gives every `let`, every `for` variable, and every temporary (the answer of an `ask` or the result of a `sh` inside a condition, a loop's cursor or counter) a slot of its own; names are resolved at compile time and appear only in the source map. A slot holds one of:
+A frame is an array of `slot_count` slots. The first `param_count` slots are the task's parameters. The compiler gives every `let`, every `for` variable, and every temporary (the answer of an `ask` or the result of a `sh` inside a condition, a loop's cursor or counter) a slot of its own; names are resolved at compile time and appear only in the source map. A slot holds one of:
 
 | Value | Written by | Shown as text |
 |---|---|---|
@@ -80,6 +81,7 @@ A frame is an array of `slot_count` slots. The compiler gives every `let`, every
 | answer (yes or no) | `ask` | `yes` or `no` |
 | command result `{ok, out, code}` | `sh` | `out` |
 | job | `spawn` | the job's `result` |
+| any of these | a parameter, or `call` with `dest`: the value a task returned | as that value is |
 | cursor, counter | `iter_start`, `round_start` | not shown |
 
 Each frame also keeps an **error**: empty when the frame begins, set to the callee's error after each `call`, and, while the frame ends, why it ended (empty for running out, `stop` or `return`; the reason for `fail`; the message for a runtime error).
@@ -93,7 +95,7 @@ An **operand** is a value an instruction reads:
 | `{"kind": "text", "text": <template>}` | the template, filled in |
 | `{"kind": "list", "items": [<template>, …]}` | a list, each item filled in |
 | `{"kind": "slot", "slot": n}` | the slot's value |
-| `{"kind": "slot", "slot": n, "field": f}` | a field: `ok` (an answer), `out`, `code` of a command result; `result`, `error` of a job |
+| `{"kind": "slot", "slot": n, "field": f}` | a field: `ok` (an answer), `out`, `code` of a command result; `result` (the returned value), `error` of a job |
 | `{"kind": "global", "global": n}` | a global |
 | `{"kind": "error"}` | the frame's error |
 | `{"kind": "agent", "field": "model" \| "harness"}` | a fact about the agent the run is in, from the harness |
@@ -128,10 +130,10 @@ Every instruction is `{"id": n, "op": "<op>", …operands}`. Unless the table sa
 | `iter_next` | `iter`, `item`, `done` | a `for` loop's head: the cursor's next item goes to `item`, or, with none left, the run goes on at `done` |
 | `round_start` | `counter` | keeps 0 in `counter` |
 | `round` | `counter`, `max`, `done` | a `while` loop's head, before its condition: with `max` rounds begun, goes on at `done`; else counts one more round |
-| `call` | `function` | pushes a frame for the task; when it has ended, sets this frame's error to its error and goes on at the next instruction |
-| `spawn` | `function`, `dest` | starts the task as a job, beside this frame, in a subagent (in turn, as `call`, where no subagent can be); keeps the job in `dest` when it is not `null`, and records it as one of the frame's jobs |
+| `call` | `function`, `args`, `dest` | reads the argument operands, pushes a frame for the task with them in its first slots; when it has ended, sets this frame's error to its error, keeps the value it returned in `dest` (empty text for none) when `dest` is not `null`, and goes on at the next instruction |
+| `spawn` | `function`, `args`, `dest` | reads the arguments and starts the task with them as a job, beside this frame, in a subagent (in turn, as `call`, where no subagent can be); keeps the job in `dest` when it is not `null`, and records it as one of the frame's jobs |
 | `wait` | `jobs` | **yields** until the jobs in those slots, or with `null` every job the frame started, are done |
-| `return` | `value` | ends the frame as running out would, with the operand's value (shown as text) as the result a `wait` reads; `null` for none |
+| `return` | `value` | ends the frame as running out would, with the operand's value, of whatever kind, as what the `call` keeps in its `dest` and a job's `result`; `null` for none |
 | `stop` | | ends the frame, its error empty |
 | `fail` | `reason` | ends the frame with the filled reason as its error |
 | `end` | | the end of the body: ends the frame as running out |
@@ -159,9 +161,10 @@ A frame ends at `return`, `stop`, `fail`, `end` or a runtime error. Then, in ord
 | `do "…"` | `do` |
 | `let x = "…"`, `[…]`, `y`, `y.f` | `let` into a new slot |
 | `let x = ask …` / `sh …` | `ask` / `sh` straight into x's slot |
-| `let j = async run t` | `spawn` with `dest` |
-| `async run t` | `spawn` with `dest: null` |
-| `run t` | `call` |
+| `let j = async run t(a)` | `spawn` with `args` and `dest` |
+| `async run t(a)` | `spawn` with `dest: null` |
+| `run t(a, b)` | the arguments' `ask` or `sh` if any, `call` with `args` and `dest: null` |
+| `let r = run t(a)` | `call` with `dest` |
 | `wait a b` / `wait` | `wait` with those slots / `null` |
 | `if c` … `elif d` … `else` … | c's branches, its body, `jump` to the end; d's branches, its body, `jump`; the else body |
 | `for x in v` | v's `ask` if it is one, `iter_start`, head: `iter_next`, body, `jump` head |
@@ -194,7 +197,7 @@ Conditions lower to branches, left to right, testing no more than needed: `a and
 | `span` | the task or handler as written, body included |
 | `statements` | every statement, by `StatementId`: its keyword (`do`, `let`, `if`, `elif`, `for`, `while`, `run`, `async`, `wait`, `break`, `continue`, `stop`, `fail`, `return`, `defer`, `condition` for a handler's `if`, `end` for the end of a body or of a defer region), its span (a block opener's first line only), and the instructions it begins at: its first, and for a loop its head too |
 | `instructions` | one per instruction: its span (an `ask` or a `sh` inside a statement has its own; others their statement's) and its statement |
-| `locals` | each named slot and the instructions `[from, to)` where its name reads it; a name set twice is two entries, and the later `from` wins |
+| `locals` | each named slot and the instructions `[from, to)` where its name reads it, parameters first, of kind `any`; a name set twice is two entries, and the later `from` wins |
 | `regions` | the `defer` each region came from |
 
 ## What runtime state refers to

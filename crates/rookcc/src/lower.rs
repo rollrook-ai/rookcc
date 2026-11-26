@@ -1,6 +1,6 @@
 use crate::ast::{
-    Block, CompareOp, Condition, Handler, Item, Program, Reference, Statement, StatementKind, Text,
-    TextPart, Value,
+    Block, Call, CompareOp, Condition, Handler, Item, Program, Reference, Statement, StatementKind,
+    Text, TextPart, Value,
 };
 use crate::checker::Checker;
 use crate::scope::{Resolution, Scopes};
@@ -100,6 +100,7 @@ impl<'p, 't> Lowerer<'p, 't> {
         for entry in self.table.entries() {
             let task = entry.task;
             let mut builder = FunctionBuilder::new(self, Some(entry.id), task.span);
+            builder.params(&task.list_params);
             builder.body(&task.body, task.span);
             let list_rules = task
                 .list_rules
@@ -116,6 +117,7 @@ impl<'p, 't> Lowerer<'p, 't> {
                 list_path: entry.list_path.clone(),
                 parent: entry.parent,
                 list_rules,
+                param_count: task.list_params.len(),
                 ..Function::EMPTY
             };
             let (function, function_map) = builder.finish(header, task.full_span);
@@ -416,7 +418,6 @@ impl<'p, 'l> FunctionBuilder<'p, 'l> {
 
     fn statement(&mut self, statement: &'p Statement) {
         let lowerer = self.lowerer;
-        let task = self.task;
         let span = statement.span;
         match &statement.kind {
             StatementKind::Do { text } => {
@@ -430,7 +431,8 @@ impl<'p, 'l> FunctionBuilder<'p, 'l> {
                     return;
                 };
                 let kind = match value {
-                    Value::Async { .. } => rookbin::StatementKind::Async,
+                    Value::Async(_) => rookbin::StatementKind::Async,
+                    Value::Run(_) => rookbin::StatementKind::Run,
                     _ => rookbin::StatementKind::Let,
                 };
                 self.begin_statement(kind, span);
@@ -457,12 +459,12 @@ impl<'p, 'l> FunctionBuilder<'p, 'l> {
                         self.emit_at(Op::Sh { command, dest }, *span);
                         ValueKind::Command
                     }
-                    Value::Async { task: name, .. } => {
-                        let function = lowerer.task_of(task, &name.name);
-                        self.emit(Op::Spawn {
-                            function,
-                            dest: Some(dest),
-                        });
+                    Value::Run(call) => {
+                        self.call(call, false, Some(dest));
+                        ValueKind::Any
+                    }
+                    Value::Async(call) => {
+                        self.call(call, true, Some(dest));
                         ValueKind::Job
                     }
                     other => {
@@ -594,19 +596,14 @@ impl<'p, 'l> FunctionBuilder<'p, 'l> {
                 self.end_statement();
                 self.place(exit);
             }
-            StatementKind::Run { task: name } => {
+            StatementKind::Run(call) => {
                 self.begin_statement(rookbin::StatementKind::Run, span);
-                let function = lowerer.task_of(task, &name.name);
-                self.emit(Op::Call { function });
+                self.call(call, false, None);
                 self.end_statement();
             }
-            StatementKind::Async { task: name } => {
+            StatementKind::Async(call) => {
                 self.begin_statement(rookbin::StatementKind::Async, span);
-                let function = lowerer.task_of(task, &name.name);
-                self.emit(Op::Spawn {
-                    function,
-                    dest: None,
-                });
+                self.call(call, true, None);
                 self.end_statement();
             }
             StatementKind::Wait { list_names } => {
@@ -682,6 +679,39 @@ impl<'p, 'l> FunctionBuilder<'p, 'l> {
                     span,
                 });
             }
+        }
+    }
+
+    /// Compile a call: read its arguments, then run its task, or start it beside, with them.
+    fn call(&mut self, call: &Call, is_async: bool, dest: Option<Slot>) {
+        let function = self.lowerer.task_of(self.task, &call.task.name);
+        let list_args = call.list_args.iter().map(|arg| self.operand(arg)).collect();
+        self.emit(if is_async {
+            Op::Spawn {
+                function,
+                list_args,
+                dest,
+            }
+        } else {
+            Op::Call {
+                function,
+                list_args,
+                dest,
+            }
+        });
+    }
+
+    /// Give a task's parameters the first slots, where a call puts its arguments.
+    fn params(&mut self, list_params: &[crate::ast::Ident]) {
+        for param in list_params {
+            let slot = self.new_slot();
+            self.declare(
+                &param.name,
+                SlotBinding {
+                    slot,
+                    kind: ValueKind::Any,
+                },
+            );
         }
     }
 
@@ -814,7 +844,7 @@ impl<'p, 'l> FunctionBuilder<'p, 'l> {
                     field: None,
                 }
             }
-            Value::Async { .. } => Operand::Error,
+            Value::Run(_) | Value::Async(_) => Operand::Error,
         }
     }
 
@@ -826,7 +856,8 @@ impl<'p, 'l> FunctionBuilder<'p, 'l> {
             Value::Ref(reference) => lowerer.reference_kind(reference, &self.scopes),
             Value::Ask { form, .. } => Checker::kind_of_ask(*form),
             Value::Sh { .. } => ValueKind::Command,
-            Value::Async { .. } => ValueKind::Job,
+            Value::Run(_) => ValueKind::Any,
+            Value::Async(_) => ValueKind::Job,
         }
     }
 
@@ -935,6 +966,12 @@ impl<'p, 'l> FunctionBuilder<'p, 'l> {
     /// * `span` - the task or handler as written
     fn finish(mut self, header: Function, span: Span) -> (Function, FunctionSourceMap) {
         let id = header.id;
+        let end = InstructionId(self.list_ops.len());
+        for list_open in std::mem::take(&mut self.list_open_locals) {
+            for index in list_open {
+                self.list_locals[index].to = end;
+            }
+        }
         let list_labels = std::mem::take(&mut self.list_labels);
         let list_instructions = self
             .list_ops

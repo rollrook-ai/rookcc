@@ -1,0 +1,5 @@
+task a
+  let notes = run notes
+  do "{notes}"
+task notes
+  return "n"

@@ -1,5 +1,5 @@
 use crate::ast::{
-    Block, Branch, CompareOp, Condition, ElseBranch, Global, Handler, Ident, Item, LoopLimit,
+    Block, Branch, Call, CompareOp, Condition, ElseBranch, Global, Handler, Ident, Item, LoopLimit,
     Program, Reference, Rule, StartItem, Statement, StatementKind, Task, Value,
 };
 use crate::cursor::Cursor;
@@ -223,11 +223,12 @@ impl<'a> Parser<'a> {
     }
 
     fn task(&mut self, cursor: &mut Cursor) -> Result<Task, Diagnostic> {
-        let name = match cursor
-            .word("a task's name")
-            .and_then(|name| cursor.end().map(|()| name))
-        {
-            Ok(name) => name,
+        let header = cursor.word("a task's name").and_then(|name| {
+            let list_params = Self::params(cursor)?;
+            cursor.end().map(|()| (name, list_params))
+        });
+        let (name, list_params) = match header {
+            Ok(header) => header,
             Err(diagnostic) => {
                 self.parse_orphan_body(cursor.body());
                 return Err(diagnostic);
@@ -238,6 +239,7 @@ impl<'a> Parser<'a> {
         }
         let mut task = Task {
             name,
+            list_params,
             list_rules: Vec::new(),
             list_tasks: Vec::new(),
             body: Block {
@@ -513,15 +515,15 @@ impl<'a> Parser<'a> {
                 })
             }
             "run" => {
-                let task = cursor.word("a task's name")?;
+                let call = self.call(cursor)?;
                 cursor.end()?;
-                Ok(StatementKind::Run { task })
+                Ok(StatementKind::Run(call))
             }
             "async" => {
                 cursor.expect_word("run")?;
-                let task = cursor.word("a task's name")?;
+                let call = self.call(cursor)?;
                 cursor.end()?;
-                Ok(StatementKind::Async { task })
+                Ok(StatementKind::Async(call))
             }
             "wait" => {
                 let mut list_names = Vec::new();
@@ -645,8 +647,50 @@ impl<'a> Parser<'a> {
         })
     }
 
-    /// A value; `async run` is one only where `allow_async` says so, as the value of a `let`.
-    fn value(&mut self, cursor: &mut Cursor, allow_async: bool) -> Result<Value, Diagnostic> {
+    /// A task's parameters: `(<name>, ...)` after its name, or none when there are no parentheses.
+    fn params(cursor: &mut Cursor) -> Result<Vec<Ident>, Diagnostic> {
+        let mut list_params = Vec::new();
+        if cursor.take_symbol(Symbol::OpenParen).is_none() {
+            return Ok(list_params);
+        }
+        if cursor.take_symbol(Symbol::CloseParen).is_some() {
+            return Ok(list_params);
+        }
+        loop {
+            list_params.push(cursor.word("a parameter's name")?);
+            if cursor.take_symbol(Symbol::CloseParen).is_some() {
+                return Ok(list_params);
+            }
+            cursor.symbol(Symbol::Comma)?;
+        }
+    }
+
+    /// A call: a task's name, and `(<value>, ...)` when it is given arguments.
+    fn call(&mut self, cursor: &mut Cursor) -> Result<Call, Diagnostic> {
+        let task = cursor.word("a task's name")?;
+        let mut list_args = Vec::new();
+        if cursor.take_symbol(Symbol::OpenParen).is_some()
+            && cursor.take_symbol(Symbol::CloseParen).is_none()
+        {
+            loop {
+                list_args.push(self.value(cursor, false)?);
+                if cursor.take_symbol(Symbol::CloseParen).is_some() {
+                    break;
+                }
+                cursor.symbol(Symbol::Comma)?;
+            }
+        }
+        let span = cursor.span_from(task.span);
+        Ok(Call {
+            task,
+            list_args,
+            span,
+        })
+    }
+
+    /// A value; `run` and `async run` are one only where `allow_call` says so, as the value of a
+    /// `let`.
+    fn value(&mut self, cursor: &mut Cursor, allow_call: bool) -> Result<Value, Diagnostic> {
         if cursor.is_at_text() {
             return Ok(Value::Text(cursor.text("a quoted text")?));
         }
@@ -689,19 +733,26 @@ impl<'a> Parser<'a> {
                     span: cursor.span_from(start),
                 })
             }
-            "async" => {
-                cursor.word("async")?;
-                cursor.expect_word("run")?;
-                let task = cursor.word("a task's name")?;
-                let span = cursor.span_from(start);
-                if !allow_async {
-                    return Err(Diagnostic::new(
-                        Code::AsyncNotValue,
-                        span,
-                        "async run starts a job: write it as a statement, or as the value of a let",
-                    ));
+            "run" | "async" => {
+                let is_async = word == "async";
+                cursor.word(word)?;
+                if is_async {
+                    cursor.expect_word("run")?;
                 }
-                Ok(Value::Async { task, span })
+                let call = self.call(cursor)?;
+                if !allow_call {
+                    return Err(Diagnostic::new(
+                        Code::CallNotValue,
+                        cursor.span_from(start),
+                        "run and async run give a value only as the whole of a let",
+                    )
+                    .with_note("let result = run task(...), then use result"));
+                }
+                Ok(if is_async {
+                    Value::Async(call)
+                } else {
+                    Value::Run(call)
+                })
             }
             other if Self::is_keyword(other) => Err(Diagnostic::new(
                 Code::NotValue,

@@ -63,8 +63,8 @@ pub enum Code {
     DeferOneLiner,
     /// A pattern after an event that takes none.
     PatternNotTaken,
-    /// `async run` where a value belongs, outside a `let`.
-    AsyncNotValue,
+    /// `run` or `async run` where a value belongs, outside a `let`.
+    CallNotValue,
     /// Two tasks of one name at one level.
     DuplicateTask,
     /// A task inside a task named as a task already seen there.
@@ -105,6 +105,12 @@ pub enum Code {
     Unreachable,
     /// A `return` with a value in a handler, which nothing reads.
     HandlerReturnValue,
+    /// A call that gives a task more or fewer arguments than it has parameters.
+    ArityMismatch,
+    /// A `start` naming a task that takes parameters.
+    StartTakesParameters,
+    /// Two parameters of one name.
+    DuplicateParameter,
 }
 
 impl Code {
@@ -133,7 +139,7 @@ impl Code {
             Code::MisplacedRuleOrTask => "RL0020",
             Code::DeferOneLiner => "RL0021",
             Code::PatternNotTaken => "RL0022",
-            Code::AsyncNotValue => "RL0023",
+            Code::CallNotValue => "RL0023",
             Code::DuplicateTask => "RL0101",
             Code::TaskNameTaken => "RL0102",
             Code::DuplicateStart => "RL0103",
@@ -152,6 +158,9 @@ impl Code {
             Code::EmptyTestNotText => "RL0116",
             Code::ReferenceInPattern => "RL0117",
             Code::ReferenceInGlobal => "RL0118",
+            Code::ArityMismatch => "RL0119",
+            Code::StartTakesParameters => "RL0120",
+            Code::DuplicateParameter => "RL0121",
             Code::Unreachable => "RL0901",
             Code::HandlerReturnValue => "RL0902",
         }

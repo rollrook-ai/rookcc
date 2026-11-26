@@ -22,6 +22,7 @@
       ],
       "parent": null,
       "rules": [],
+      "param_count": 0,
       "slot_count": 1,
       "regions": [],
       "instructions": [
@@ -29,6 +30,7 @@
           "id": 0,
           "op": "spawn",
           "function": 1,
+          "args": [],
           "dest": 0
         },
         {
@@ -78,6 +80,7 @@
       ],
       "parent": null,
       "rules": [],
+      "param_count": 0,
       "slot_count": 0,
       "regions": [],
       "instructions": [

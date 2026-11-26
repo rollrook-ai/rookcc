@@ -101,6 +101,9 @@ pub struct Handler {
 pub struct Task {
     /// The task's name.
     pub name: Ident,
+    /// The task's parameters, in order; empty for a task written without parentheses.
+    #[serde(rename = "params")]
+    pub list_params: Vec<Ident>,
     /// The rules written at the first level of its body.
     #[serde(rename = "rules")]
     pub list_rules: Vec<Rule>,
@@ -196,16 +199,10 @@ pub enum StatementKind {
         /// The body.
         body: Block,
     },
-    /// `run <name>`.
-    Run {
-        /// The task named.
-        task: Ident,
-    },
-    /// `async run <name>`.
-    Async {
-        /// The task named.
-        task: Ident,
-    },
+    /// `run <name>[(<args>)]`.
+    Run(Call),
+    /// `async run <name>[(<args>)]`.
+    Async(Call),
     /// `wait [<name> ...]`.
     Wait {
         /// The jobs named; empty for every job the task started.
@@ -298,13 +295,22 @@ pub enum Value {
         /// The value as written.
         span: Span,
     },
-    /// `async run <name>`, as the value of a `let`.
-    Async {
-        /// The task named.
-        task: Ident,
-        /// The value as written.
-        span: Span,
-    },
+    /// `run <name>[(<args>)]`, as the value of a `let`: what the task returns.
+    Run(Call),
+    /// `async run <name>[(<args>)]`, as the value of a `let`: the job.
+    Async(Call),
+}
+
+/// A call of a task: its name and the arguments given to its parameters.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Call {
+    /// The task named.
+    pub task: Ident,
+    /// The arguments, in order.
+    #[serde(rename = "args")]
+    pub list_args: Vec<Value>,
+    /// The call as written, from the task's name to the closing parenthesis.
+    pub span: Span,
 }
 
 /// A condition: what `if`, `elif`, `while` and a handler's `if` test.
@@ -384,10 +390,8 @@ impl Value {
         match self {
             Value::Text(text) => text.span,
             Value::Ref(reference) => reference.span,
-            Value::List { span, .. }
-            | Value::Ask { span, .. }
-            | Value::Sh { span, .. }
-            | Value::Async { span, .. } => *span,
+            Value::Run(call) | Value::Async(call) => call.span,
+            Value::List { span, .. } | Value::Ask { span, .. } | Value::Sh { span, .. } => *span,
         }
     }
 }

@@ -26,7 +26,7 @@ Every diagnostic carries a stable code: `RL00xx` for what does not parse, `RL01x
 | `RL0020` | error | A `rule` or a `task` outside the top level and the first level of a task. |
 | `RL0021` | error | A `defer` followed by what it cannot run on its line. |
 | `RL0022` | error | A pattern after an event that takes none. |
-| `RL0023` | error | `async run` where a value belongs, outside a `let`. |
+| `RL0023` | error | `run` or `async run` where a value belongs, outside a `let`. |
 | `RL0101` | error | Two tasks of one name at one level. |
 | `RL0102` | error | A task inside a task named as a task already seen there. |
 | `RL0103` | error | More than one `start`. |
@@ -45,6 +45,9 @@ Every diagnostic carries a stable code: `RL00xx` for what does not parse, `RL01x
 | `RL0116` | error | `is empty` on a value that is not text or a list. |
 | `RL0117` | error | A reference inside a handler's pattern. |
 | `RL0118` | error | A reference inside a global. |
+| `RL0119` | error | A call that gives a task more or fewer arguments than it has parameters. |
+| `RL0120` | error | A `start` naming a task that takes parameters. |
+| `RL0121` | error | Two parameters of one name. |
 | `RL0901` | warning | A statement that can never run. |
 | `RL0902` | warning | A `return` with a value in a handler, which nothing reads. |
 

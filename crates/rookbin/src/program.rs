@@ -140,6 +140,8 @@ pub struct Function {
     /// The task's own rules, in force while it runs.
     #[serde(rename = "rules")]
     pub list_rules: Vec<Rule>,
+    /// How many parameters the task takes; a call puts its arguments in the first slots, in order.
+    pub param_count: usize,
     /// How many slots its frame holds.
     pub slot_count: usize,
     /// Its defer regions; a [`RegionId`] is an index into it.
@@ -244,6 +246,14 @@ impl Rookbin {
         }
         if let Some(start) = &self.start {
             self.expect_task(start.function, "the start")?;
+            if self
+                .function(start.function)
+                .is_some_and(|task| task.param_count > 0)
+            {
+                return Err(RookbinError::invalid(
+                    "the start names a task that takes parameters".to_string(),
+                ));
+            }
         }
         for handler in &self.list_handlers {
             let function = self.function(handler.function).ok_or_else(|| {
@@ -291,6 +301,7 @@ impl Function {
         list_path: Vec::new(),
         parent: None,
         list_rules: Vec::new(),
+        param_count: 0,
         slot_count: 0,
         list_regions: Vec::new(),
         list_instructions: Vec::new(),
@@ -303,6 +314,12 @@ impl Function {
 
     fn validate(&self, rookbin: &Rookbin) -> Result<(), RookbinError> {
         let count = self.list_instructions.len();
+        if self.param_count > self.slot_count {
+            return Err(RookbinError::invalid(format!(
+                "{}: its parameters do not fit its slots",
+                self.name
+            )));
+        }
         let fault = |message: String| RookbinError::invalid(format!("{}: {message}", self.name));
         match self.list_instructions.last() {
             Some(last) if last.op.is_terminator() => {}
@@ -329,9 +346,27 @@ impl Function {
                 }
             }
             match &instruction.op {
-                Op::Call { function } | Op::Spawn { function, .. } => {
+                Op::Call {
+                    function,
+                    list_args,
+                    ..
+                }
+                | Op::Spawn {
+                    function,
+                    list_args,
+                    ..
+                } => {
                     rookbin
                         .expect_task(*function, &format!("{}: instruction {index}", self.name))?;
+                    let param_count = rookbin
+                        .function(*function)
+                        .map_or(0, |callee| callee.param_count);
+                    if list_args.len() != param_count {
+                        return Err(fault(format!(
+                            "instruction {index} gives {} arguments to a task of {param_count} parameters",
+                            list_args.len()
+                        )));
+                    }
                 }
                 Op::Defer { region, .. } if region.0 >= self.list_regions.len() => {
                     return Err(fault(format!(

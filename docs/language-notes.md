@@ -20,9 +20,13 @@ The docs say a defer holds no `defer`, `fail`, `stop`, `break` or `continue`. ca
 ## Names and scope
 
 - **References are checked.** A `{name}` or `{name.field}` in any text, a reference value, and every `wait` name must resolve where it is written: to a variable set earlier in the same block or a block around it, in the same task or handler, then to a global, then to `error` or `agent`. cawlang.py left these to fail as the program ran.
-- **A task reads only its own variables** and the program's globals, as rook-caw's runtime does (its lookup stops at the task's frame). The example on the site's `inspecting.md` reads `{version}`, set by the task that runs `build`, inside `build`; rookcc refuses it. The page should pass the version some other way, or the language should decide to let a task read its caller's variables.
+- **Scope is Go's.** A top-level `let` declares a global, read from every task and handler and never written. A `let` in a task or handler declares a local, which may shadow a global of its name. A task does not see the locals of the task that runs it: values reach it as parameters.
+- **Parameters**, Go-style: `task build(version)`, `task deploy(env, version)`. A task with none is written `task name` or `task name()`. Parameters are the callee's first locals; their kind is known only as the task runs, so a field read on one (`{version.out}`) is checked only against the fields any value has (`ok`, `out`, `code`, `result`, `error`).
+- **Arguments**: `run build(version)`, `run deploy("prod", v)`, and `async run build(v)`. An argument is any value but a `run` or an `async run`, read before the task starts. A call gives exactly one argument per parameter (RL0119). Handlers take no parameters. `start` names a task that takes none (RL0120).
+- **Return values**: `let r = run build(v)` keeps the value `build` returns, of whatever kind (a list stays a list, a command result keeps its fields), or empty text when it returns none. `let job = async run build(v)` keeps the job, and `job.result` is the value its task returned.
+- The example on the site's `inspecting.md` read `{version}`, set by the task that runs `build`, inside `build`. The fixture `tests/fixtures/site/inspecting.rook` now passes it as a parameter; the page should follow.
 - A variable lasts from its `let` to the end of its block; a `let` inside an `if` body is gone after it. A second `let` of a name in an inner block shadows the outer one for that block; in the same block it replaces it.
-- **Fields** are checked against the value's kind: a command result has `ok`, `out` and `code`; a job `result` and `error`; text, lists and answers have none. A job read with no field is its result.
+- **Fields** are checked against the value's kind: a command result has `ok`, `out` and `code`; a job `result` and `error`; text, lists and answers have none. A job read with no field is its result; a value returned through `run` keeps the kind it had.
 - `agent.model` and `agent.harness` are built in (the site's overview tests `agent.model`); the runtime supplies them. `agent` with no field, or another field, is refused.
 - **Keywords are reserved**: no task, variable or global may be named one of the 34 keywords, and no variable or global may be named `error` or `agent`. cawlang.py accepted `let in = "1"`.
 - Globals cannot be set twice, and a global's text names nothing: `{x}` in a global is refused (RL0118), as rook-caw never filled it in. A handler's pattern names nothing either (RL0117).
@@ -32,7 +36,7 @@ The docs say a defer holds no `defer`, `fail`, `stop`, `break` or `continue`. ca
 
 - `for` over a value known not to be a list (text, a command result, an answer, a job) is refused (RL0112); cawlang.py left it to fail at run time.
 - `is empty` tests text or a list; on a command result, an answer or a job it is refused (RL0116), with a hint to test `.out` or `.result`.
-- `async run` is a value only as the whole of a `let`; anywhere else (a `for`, a `return`, a condition) it is refused (RL0023).
+- `run` and `async run` are values only as the whole of a `let`; anywhere else (a `for`, a `return`, a condition, an argument) they are refused (RL0023).
 - `ask list` and `ask text` in a condition are refused, as in cawlang.py.
 - `while … max n` takes 1 to 10,000; the default is 100.
 

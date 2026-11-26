@@ -140,6 +140,7 @@
           }
         }
       ],
+      "param_count": 0,
       "slot_count": 3,
       "regions": [],
       "instructions": [
@@ -182,7 +183,9 @@
         {
           "id": 4,
           "op": "call",
-          "function": 1
+          "function": 1,
+          "args": [],
+          "dest": null
         },
         {
           "id": 5,
@@ -283,6 +286,7 @@
       ],
       "parent": 0,
       "rules": [],
+      "param_count": 0,
       "slot_count": 0,
       "regions": [],
       "instructions": [
@@ -308,6 +312,7 @@
       "path": [],
       "parent": null,
       "rules": [],
+      "param_count": 0,
       "slot_count": 2,
       "regions": [],
       "instructions": [
@@ -391,13 +396,16 @@
       "path": [],
       "parent": null,
       "rules": [],
+      "param_count": 0,
       "slot_count": 0,
       "regions": [],
       "instructions": [
         {
           "id": 0,
           "op": "call",
-          "function": 0
+          "function": 0,
+          "args": [],
+          "dest": null
         },
         {
           "id": 1,

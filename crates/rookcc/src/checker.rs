@@ -1,6 +1,6 @@
 use crate::ast::{
-    Block, Condition, Handler, Ident, Item, Program, Reference, Statement, StatementKind, Text,
-    Value,
+    Block, Call, Condition, Handler, Ident, Item, Program, Reference, Statement, StatementKind,
+    Text, Value,
 };
 use crate::diagnostic::{Code, Diagnostic};
 use crate::parser::Parser;
@@ -79,8 +79,12 @@ impl<'p, 'd> Checker<'p, 'd> {
             (ValueKind::Command, "ok") => Some((Field::Ok, ValueKind::Answer)),
             (ValueKind::Command, "out") => Some((Field::Out, ValueKind::Text)),
             (ValueKind::Command, "code") => Some((Field::Code, ValueKind::Text)),
-            (ValueKind::Job, "result") => Some((Field::Result, ValueKind::Text)),
+            (ValueKind::Job, "result") => Some((Field::Result, ValueKind::Any)),
             (ValueKind::Job, "error") => Some((Field::Error, ValueKind::Text)),
+            (ValueKind::Any, "ok") => Some((Field::Ok, ValueKind::Answer)),
+            (ValueKind::Any, "out" | "code" | "error") => Self::field_of(ValueKind::Command, name)
+                .or_else(|| Self::field_of(ValueKind::Job, name)),
+            (ValueKind::Any, "result") => Some((Field::Result, ValueKind::Any)),
             _ => None,
         }
     }
@@ -122,6 +126,25 @@ impl<'p, 'd> Checker<'p, 'd> {
                     } else {
                         start = Some(start_item.span);
                     }
+                    if let Some(entry) = self
+                        .table
+                        .top_level(&start_item.task.name)
+                        .and_then(|id| self.table.entry(id))
+                        .filter(|entry| !entry.task.list_params.is_empty())
+                    {
+                        self.report(
+                            Diagnostic::new(
+                                Code::StartTakesParameters,
+                                start_item.task.span,
+                                format!(
+                                    "start runs a task with no arguments, and {} takes {}",
+                                    start_item.task.name,
+                                    Self::count_of(entry.task.list_params.len(), "parameter")
+                                ),
+                            )
+                            .with_note("start a task that takes none, and have it run this one with its arguments"),
+                        );
+                    }
                     if self.table.top_level(&start_item.task.name).is_none() {
                         let mut diagnostic = Diagnostic::new(
                             Code::UnknownStartTask,
@@ -156,7 +179,91 @@ impl<'p, 'd> Checker<'p, 'd> {
                 ..Place::FUNCTION_TOP
             };
             self.scopes = Scopes::new();
+            self.params(task);
             self.block(&task.body);
+        }
+    }
+
+    /// Set a task's parameters as its first variables, of kinds known only as it runs.
+    fn params(&mut self, task: &crate::ast::Task) {
+        let mut map_seen: BTreeMap<&str, Span> = BTreeMap::new();
+        for param in &task.list_params {
+            self.reserved(param, "parameter");
+            if let Some(first) = map_seen.get(param.name.as_str()) {
+                self.report(
+                    Diagnostic::new(
+                        Code::DuplicateParameter,
+                        param.span,
+                        format!(
+                            "task {} has two parameters named {}",
+                            task.name.name, param.name
+                        ),
+                    )
+                    .with_note(format!("the first is at column {}", first.start.column)),
+                );
+                continue;
+            }
+            map_seen.insert(&param.name, param.span);
+            self.scopes.declare(
+                &param.name,
+                Binding {
+                    kind: Some(ValueKind::Any),
+                    span: param.span,
+                },
+            );
+        }
+    }
+
+    fn count_of(count: usize, word: &str) -> String {
+        if count == 1 {
+            format!("1 {word}")
+        } else {
+            format!("{count} {word}s")
+        }
+    }
+
+    /// Check a call: its task is seen from here, it is given one argument per parameter, and each
+    /// argument holds together.
+    fn call(&mut self, call: &Call) {
+        for arg in &call.list_args {
+            self.value(arg);
+        }
+        let Some(id) = self.run_target(&call.task) else {
+            return;
+        };
+        let Some(entry) = self.table.entry(id) else {
+            return;
+        };
+        let param_count = entry.task.list_params.len();
+        if call.list_args.len() != param_count {
+            let list_names: Vec<&str> = entry
+                .task
+                .list_params
+                .iter()
+                .map(|param| param.name.as_str())
+                .collect();
+            let note = if list_names.is_empty() {
+                format!("task {} takes no arguments", entry.list_path.join("."))
+            } else {
+                format!(
+                    "task {}({})",
+                    entry.list_path.join("."),
+                    list_names.join(", ")
+                )
+            };
+            self.report(
+                Diagnostic::new(
+                    Code::ArityMismatch,
+                    call.span,
+                    format!(
+                        "task {} takes {}, and this gives it {}",
+                        call.task.name,
+                        Self::count_of(param_count, "argument"),
+                        call.list_args.len()
+                    ),
+                )
+                .with_note(note),
+            );
         }
     }
 
@@ -324,7 +431,9 @@ impl<'p, 'd> Checker<'p, 'd> {
                 body,
             } => {
                 let kind = self.value(iterable);
-                if let Some(kind) = kind.filter(|kind| *kind != ValueKind::List) {
+                if let Some(kind) =
+                    kind.filter(|kind| !matches!(kind, ValueKind::List | ValueKind::Any))
+                {
                     self.report(
                         Diagnostic::new(
                             Code::NotAList,
@@ -364,9 +473,7 @@ impl<'p, 'd> Checker<'p, 'd> {
                 };
                 self.block_at(body, inner);
             }
-            StatementKind::Run { task } | StatementKind::Async { task } => {
-                self.run_target(task);
-            }
+            StatementKind::Run(call) | StatementKind::Async(call) => self.call(call),
             StatementKind::Wait { list_names } => {
                 for name in list_names {
                     self.wait_name(name);
@@ -452,10 +559,10 @@ impl<'p, 'd> Checker<'p, 'd> {
         }
     }
 
-    fn run_target(&mut self, task: &Ident) {
+    fn run_target(&mut self, task: &Ident) -> Option<FunctionId> {
         let place = self.place;
-        if self.table.resolve(place.task, &task.name).is_some() {
-            return;
+        if let Some(id) = self.table.resolve(place.task, &task.name) {
+            return Some(id);
         }
         let mut diagnostic = Diagnostic::new(
             Code::UnknownTask,
@@ -470,6 +577,7 @@ impl<'p, 'd> Checker<'p, 'd> {
                 diagnostic.with_note("a task inside a task is seen only inside the task around it");
         }
         self.report(diagnostic);
+        None
     }
 
     fn wait_name(&mut self, name: &Ident) {
@@ -481,7 +589,7 @@ impl<'p, 'd> Checker<'p, 'd> {
         let Some(kind) = self.reference(&reference) else {
             return;
         };
-        if kind != ValueKind::Job {
+        if !matches!(kind, ValueKind::Job | ValueKind::Any) {
             self.report(
                 Diagnostic::new(
                     Code::NotAJob,
@@ -519,8 +627,12 @@ impl<'p, 'd> Checker<'p, 'd> {
                 self.text(command);
                 Some(ValueKind::Command)
             }
-            Value::Async { task, .. } => {
-                self.run_target(task);
+            Value::Run(call) => {
+                self.call(call);
+                Some(ValueKind::Any)
+            }
+            Value::Async(call) => {
+                self.call(call);
                 Some(ValueKind::Job)
             }
         }
@@ -540,9 +652,9 @@ impl<'p, 'd> Checker<'p, 'd> {
             }
             Condition::Empty { value, .. } => {
                 let kind = self.value(value);
-                if let Some(kind) =
-                    kind.filter(|kind| !matches!(kind, ValueKind::Text | ValueKind::List))
-                {
+                if let Some(kind) = kind.filter(|kind| {
+                    !matches!(kind, ValueKind::Text | ValueKind::List | ValueKind::Any)
+                }) {
                     let mut diagnostic = Diagnostic::new(
                         Code::EmptyTestNotText,
                         value.span(),
@@ -617,6 +729,10 @@ impl<'p, 'd> Checker<'p, 'd> {
             return Some(field_kind);
         }
         let fields = match kind {
+            ValueKind::Any => {
+                "a command result has the fields ok, out and code; a job result and error"
+                    .to_string()
+            }
             ValueKind::Command => "a command result has the fields ok, out and code".to_string(),
             ValueKind::Job => "a job has the fields result and error".to_string(),
             _ => format!("{} has no fields", Self::kind_name(kind)),
@@ -729,6 +845,7 @@ impl<'p, 'd> Checker<'p, 'd> {
             ValueKind::Answer => "a yes or no answer",
             ValueKind::Command => "a command result",
             ValueKind::Job => "a job",
+            ValueKind::Any => "a value of any kind",
         }
     }
 

@@ -13,4 +13,6 @@ unknown-field: rookcc refuses; a command result has only ok, out and code
 unknown-variable: rookcc refuses; references in text must resolve
 variable-out-of-block: rookcc refuses; a variable lasts to the end of its block
 wait-unknown: rookcc refuses; wait names must hold jobs
-inspecting: rookcc refuses; the docs' example reads the caller's {version} inside task build
+inspecting: rookcc accepts; the example passes version to task build as a parameter, which cawlang.py does not parse
+params: rookcc accepts; tasks take parameters and run passes arguments
+return-value: rookcc accepts; let takes the value a run returns
