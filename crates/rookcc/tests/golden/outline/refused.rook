@@ -1,0 +1,5 @@
+task a(x, x)
+  run b(1)
+  stop
+on idle
+  return "v"

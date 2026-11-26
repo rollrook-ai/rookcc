@@ -1,0 +1,32 @@
+rule "Keep commits small."
+let repo = "web"
+let envs = ["staging", "prod"]
+
+on edit "*.sql" if ask "Is this a migration?"
+  warn "Migration touched: {subject}"
+  return
+
+task build(version)
+  rule "Build from a clean tree."
+  let out = sh "make build VERSION={version}"
+  if not out.ok
+    fail "Build failed: {out.out}"
+  return out.out
+
+task release
+  let version = ask text "Which version?"
+  let artifact = run build(version)
+  for env in envs
+    let job = async run deploy(env, artifact)
+    wait job
+    if job.result == "rolled back"
+      warn "{env} rolled back"
+      break
+  while ask "Smoke tests still failing?" max 3
+    do "Fix the smoke tests on {agent.model}."
+  defer do "Post the release notes for {repo}."
+  task deploy(env, what)
+    do "Deploy {what} to {env}."
+    return "ok"
+
+start release

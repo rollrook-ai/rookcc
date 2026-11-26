@@ -1,6 +1,8 @@
 use crate::compiler::{Analysis, Compiler};
 use crate::diagnostic::{Diagnostic, Severity};
+use crate::outline::{Outline, OutlineBuilder};
 use crate::source::SourceFile;
+use crate::tasks::TaskTable;
 use rookbin::Rookbin;
 use serde::Serialize;
 
@@ -28,6 +30,29 @@ pub struct CheckReport<'a> {
     pub rookbin: Option<&'a Rookbin>,
 }
 
+/// The JSON a UI reads from `rookcc outline`, `rookcc_outline` and the WebAssembly module: the
+/// check report's fields, and the program's outline, of what parsed of it even when it is refused.
+#[derive(Debug, Clone, Serialize)]
+pub struct OutlineReport<'a> {
+    /// Always `rookcc-outline`.
+    pub format: &'static str,
+    /// The outline's version.
+    pub version: u32,
+    /// The file the source came from; `null` for source from a string.
+    pub file: Option<&'a str>,
+    /// Whether no diagnostic refuses the program.
+    pub ok: bool,
+    /// How many diagnostics are errors.
+    pub error_count: usize,
+    /// How many diagnostics are warnings.
+    pub warning_count: usize,
+    /// Every diagnostic, in source order.
+    #[serde(rename = "diagnostics")]
+    pub list_diagnostics: &'a [Diagnostic],
+    /// The program's outline.
+    pub program: Outline,
+}
+
 /// The compiler as embedders call it: source text in, JSON out.
 pub struct Api;
 
@@ -50,17 +75,49 @@ impl Api {
         Self::report_json(source, &build.analysis, build.rookbin.as_ref())
     }
 
+    /// Check a program, giving its outline with the diagnostics, as `docs/outline.md` describes.
+    pub fn outline_json(source: &SourceFile) -> String {
+        let analysis = Compiler::analyse(source);
+        let mut list_unused = Vec::new();
+        let table = TaskTable::build(&analysis.program, &mut list_unused);
+        let error_count = Self::error_count(&analysis);
+        let report = OutlineReport {
+            format: Outline::OUTLINE_FORMAT,
+            version: Outline::OUTLINE_VERSION,
+            file: source.file_name(),
+            ok: error_count == 0,
+            error_count,
+            warning_count: analysis.list_diagnostics.len() - error_count,
+            list_diagnostics: &analysis.list_diagnostics,
+            program: OutlineBuilder::new(&analysis.program, &table).build(),
+        };
+        Self::to_json(&report, Outline::OUTLINE_FORMAT, Outline::OUTLINE_VERSION)
+    }
+
+    fn error_count(analysis: &Analysis) -> usize {
+        analysis
+            .list_diagnostics
+            .iter()
+            .filter(|diagnostic| diagnostic.severity == Severity::Error)
+            .count()
+    }
+
+    fn to_json<T: Serialize>(report: &T, format: &str, version: u32) -> String {
+        serde_json::to_string_pretty(report).unwrap_or_else(|error| {
+            format!(
+                "{{\"format\":\"{format}\",\"version\":{version},\"ok\":false,\"internal_error\":{:?}}}",
+                error.to_string()
+            )
+        })
+    }
+
     /// The JSON report of an analysis.
     pub fn report_json(
         source: &SourceFile,
         analysis: &Analysis,
         rookbin: Option<&Rookbin>,
     ) -> String {
-        let error_count = analysis
-            .list_diagnostics
-            .iter()
-            .filter(|diagnostic| diagnostic.severity == Severity::Error)
-            .count();
+        let error_count = Self::error_count(analysis);
         let report = CheckReport {
             format: Self::API_REPORT_FORMAT,
             version: Self::API_REPORT_VERSION,
@@ -71,13 +128,6 @@ impl Api {
             list_diagnostics: &analysis.list_diagnostics,
             rookbin,
         };
-        serde_json::to_string_pretty(&report).unwrap_or_else(|error| {
-            format!(
-                "{{\"format\":\"{}\",\"version\":{},\"ok\":false,\"internal_error\":{:?}}}",
-                Self::API_REPORT_FORMAT,
-                Self::API_REPORT_VERSION,
-                error.to_string()
-            )
-        })
+        Self::to_json(&report, Self::API_REPORT_FORMAT, Self::API_REPORT_VERSION)
     }
 }

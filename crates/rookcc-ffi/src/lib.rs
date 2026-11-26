@@ -65,7 +65,18 @@ pub unsafe extern "C" fn rookcc_build(source: *const u8, length: usize) -> *mut 
     Ffi::run(source, length, Api::build_json)
 }
 
-/// Free a report returned by `rookcc_check` or `rookcc_build`.
+/// Outline a program: the JSON report of its diagnostics with the outline of what parsed of it,
+/// as `docs/outline.md` describes.
+///
+/// # Safety
+///
+/// As for `rookcc_check`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rookcc_outline(source: *const u8, length: usize) -> *mut c_char {
+    Ffi::run(source, length, Api::outline_json)
+}
+
+/// Free a report returned by `rookcc_check`, `rookcc_build` or `rookcc_outline`.
 ///
 /// # Safety
 ///
@@ -115,6 +126,25 @@ mod tests {
             serde_json::from_str(&call(rookcc_build, "task a\n  do \"x\"\nstart a\n")).unwrap();
         assert_eq!(report["ok"], true);
         assert_eq!(report["rookbin"]["format"], "rookbin");
+    }
+
+    #[test]
+    fn outline_carries_the_program_and_its_diagnostics() {
+        let report: serde_json::Value = serde_json::from_str(&call(
+            rookcc_outline,
+            "task a(v)\n  return v\ntask b\n  let r = run a(\"1\")\n  run c\n",
+        ))
+        .unwrap();
+        assert_eq!(report["format"], "rookcc-outline");
+        assert_eq!(report["version"], 1);
+        assert_eq!(report["diagnostics"][0]["code"], "RL0105");
+        assert_eq!(report["program"]["tasks"][0]["params"][0]["name"], "v");
+        let call = &report["program"]["tasks"][1]["body"][0]["value"]["call"];
+        assert_eq!(call["target"][0], "a");
+        assert_eq!(
+            report["program"]["tasks"][1]["body"][1]["call"]["target"],
+            serde_json::Value::Null
+        );
     }
 
     #[test]

@@ -1,4 +1,4 @@
-// Loads rookcc_wasm.wasm and exposes check(source) and build(source), each returning the parsed report.
+// Loads rookcc_wasm.wasm and exposes check(source), build(source) and outline(source), each returning the parsed report.
 export class Rookcc {
   static ROOKCC_LENGTH_BYTES = 4;
 
@@ -17,6 +17,10 @@ export class Rookcc {
 
   build(source) {
     return this.call(this.exports.rookcc_build, source);
+  }
+
+  outline(source) {
+    return this.call(this.exports.rookcc_outline, source);
   }
 
   call(entry, source) {

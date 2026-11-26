@@ -35,6 +35,12 @@ enum Command {
         #[command(flatten)]
         output: OutputOptions,
     },
+    /// Print a program's outline with its diagnostics as JSON, the contract a UI draws from
+    /// (docs/outline.md); exit 0 when nothing refuses the program, 1 when something does.
+    Outline {
+        /// The program's source; `-` for stdin.
+        file: PathBuf,
+    },
     /// Print the syntax tree of a program as JSON, for debugging the compiler.
     Ast {
         /// The program's source; `-` for stdin.
@@ -136,6 +142,13 @@ impl Cli {
                     None => Self::write_stdout(&json)?,
                 }
                 Ok(true)
+            }
+            Command::Outline { file } => {
+                let source = Self::read(&file)?;
+                let json = Api::outline_json(&source);
+                let report: serde_json::Value = serde_json::from_str(&json)?;
+                Self::write_stdout(&(json + "\n"))?;
+                Ok(report["ok"] == serde_json::Value::Bool(true))
             }
             Command::Ast { file } => {
                 let source = Self::read(&file)?;

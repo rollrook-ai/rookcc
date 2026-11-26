@@ -9,6 +9,7 @@ mod cursor;
 pub mod diagnostic;
 pub mod lexer;
 pub mod lower;
+pub mod outline;
 pub mod parser;
 pub mod scope;
 pub mod source;

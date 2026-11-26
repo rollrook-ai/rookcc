@@ -1,5 +1,6 @@
 //! Golden files: the human and JSON diagnostics of tests/golden/diagnostics/*.rook, and the rookbin
-//! of tests/golden/rookbin/*.rook. Run with ROOKCC_BLESS=1 to write them anew.
+//! of tests/golden/rookbin/*.rook, and the outlines of tests/golden/outline/*.rook. Run with
+//! ROOKCC_BLESS=1 to write them anew.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use rookcc::api::Api;
@@ -78,6 +79,19 @@ fn rookbin_matches_its_golden_files() {
         compare(
             &path.with_extension("rookbin"),
             &(rookbin.to_json().unwrap() + "\n"),
+        );
+    }
+}
+
+#[test]
+fn outlines_match_their_golden_files() {
+    let list_paths = sources("outline");
+    assert!(!list_paths.is_empty());
+    for path in list_paths {
+        let source = source_of(&path);
+        compare(
+            &path.with_extension("json"),
+            &(Api::outline_json(&source) + "\n"),
         );
     }
 }

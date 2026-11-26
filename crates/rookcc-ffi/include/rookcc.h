@@ -22,7 +22,15 @@ char *rookcc_check(const uint8_t *source, size_t length);
  */
 char *rookcc_build(const uint8_t *source, size_t length);
 
-/* Free a report returned by rookcc_check or rookcc_build; NULL is ignored. */
+/*
+ * Outline a RookLang program for a UI: the check report's fields as "format": "rookcc-outline",
+ * "version": 1, with "program" holding its rules, globals, handlers, tasks and start, each statement
+ * with its kind, span and blocks, every call with the path of the task it names (docs/outline.md).
+ * The outline covers what parsed even when diagnostics refuse the program. Freed with rookcc_free.
+ */
+char *rookcc_outline(const uint8_t *source, size_t length);
+
+/* Free a report returned by rookcc_check, rookcc_build or rookcc_outline; NULL is ignored. */
 void rookcc_free(char *report);
 
 /* The compiler's version, "rookcc <version>", a static string the caller does not free. */

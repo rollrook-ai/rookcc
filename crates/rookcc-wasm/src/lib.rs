@@ -88,7 +88,18 @@ pub unsafe extern "C" fn rookcc_build(source: *const u8, length: usize) -> *mut 
     unsafe { Wasm::run(source, length, Api::build_json) }
 }
 
-/// Free a result buffer from `rookcc_check` or `rookcc_build`.
+/// Outline a program: a result buffer holding the outline report `docs/outline.md` describes.
+///
+/// # Safety
+///
+/// As for `rookcc_check`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rookcc_outline(source: *const u8, length: usize) -> *mut u8 {
+    // SAFETY: passed on from the host's promise.
+    unsafe { Wasm::run(source, length, Api::outline_json) }
+}
+
+/// Free a result buffer from `rookcc_check`, `rookcc_build` or `rookcc_outline`.
 ///
 /// # Safety
 ///
@@ -127,5 +138,6 @@ mod tests {
     fn check_and_build_give_the_report() {
         assert!(call(rookcc_check, "task a\n  run b\n").contains("RL0105"));
         assert!(call(rookcc_build, "task a\n  do \"x\"\nstart a\n").contains("\"rookbin\""));
+        assert!(call(rookcc_outline, "task a\n  do \"x\"\n").contains("\"rookcc-outline\""));
     }
 }
