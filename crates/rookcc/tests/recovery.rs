@@ -116,3 +116,13 @@ fn a_program_too_long_is_refused_at_once() {
     let source = format!("rule \"{}\"\n", "x".repeat(100_001));
     assert_refused(&source, "RL0001", 1, "at most");
 }
+
+#[test]
+fn a_brace_pair_that_names_no_variable_is_one_fault() {
+    let list_errors = errors("task a\n  do \"brace {1abc} here, and } alone\"\n");
+    let list_spans: Vec<(&str, usize, usize)> = list_errors
+        .iter()
+        .map(|d| (d.code.as_str(), d.span.start.column, d.span.end.column))
+        .collect();
+    assert_eq!(list_spans, vec![("RL0005", 13, 19), ("RL0005", 30, 31)]);
+}

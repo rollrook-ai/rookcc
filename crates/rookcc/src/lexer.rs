@@ -487,14 +487,21 @@ impl<'a> Lexer<'a> {
                         }
                         list_parts.push(TextPart::Reference(reference));
                         index = end;
+                    } else if let Some(close) = Self::closing_brace(list_raw, index) {
+                        self.stray_brace(Span {
+                            start: source_char.position,
+                            end: list_raw[close].end(),
+                        });
+                        literal.extend(list_raw[index..=close].iter().map(|c| c.character));
+                        index = close + 1;
                     } else {
-                        self.stray_brace(source_char);
+                        self.stray_brace(source_char.span());
                         literal.push('{');
                         index += 1;
                     }
                 }
                 '}' => {
-                    self.stray_brace(source_char);
+                    self.stray_brace(source_char.span());
                     literal.push('}');
                     index += 1;
                 }
@@ -510,11 +517,22 @@ impl<'a> Lexer<'a> {
         Text { list_parts, span }
     }
 
-    fn stray_brace(&mut self, source_char: SourceChar) {
+    /// The `}` that closes a brace which names no variable, as in `{1abc}`, so the pair is one fault.
+    fn closing_brace(list_raw: &[SourceChar], open: usize) -> Option<usize> {
+        list_raw
+            .iter()
+            .enumerate()
+            .skip(open + 1)
+            .take_while(|(_, c)| !matches!(c.character, '{' | '\\' | '\n' | '"'))
+            .find(|(_, c)| c.character == '}')
+            .map(|(index, _)| index)
+    }
+
+    fn stray_brace(&mut self, span: Span) {
         self.list_diagnostics.push(
             Diagnostic::new(
                 Code::StrayBrace,
-                source_char.span(),
+                span,
                 "a brace in text names a variable, as {name} or {name.field}",
             )
             .with_note(Self::LEXER_TEXT_NOTE),
