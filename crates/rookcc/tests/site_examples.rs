@@ -53,6 +53,9 @@ site_examples! {
     lines => "lines",
     names => "names",
     on => "on",
+    overview_if_else => "overview-1",
+    overview_while => "overview-2",
+    overview_defer => "overview-4",
     rule => "rule",
     run => "run",
     sh => "sh",
@@ -95,11 +98,10 @@ fn the_fixtures_match_the_site_when_asked() {
             let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
                 .join("tests/fixtures/site")
                 .join(format!("{name}.rook"));
-            assert_eq!(
-                std::fs::read_to_string(&fixture).unwrap_or_default(),
-                *block,
-                "{name} differs from the site"
-            );
+            let fixture_text = std::fs::read_to_string(&fixture).unwrap_or_else(|error| {
+                panic!("{name} has no fixture, {}: {error}", fixture.display())
+            });
+            assert_eq!(fixture_text, *block, "{name} differs from the site");
         }
     }
 }

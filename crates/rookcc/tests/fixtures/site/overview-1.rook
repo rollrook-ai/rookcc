@@ -1,0 +1,5 @@
+task release
+  if ask "Do the tests pass?"
+    do "Tag the release."
+  else
+    do "Fix the failing tests."

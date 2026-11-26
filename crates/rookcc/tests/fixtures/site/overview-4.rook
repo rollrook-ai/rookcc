@@ -1,0 +1,4 @@
+task release
+  defer do "Delete tmp-release."
+  do "Cut tmp-release and build it."
+  fail "the build broke"

@@ -1,0 +1,3 @@
+task fix
+  while ask "Does a test still fail?"
+    do "Fix the next failing test."
