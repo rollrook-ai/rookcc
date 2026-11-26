@@ -98,6 +98,7 @@ An **operand** is a value an instruction reads:
 | `{"kind": "slot", "slot": n, "field": f}` | a field: `ok` (an answer), `out`, `code` of a command result; `result` (the returned value), `error` of a job |
 | `{"kind": "global", "global": n}` | a global |
 | `{"kind": "error"}` | the frame's error |
+| `{"kind": "subject"}` | in a handler, what set it off: the path edited (relative to the project), the command run, or the prompt; empty for `start` and `idle` |
 | `{"kind": "agent", "field": "model" \| "harness"}` | a fact about the agent the run is in, from the harness |
 
 A **template** is an array of parts, each `{"text": "…"}`, kept as written (escapes already resolved), or `{"ref": <operand>}`, shown as text by the table above. Filling a template never needs the agent.

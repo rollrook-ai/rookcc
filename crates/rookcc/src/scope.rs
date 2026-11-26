@@ -18,6 +18,8 @@ pub enum Resolution<B> {
     Error,
     /// `agent`, the facts about the agent.
     Agent,
+    /// `subject`, what set a handler off.
+    Subject,
 }
 
 impl<B: Clone> Scopes<B> {
@@ -25,6 +27,8 @@ impl<B: Clone> Scopes<B> {
     pub const SCOPE_ERROR_NAME: &'static str = "error";
     /// The name every task and handler reads facts about the agent by.
     pub const SCOPE_AGENT_NAME: &'static str = "agent";
+    /// The name a handler reads what set it off by.
+    pub const SCOPE_SUBJECT_NAME: &'static str = "subject";
 
     /// The names of a task or a handler as its body begins: none.
     pub fn new() -> Scopes<B> {
@@ -77,6 +81,7 @@ impl<B: Clone> Scopes<B> {
         match name {
             Self::SCOPE_ERROR_NAME => Some(Resolution::Error),
             Self::SCOPE_AGENT_NAME => Some(Resolution::Agent),
+            Self::SCOPE_SUBJECT_NAME => Some(Resolution::Subject),
             _ => None,
         }
     }

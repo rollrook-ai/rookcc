@@ -145,3 +145,29 @@ fn run_and_async_run_carry_the_value_returned() {
         "only as the whole of a let",
     );
 }
+
+#[test]
+fn a_handler_takes_no_parameters_and_reads_its_subject() {
+    let rookbin = build("on edit \"src/**\"\n  do \"Review {subject}.\"\n");
+    let Op::Do { text } = &rookbin.list_functions[0].list_instructions[0].op else {
+        panic!()
+    };
+    assert!(matches!(
+        text.list_parts[1],
+        rookbin::Part::Ref(Operand::Subject)
+    ));
+    assert_refused(
+        "task a\n  do \"{subject}\"\n",
+        "RL0110",
+        2,
+        "only in a handler",
+    );
+    assert_refused("rule \"{subject}\"\n", "RL0110", 1, "only in a handler");
+    assert_refused(
+        "task a\n  let subject = \"x\"\n  do \"y\"\n",
+        "RL0115",
+        2,
+        "subject",
+    );
+    assert_refused("on edit(path) \"src/**\"\n  do \"x\"\n", "RL0011", 1, "");
+}

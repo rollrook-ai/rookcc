@@ -257,6 +257,7 @@ impl<'p, 't> Lowerer<'p, 't> {
                 Some(field) => Operand::Agent { field },
                 None => Operand::Error,
             },
+            Some(Resolution::Subject) => Operand::Subject,
             Some(Resolution::Error) | None => Operand::Error,
         }
     }
@@ -267,7 +268,9 @@ impl<'p, 't> Lowerer<'p, 't> {
         let kind = match scopes.resolve(&reference.name.name, &self.map_globals) {
             Some(Resolution::Variable(binding)) => binding.kind,
             Some(Resolution::Global(index)) => self.global_kind(index),
-            Some(Resolution::Error | Resolution::Agent) | None => ValueKind::Text,
+            Some(Resolution::Error | Resolution::Agent | Resolution::Subject) | None => {
+                ValueKind::Text
+            }
         };
         field_name
             .and_then(|name| Checker::field_of(kind, name))

@@ -220,6 +220,9 @@ pub enum Operand {
     },
     /// The frame's `error`: empty until a task it ran fails, or, in a defer, why the frame ended.
     Error,
+    /// What set the handler off: the path edited, relative to the project, the command run, or the
+    /// prompt; empty for `start` and `idle`. Read only in a handler's function.
+    Subject,
     /// A fact about the agent the program runs in.
     Agent {
         /// The fact.
@@ -417,7 +420,7 @@ impl Operand {
                 }
             }
             Operand::Slot { slot, .. } => list_slots.push(*slot),
-            Operand::Global { .. } | Operand::Error | Operand::Agent { .. } => {}
+            Operand::Global { .. } | Operand::Error | Operand::Subject | Operand::Agent { .. } => {}
         }
     }
 
@@ -431,7 +434,7 @@ impl Operand {
                 }
             }
             Operand::Global { global } => list_globals.push(*global),
-            Operand::Slot { .. } | Operand::Error | Operand::Agent { .. } => {}
+            Operand::Slot { .. } | Operand::Error | Operand::Subject | Operand::Agent { .. } => {}
         }
     }
 }

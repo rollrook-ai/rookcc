@@ -28,6 +28,8 @@ struct Place {
     loop_depth: usize,
     /// How many loops are around the statement inside the defer it is in, when it is in one.
     defer_loop_depth: Option<usize>,
+    /// Whether the statement is in a handler, which reads `subject`.
+    is_handler: bool,
 }
 
 impl Place {
@@ -36,6 +38,7 @@ impl Place {
         task: None,
         loop_depth: 0,
         defer_loop_depth: None,
+        is_handler: false,
     };
 }
 
@@ -328,7 +331,10 @@ impl<'p, 'd> Checker<'p, 'd> {
                 );
             }
         }
-        self.place = Place::FUNCTION_TOP;
+        self.place = Place {
+            is_handler: true,
+            ..Place::FUNCTION_TOP
+        };
         self.scopes = Scopes::new();
         if let Some(condition) = &handler.condition {
             self.condition(condition);
@@ -339,7 +345,9 @@ impl<'p, 'd> Checker<'p, 'd> {
     /// A text read with no variable in scope: a rule's, which names only globals and the agent.
     fn fixed_text(&mut self, text: &Text) {
         let saved = std::mem::take(&mut self.scopes);
+        let saved_place = std::mem::replace(&mut self.place, Place::FUNCTION_TOP);
         self.text(text);
+        self.place = saved_place;
         self.scopes = saved;
     }
 
@@ -697,6 +705,18 @@ impl<'p, 'd> Checker<'p, 'd> {
             Resolution::Variable(binding) => binding.kind?,
             Resolution::Global(_) => *self.map_global_kinds.get(&name.name)?,
             Resolution::Error => ValueKind::Text,
+            Resolution::Subject if !self.place.is_handler => {
+                self.report(
+                    Diagnostic::new(
+                        Code::UnknownName,
+                        reference.span,
+                        "subject is read only in a handler",
+                    )
+                    .with_note("subject is what set the handler off: the path edited, the command run, or the prompt; pass a task what it needs as an argument"),
+                );
+                return None;
+            }
+            Resolution::Subject => ValueKind::Text,
             Resolution::Agent => {
                 let Some(field) = &reference.field else {
                     self.report(Diagnostic::new(
@@ -817,10 +837,11 @@ impl<'p, 'd> Checker<'p, 'd> {
 
     fn reserved(&mut self, name: &Ident, what: &str) {
         let is_builtin = name.name == Scopes::<Binding>::SCOPE_ERROR_NAME
-            || name.name == Scopes::<Binding>::SCOPE_AGENT_NAME;
+            || name.name == Scopes::<Binding>::SCOPE_AGENT_NAME
+            || name.name == Scopes::<Binding>::SCOPE_SUBJECT_NAME;
         if Parser::is_keyword(&name.name) || (is_builtin && what != "task") {
             let reason = if is_builtin {
-                format!("{} is a name every task reads", name.name)
+                format!("{} is a built-in name", name.name)
             } else {
                 format!("{} is a keyword", name.name)
             };
