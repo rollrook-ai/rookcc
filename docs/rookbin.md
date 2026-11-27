@@ -27,7 +27,7 @@ rookbin is what rookcc compiles a RookLang program to, what rookrt runs and what
 | `source` | the source: its file name (`null` for source from a string), `sha256:` and the SHA-256 of its UTF-8 bytes, its length in bytes, and the text itself, so a debugger can show lines without fetching the playbook |
 | `globals` | the top-level `let`s, in order; a `GlobalId` is an index here |
 | `rules` | the top-level `rule`s, in order |
-| `start` | the task `start` names, or `null` |
+| `start` | the task `start` names, or `null`; its parameters are the run's arguments, given at launch and put in slots `0..param_count` of its frame, in order |
 | `handlers` | the `on` handlers, in the order written |
 | `functions` | every task and handler; a `FunctionId` is an index here |
 | `source_map` | debug information, one entry per function, in the same order; a runtime that only runs the program may ignore it |

@@ -109,8 +109,6 @@ pub enum Code {
     HandlerReturnValue,
     /// A call that gives a task more or fewer arguments than it has parameters.
     ArityMismatch,
-    /// A `start` naming a task that takes parameters.
-    StartTakesParameters,
     /// Two parameters of one name.
     DuplicateParameter,
 }
@@ -162,7 +160,6 @@ impl Code {
             Code::ReferenceInPattern => "RL0117",
             Code::ReferenceInGlobal => "RL0118",
             Code::ArityMismatch => "RL0119",
-            Code::StartTakesParameters => "RL0120",
             Code::DuplicateParameter => "RL0121",
             Code::Unreachable => "RL0901",
             Code::HandlerReturnValue => "RL0902",

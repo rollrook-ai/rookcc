@@ -47,7 +47,7 @@ Every diagnostic carries a stable code: `RL00xx` for what does not parse, `RL01x
 | `RL0117` | error | A reference inside a handler's pattern. |
 | `RL0118` | error | A reference inside a global. |
 | `RL0119` | error | A call that gives a task more or fewer arguments than it has parameters. |
-| `RL0120` | error | A `start` naming a task that takes parameters. |
+| `RL0120` | retired | Was a `start` naming a task that takes parameters; such a task now takes the run's arguments. No longer reported, and not reused. |
 | `RL0121` | error | Two parameters of one name. |
 | `RL0901` | warning | A statement that can never run. |
 | `RL0902` | warning | A `return` with a value in a handler, which nothing reads. |

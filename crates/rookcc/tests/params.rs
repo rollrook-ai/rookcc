@@ -104,13 +104,22 @@ fn a_call_gives_one_argument_per_parameter() {
 }
 
 #[test]
-fn start_names_a_task_that_takes_no_parameters() {
-    assert_refused(
-        "task a(version)\n  do \"{version}\"\nstart a\n",
-        "RL0120",
-        3,
-        "takes 1 parameter",
-    );
+fn start_names_a_task_whose_parameters_are_the_run_arguments() {
+    let source = "task release(version, notes)\n  do \"{version}\"\nstart release\n";
+    assert_accepted(source);
+    let rookbin = build(source);
+    let start = rookbin.start.as_ref().expect("a start task");
+    assert_eq!(rookbin.list_functions[start.function.0].param_count, 2);
+    let list_names: Vec<&str> = rookbin
+        .source_map
+        .function(start.function)
+        .expect("a source map entry")
+        .list_locals
+        .iter()
+        .take(2)
+        .map(|local| local.name.as_str())
+        .collect();
+    assert_eq!(list_names, ["version", "notes"]);
     assert_accepted("task a()\n  do \"x\"\nstart a\n");
 }
 

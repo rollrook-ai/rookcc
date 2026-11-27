@@ -129,25 +129,6 @@ impl<'p, 'd> Checker<'p, 'd> {
                     } else {
                         start = Some(start_item.span);
                     }
-                    if let Some(entry) = self
-                        .table
-                        .top_level(&start_item.task.name)
-                        .and_then(|id| self.table.entry(id))
-                        .filter(|entry| !entry.task.list_params.is_empty())
-                    {
-                        self.report(
-                            Diagnostic::new(
-                                Code::StartTakesParameters,
-                                start_item.task.span,
-                                format!(
-                                    "start runs a task with no arguments, and {} takes {}",
-                                    start_item.task.name,
-                                    Self::count_of(entry.task.list_params.len(), "parameter")
-                                ),
-                            )
-                            .with_note("start a task that takes none, and have it run this one with its arguments"),
-                        );
-                    }
                     if self.table.top_level(&start_item.task.name).is_none() {
                         let mut diagnostic = Diagnostic::new(
                             Code::UnknownStartTask,
