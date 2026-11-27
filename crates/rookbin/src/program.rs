@@ -246,14 +246,6 @@ impl Rookbin {
         }
         if let Some(start) = &self.start {
             self.expect_task(start.function, "the start")?;
-            if self
-                .function(start.function)
-                .is_some_and(|task| task.param_count > 0)
-            {
-                return Err(RookbinError::invalid(
-                    "the start names a task that takes parameters".to_string(),
-                ));
-            }
         }
         for handler in &self.list_handlers {
             let function = self.function(handler.function).ok_or_else(|| {

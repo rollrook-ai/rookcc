@@ -120,6 +120,7 @@ fn start_names_a_task_whose_parameters_are_the_run_arguments() {
         .map(|local| local.name.as_str())
         .collect();
     assert_eq!(list_names, ["version", "notes"]);
+    assert!(Rookbin::from_json(&rookbin.to_json().unwrap()).is_ok());
     assert_accepted("task a()\n  do \"x\"\nstart a\n");
 }
 
