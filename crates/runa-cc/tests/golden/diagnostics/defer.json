@@ -10,6 +10,7 @@
       "code": "RL0108",
       "severity": "error",
       "message": "fail has no place in what a defer runs",
+      "file": "defer.runa",
       "span": {
         "start": {
           "line": 3,
@@ -31,6 +32,7 @@
       "code": "RL0109",
       "severity": "error",
       "message": "a defer cannot change what its task returns",
+      "file": "defer.runa",
       "span": {
         "start": {
           "line": 7,
@@ -52,6 +54,7 @@
       "code": "RL0108",
       "severity": "error",
       "message": "continue cannot leave the defer it is in",
+      "file": "defer.runa",
       "span": {
         "start": {
           "line": 10,
@@ -73,6 +76,7 @@
       "code": "RL0901",
       "severity": "warning",
       "message": "this statement never runs",
+      "file": "defer.runa",
       "span": {
         "start": {
           "line": 13,

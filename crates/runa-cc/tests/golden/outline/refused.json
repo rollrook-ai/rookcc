@@ -10,6 +10,7 @@
       "code": "RL0121",
       "severity": "error",
       "message": "task a has two parameters named x",
+      "file": "refused.runa",
       "span": {
         "start": {
           "line": 1,
@@ -31,6 +32,7 @@
       "code": "RL0019",
       "severity": "error",
       "message": "not a value: '1'",
+      "file": "refused.runa",
       "span": {
         "start": {
           "line": 2,
@@ -50,6 +52,7 @@
       "code": "RL0024",
       "severity": "error",
       "message": "stop is gone: end a task or a handler with return",
+      "file": "refused.runa",
       "span": {
         "start": {
           "line": 3,
@@ -71,6 +74,7 @@
       "code": "RL0902",
       "severity": "warning",
       "message": "nothing reads what a handler returns",
+      "file": "refused.runa",
       "span": {
         "start": {
           "line": 5,

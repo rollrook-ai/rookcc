@@ -1,0 +1,8 @@
+[cookbook]
+name = "kernel"
+version = "0.1.0"
+description = "Optimize a GPU kernel within a time budget."
+entry = "main.runa"
+
+[dependencies]
+runa-authoring = { git = "https://github.com/rollrook-ai/runa-authoring", ref = "v0.1.0" }

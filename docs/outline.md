@@ -2,7 +2,7 @@
 
 The outline is a program as a UI draws it: its rules, globals, handlers, tasks and `start`, every statement with its kind, its span and the blocks under it, every `run` and `async run` with the path of the task it names. The RollRook app draws its flow charts from it and underlines the diagnostics that come with it. Unlike `runa-cc ast`, which prints the compiler's own syntax tree for debugging, the outline's shape is a contract: a field is renamed, removed or given another meaning only with a new `version`, and fields may be added within one.
 
-It comes from `runa-cc outline <file>`, `runa_cc_outline` in the C ABI (`crates/runa-cc-ffi/include/runa_cc.h`) and `outline(source)` in the WebAssembly module. The outline covers what parsed even when diagnostics refuse the program: a line that does not parse is left out, and the rest is there.
+Version 1, the outline of one program, comes from `runa-cc outline -` (source on stdin), `runa_cc_outline` in the C ABI (`crates/runa-cc-ffi/include/runa_cc.h`) and `outline(source)` in the WebAssembly module. Version 2, the outline of a cookbook file by file ([below](#cookbooks)), comes from `runa-cc outline <dir>` or `runa-cc outline <file>` (a lone module and what it imports), `runa_cc_outline_cookbook` and `outline_cookbook(cookbook)`. The outline covers what parsed even when diagnostics refuse the program: a line that does not parse is left out, and the rest is there.
 
 ## Report
 
@@ -19,7 +19,7 @@ It comes from `runa-cc outline <file>`, `runa_cc_outline` in the C ABI (`crates/
 }
 ```
 
-`file`, `ok`, the counts and `diagnostics` are those of the check report ([diagnostics.md](diagnostics.md)). A report the compiler could not make has `"ok": false` and `"internal_error"` instead of `program`.
+`file`, `ok`, the counts and `diagnostics` are those of the check report ([diagnostics.md](diagnostics.md)), each diagnostic with its `file`. A report the compiler could not make has `"ok": false` and `"internal_error"` instead of `program`.
 
 ## Spans
 
@@ -35,9 +35,9 @@ Every `span` is `{"start": {"line", "column", "offset"}, "end": {...}}`: lines a
 | `tasks` | `[{name, path, params, rules, tasks, body, span, full_span}]`: `path` is the names from the top level down; `params` is `[{name, span}]`; `tasks` the tasks written inside it, in the same form; `body` leaves out its rules and tasks. |
 | `start` | `{task, target, span}` or `null`: the first `start`, `target` the path of the top-level task it names or `null`. |
 
-A **text** is `{text, refs, span}`: `text` with escapes resolved and references written back as `{name}` or `{name.field}`, `refs` the references `[{name, field, span}]` in order, `field` `null` for none. Built-in names (`error`, `subject`, `agent`) appear as references like any other.
+A **text** is `{text, refs, span}`: `text` with escapes resolved and references written back as `{name}`, `{name.field}` or `{a.b.name}`, `refs` the references `[{name, field, span}]` in order, `field` `null` for none. A reference of three names or more, `{a.b.name}`, also has `module`, the names before the last joined by `.`, and `name` the last; `{diag.threshold}` is `name` `diag`, `field` `threshold`, whether `diag` is a variable or a module, as the module's `imports` tell. Built-in names (`error`, `subject`, `agent`) appear as references like any other.
 
-A **call** is `{task, target, args, span}`: `task` as written, `target` the path of the task it resolves to from where it is written (that task's own tasks, then those around it, then the top level) or `null` when none, `args` the values given.
+A **call** is `{task, target, args, span}`: `task` as written, module names included (`diag.check`), `target` the path of the task it resolves to from where it is written (that task's own tasks, then those around it, then the top level, then a task the module imports by name; for `diag.check`, the top-level task of the module bound as `diag`) or `null` when none, `args` the values given. In a cookbook's outline a call also has `target_file`, the path of the file that task is in, or `null`.
 
 ## Statements
 
@@ -63,7 +63,7 @@ Each statement is an object with `kind`, `span` and the fields of its kind. A bo
 |---|---|
 | `text` | `text`, `refs`, `span`, as a text |
 | `list` | `items`: texts, `span` |
-| `ref` | `name`, `field` (`null` for none), `span` |
+| `ref` | `name`, `field` (`null` for none), `span`; `module` for three names or more, as a reference |
 | `ask` | `form` (`yes`, `list` or `text`), `question` (a text), `span` |
 | `sh` | `command` (a text), `span` |
 | `run` | `call`, `span`: what the task returns, as the value of a `let` |
@@ -79,5 +79,33 @@ Each statement is an object with `kind`, `span` and the fields of its kind. A bo
 | `value` | `value`, `span`: a value tested on its own (a question answered yes, a command that succeeded, text or a list not empty) |
 | `empty` | `value`, `span` |
 | `compare` | `op` (`equals`, `not_equals` or `contains`), `value`, `text`, `span` |
+
+## Cookbooks
+
+```json
+{
+  "format": "runa-cc-outline",
+  "version": 2,
+  "entry": "main.runa",
+  "ok": true,
+  "error_count": 0,
+  "warning_count": 0,
+  "diagnostics": [],
+  "files": {
+    "main.runa": {
+      "module": "main",
+      "imports": [
+        { "module": "optimize.diagnose", "names": null, "as": "diag", "relative": 0, "span": …, "resolved": "optimize/diagnose.runa" },
+        { "module": "", "names": [ { "name": "helpers", "as": null, "span": …, "resolved": "helpers.runa" } ], "as": null, "relative": 1, "span": …, "resolved": null }
+      ],
+      "rules": [], "globals": [], "handlers": [], "tasks": [ … ], "start": { … }
+    },
+    "optimize/diagnose.runa": { "module": "optimize.diagnose", "imports": [], … }
+  },
+  "start": { "task": "main", "target": ["main"], "span": … }
+}
+```
+
+`files` holds every file checked, by its path (a dependency's as `@<name>/<path>`): each is the version-1 `program` of that file with `module`, the name imports name it by, and `imports`, in the order written. An import is `{module, names, as, relative, span, resolved}`: `module` the names after its dots joined by `.` (empty for `from . import`), `names` the `[{name, as, span, resolved}]` of a `from` import or `null` for `import`, `as` the alias of `import … as` or `null`, `relative` the number of dots (0 for an absolute import), `resolved` the path of the module imported or imported from, `null` for a package or a module not found; a name's `resolved` is the file of the module it is, or of the module whose task or global it is, or `null`. `start` is the entry's.
 
 `tests/golden/outline/` holds the outline of a program using every construct, and of a refused one.

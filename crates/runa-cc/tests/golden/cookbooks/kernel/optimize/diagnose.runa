@@ -1,0 +1,7 @@
+let threshold = "0.8"
+rule "Profile with {threshold} as the bar."
+
+task check(kernel)
+  let profile = sh "gwatch profile {kernel}"
+  if not profile.ok
+    fail "the profile failed: {profile.out}"

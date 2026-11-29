@@ -1,3 +1,5 @@
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true
 allow-panic-in-tests = true
+# A parse fault is returned as a Diagnostic, which with the file it is in is 144 bytes.
+large-error-threshold = 160

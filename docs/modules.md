@@ -29,13 +29,13 @@ xplain = { path = "skills/xplain" }
 | `dependencies.<name>` | another cookbook this one imports, by `git` and `ref` (a tag, branch or commit) or by `path`; `npx cookbooks` fetches it, and the compiler is handed it already fetched (below) |
 | `skills.<name>` | a skill the cookbook brings, by its folder in the cookbook, usually inside a git submodule under `skills/`, which pins its version; `npx cookbooks` installs it with `npx skills add <that folder>` |
 
-runa-cc reads `[cookbook]` and the names under `[dependencies]`; the rest is `npx cookbooks`'. An unknown key is a warning, not an error.
+runa-cc reads `[cookbook]` and the names under `[dependencies]`; the rest is `npx cookbooks`'. An unknown key is a warning (RL0903), not an error. `cookbook.name` is required, and a value of the wrong kind or form (a name, version, description or entry not as the table says, a dependency name that cannot name a cookbook) is refused (RL0129); a manifest that does not parse as TOML is refused (RL0027).
 
 ## Modules
 
-A module's name is its path from the cookbook root without `.runa`, with `/` read as `.`: `optimize/diagnose.runa` is `optimize.diagnose`. A directory is a package: it needs no file of its own, and `optimize` names the package holding `optimize.diagnose` and `optimize.loop`. A file or directory name that is not a valid name (letters, digits and `_`, not starting with a digit, not a keyword) cannot be imported; `-` in a file name is refused as it is in a Runa name.
+A module's name is its path from the cookbook root without `.runa`, with `/` read as `.`: `optimize/diagnose.runa` is `optimize.diagnose`. A directory is a package: it needs no file of its own, and `optimize` names the package holding `optimize.diagnose` and `optimize.loop`. A file or directory name that is not a valid module name (letters, digits and `_`, not starting with a digit, not a keyword) cannot be imported: an import naming one is refused (RL0026), and a file of the cookbook other than its entry whose path no import can spell is a warning (RL0905). A task or variable name may hold `-` (`task review-pr-42`), but a module name may not, so `release-notes.runa` can be a lone program or a cookbook's entry, never an imported module.
 
-The program is the entry module and every module it imports, directly or through others. `runa-cc check` on a cookbook checks every `.runa` file in it, imported or not, so a fault anywhere shows; `build` compiles the program alone.
+The program is the entry module and every module it imports, directly or through others, in the order first imported: the entry, then the modules its imports name, in the order written, each followed at once by the modules it imports in turn (depth first, as loading them one by one would), each module once. `runa-cc check` on a cookbook checks every `.runa` file in it, imported or not, so a fault anywhere shows, leaving out directories whose name begins with `.` (`.cookbooks`, where dependencies are fetched, and `.git`); `build` compiles the program alone, and only the program's faults refuse it.
 
 ## Importing
 
@@ -48,23 +48,24 @@ from ..shared import notes
 import runa_authoring.edit
 ```
 
-- `import a.b` binds `a.b`: its tasks are run as `run a.b.task(…)` and its globals read as `{a.b.global}`. `import a.b as x` binds `x` instead.
-- `from a.b import t, g as h` binds tasks and globals by name, read as if they were the module's own.
-- `from . import diagnose` and `from .diagnose import t` are relative to the importing module's package; each extra `.` goes up one package. A relative import above the cookbook root is refused.
-- An absolute name is looked for in the cookbook first, then among the dependencies by name. A module of the cookbook named like a dependency shadows it, with a warning.
-- Imports are top-level statements, written anywhere at the top level; the convention is first.
+- `import a.b` binds `a.b`: its tasks are run as `run a.b.task(…)` and its globals read as `{a.b.global}`, or as the value `a.b.global`. `import a.b as x` binds `x` instead. `import` names a module; a package, which has no tasks or globals, is refused (RL0126): import one of its modules, or `from <package> import <module>`.
+- `from a.b import t, g as h` binds tasks and globals by name, read as if they were the module's own. A name is looked for among the module's own top-level tasks and globals, then as a module of the package of the same path (`from optimize import diagnose`, where `optimize` is a package); a name the module only imports is not brought along. A name found nowhere is refused (RL0127).
+- `from . import diagnose` and `from .diagnose import t` are relative to the importing module's package; each extra `.` goes up one package. A relative import above the cookbook root is refused (RL0125). A relative import stays inside the importing module's cookbook.
+- An absolute name is looked for in the cookbook first, then among the dependencies by name: its first name is the dependency's, the rest a module's path from that dependency's root. A dependency's module looks among its own dependencies, then those of the cookbook depending on it, up to the cookbook compiled. A module or package of the cookbook named like a dependency shadows it, with a warning (RL0904). A name found nowhere is refused (RL0126), with a note when it names a dependency the manifest declares but which was not found.
+- Imports are top-level statements, written anywhere at the top level; the convention is first. One inside a task or a handler is refused (RL0025). `import`, `from` and `as` begin an import only at the top level and are not reserved: `let from = "…"` still names a variable.
 - Cycles are allowed: modules declare, they run nothing as they load, and a global's text names nothing, so no order of loading can matter.
-- A name bound twice in a module, by two imports or by an import and the module's own task or global, is refused. A local variable or parameter may shadow an imported name inside its block, as it may a global.
-- In `{name.field}`, a first segment that is a module binding reads a global of that module (`{diag.threshold}`); a variable of the same name as a module binding is refused, so the reading is never in doubt.
+- A name bound twice in a module, by two imports or by an import and the module's own task or global, is refused (RL0122). So is a module binding and another name that `{name.field}` could read either way: `import a.b` beside a global `a`, or beside `from x import a`; `import a.b` beside `import a.c` binds two modules and is allowed. A local variable or parameter may shadow an imported task or global inside its block, as it may a global.
+- In `{name.field}`, a first segment that is a module binding reads a global of that module (`{diag.threshold}`); a variable or parameter named as the first name of a module binding is refused (RL0123), so the reading is never in doubt. With more names, `{a.b.g}`, everything before the last name must be exactly a module binding (`a.b`); a name through no module binding is refused (RL0128), as is a task or global the module does not have (RL0105, RL0110).
 - Only tasks and globals are imported. Handlers are not names.
+- An inner task named as a task the module imports by name would hide it, and is refused (RL0102), as an inner task hiding a top-level one is.
 
 ## What each module brings to the program
 
-- **Tasks** keep their own names within their module. In runa-bin a task of a module other than the entry is named `<module>.<task path>` (`optimize.diagnose.diagnose`), and the function carries its `module`; the entry's tasks keep their bare names.
+- **Tasks** keep their own names within their module. In runa-bin a task of a module other than the entry is named `<module>.<task path>` (`optimize.diagnose.diagnose`), and the function carries its `module`; the entry's tasks keep their bare names. A `run` of a bare name finds the module's own task first (inner tasks, then outward, then its top level), then a task the module imports by name.
 - **Globals** are the module's own; two modules may each have a global of a name.
-- **Rules.** The entry module's top-level rules are the program's: told as a run starts, as before. Another module's top-level rules are told with each of its tasks, before that task's own rules, as if written at the head of each: they hold while that module's work runs and not elsewhere.
+- **Rules.** The entry module's top-level rules are the program's: told as a run starts, as before. Another module's top-level rules are told with each of its tasks, inner tasks included, before that task's own rules, as if written at the head of each: they hold while that module's work runs and not elsewhere. They read the globals of their own module.
 - **Handlers** of every module in the program are installed, in the order: the entry's, then each module's in the order first imported.
-- **`start`** is written only in the entry module; elsewhere it is refused.
+- **`start`** is written only in the entry module; elsewhere it is refused (RL0124). It names a top-level task of the entry itself, not one the entry imports.
 
 ## runa-bin, version 2
 
@@ -72,20 +73,22 @@ Version 2 is version 1 with the sources of many files:
 
 | Change | |
 |---|---|
-| `source` | replaced by `sources`, a list of `{"name", "hash", "length", "text"}`, the entry first; `name` is the path from the cookbook root, or the file name for a lone file |
+| `source` | replaced by `sources`, a list of `{"name", "hash", "length", "text"}`, the entry first, then each module of the program in the order first imported; `name` is the path from the cookbook root, or the file name for a lone file; a dependency's file is named `@<dependency>/<path from its root>` (`@runa-authoring/edit.runa`), the dependency as the manifest or the JSON names it |
 | `globals[i].file`, `rules[i].file`, `handlers[i].file`, `functions[i].file` | the index in `sources` of the file it was written in; every span inside a function, a global, a rule or a handler is in that file |
 | `functions[i].module` | the module the function was written in, `""` for the entry |
 | `start` | unchanged: a function of the entry |
 
-A reader of version 1 refuses version 2, and runa-rt reads both. A lone file compiles to version 2 with one source.
+A reader of version 1 refuses version 2, and runa-rt reads both: `RunaBin::from_json` reads version 1 into the shape of version 2, its `source` the one entry of `sources`, every `file` 0 and every `module` `""`. A lone file compiles to version 2 with one source. Functions are numbered module by module in the order of `sources`, each module's breadth first as before; globals and handlers follow the same order of modules. A non-entry module's rules are the head of each of its functions' `rules`, and carry `file` like every rule.
 
 ## Diagnostics and the outline
 
-Every diagnostic carries `file`, the path of the file it is in, as `sources` names it. The outline of a cookbook is `{"format": "runa-cc-outline", "version": 2, "entry": "main.runa", "files": {"<path>": <the outline of one file as version 1 gives it, with "module" and "imports">}, "start": …}`; an import in the outline is `{"module", "names": [{"name", "as"}] or null, "as", "relative", "span", "resolved": "<path>" or null}`.
+Every diagnostic carries `file`, the path of the file it is in, as `sources` names it (`cookbook.toml` for the manifest's, `null` for source from a string or a fault of no file, as a cookbook without an entry). A cookbook's check report is the check report of one file, its `file` the entry's, its diagnostics file by file: the manifest's, then each module's in the order of the program, then the other modules checked.
+
+The outline of a cookbook is `{"format": "runa-cc-outline", "version": 2, "entry": "main.runa", "ok", "error_count", "warning_count", "diagnostics", "files": {"<path>": <the outline of one file as version 1 gives its "program", with "module" and "imports">}, "start": …}`, with every file checked; `start` is the entry's. An import in the outline is `{"module", "names": [{"name", "as", "span", "resolved"}] or null, "as", "relative", "span", "resolved": "<path>" or null}`: `module` the names after the dots, `relative` the number of dots (0 for an absolute import), `resolved` the path of the module's file (`null` for a package or nothing found), and for each name the file of the module it is or is in. A call in a cookbook's outline also carries `target_file`, the file of the task it resolves to. [outline.md](outline.md) has it all.
 
 ## The compiler's input
 
-The command line takes a path: a directory is a cookbook (its `cookbook.toml` read), a file a lone module, whose own directory is searched for the modules it imports. `--dep <name>=<dir>` hands a dependency already fetched; without it, `runa-cc` looks for each dependency in `.cookbooks/<name>` under the cookbook, then `~/.cookbooks/<name>`.
+The command line takes a path: a directory is a cookbook (its `cookbook.toml` read), a file a lone module, whose own directory is searched for the modules it imports, and `-` one module on stdin, which imports nothing. `--dep <name>=<dir>` hands a dependency already fetched; without it, `runa-cc` looks for each dependency the manifest declares in `.cookbooks/<name>` under the cookbook, then `~/.cookbooks/<name>`, and so for a dependency's own dependencies under it. A lone module has no manifest: its dependencies are those handed over with `--dep`, then every cookbook under `.cookbooks` beside it, then under `~/.cookbooks`. `check` and `outline` of a lone module cover it and what it imports, not its directory's other files.
 
 The C ABI and the WebAssembly module take a cookbook as JSON, as RollRook and roost hold one without a directory:
 
@@ -96,4 +99,4 @@ The C ABI and the WebAssembly module take a cookbook as JSON, as RollRook and ro
 }
 ```
 
-`runa_cc_check_cookbook`, `runa_cc_build_cookbook` and `runa_cc_outline_cookbook` take that JSON and answer as `runa_cc_check`, `runa_cc_build` and `runa_cc_outline` do; the single-source functions stay. A cookbook with no `cookbook.toml` in `files` is read with `main.runa` as its entry, or its only `.runa` file.
+`runa_cc_check_cookbook`, `runa_cc_build_cookbook` and `runa_cc_outline_cookbook` take that JSON and answer as `runa_cc_check`, `runa_cc_build` and `runa_cc_outline` do (the outline as version 2, above); the single-source functions stay, and their outline keeps version 1. A dependency may hold `dependencies` of its own, in the same form. A dependency's key is its name with `-` or `_` alike; one the manifest declares and `dependencies` lacks is reported as not fetched when imported. A cookbook with no `cookbook.toml` in `files` is read with `main.runa` as its entry, or its only `.runa` file; a cookbook with neither, or whose manifest names an entry it lacks, is refused (RL0130). JSON that is not of this form gives `"ok": false` and `"internal_error"`.

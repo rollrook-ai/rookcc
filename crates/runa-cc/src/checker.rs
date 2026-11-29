@@ -3,11 +3,13 @@ use crate::ast::{
     Text, Value,
 };
 use crate::diagnostic::{Code, Diagnostic};
+use crate::modules::{Module, ModuleId};
 use crate::parser::Parser;
 use crate::scope::{Resolution, Scopes};
+use crate::symbols::{CallTarget, ReferenceTarget, Symbols};
 use crate::tasks::TaskTable;
 use runa_bin::{AgentField, AskForm, Field, FunctionId, Span, ValueKind};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// What the checker knows of a variable: the kind of value it holds, unknown when its `let` did not
 /// parse, and where it is set.
@@ -42,14 +44,17 @@ impl Place {
     };
 }
 
-/// Checks that a parsed program holds together: every name it reads is set where it reads it,
-/// every task it runs is seen from there, values are of the kind their use needs, and statements are
-/// where they may be. It reports every fault it finds.
+/// Checks that a module of a program holds together: every name it reads is set where it reads
+/// it, every task it runs is seen from there, values are of the kind their use needs, and
+/// statements are where they may be. It reports every fault it finds.
 pub struct Checker<'p, 'd> {
+    symbols: &'d Symbols<'p>,
+    module_id: ModuleId,
+    module: &'p Module,
     program: &'p Program,
     table: &'d TaskTable<'p>,
     map_globals: BTreeMap<String, usize>,
-    map_global_kinds: BTreeMap<String, ValueKind>,
+    set_module_names: BTreeSet<String>,
     scopes: Scopes<Binding>,
     place: Place,
     list_diagnostics: &'d mut Vec<Diagnostic>,
@@ -59,17 +64,21 @@ impl<'p, 'd> Checker<'p, 'd> {
     /// The farthest a name may be from another, in edits, to be suggested in its place.
     const CHECKER_SUGGESTION_DISTANCE: usize = 2;
 
-    /// A checker of a program whose tasks are numbered.
+    /// A checker of a module of a program whose names are gathered.
     pub fn new(
-        program: &'p Program,
-        table: &'d TaskTable<'p>,
+        symbols: &'d Symbols<'p>,
+        module_id: ModuleId,
         list_diagnostics: &'d mut Vec<Diagnostic>,
     ) -> Checker<'p, 'd> {
+        let module = symbols.module(module_id);
         Checker {
-            program,
-            table,
-            map_globals: BTreeMap::new(),
-            map_global_kinds: BTreeMap::new(),
+            symbols,
+            module_id,
+            module,
+            program: &module.program,
+            table: symbols.table(),
+            map_globals: symbols.globals_seen(module_id),
+            set_module_names: module.module_names(),
             scopes: Scopes::new(),
             place: Place::FUNCTION_TOP,
             list_diagnostics,
@@ -117,6 +126,19 @@ impl<'p, 'd> Checker<'p, 'd> {
             match item {
                 Item::Global(global) => self.global(global),
                 Item::Start(start_item) => {
+                    if !self.module.is_entry {
+                        self.report(
+                            Diagnostic::new(
+                                Code::StartOutsideEntry,
+                                start_item.span,
+                                "start is written only in the entry module",
+                            )
+                            .with_note(format!(
+                                "{} is imported; the cookbook runs the start of its entry",
+                                self.module.name
+                            )),
+                        );
+                    }
                     if let Some(first) = start {
                         self.report(
                             Diagnostic::new(
@@ -129,22 +151,33 @@ impl<'p, 'd> Checker<'p, 'd> {
                     } else {
                         start = Some(start_item.span);
                     }
-                    if self.table.top_level(&start_item.task.name).is_none() {
+                    if self
+                        .table
+                        .top_level(self.module_id, &start_item.task.name)
+                        .is_none()
+                    {
                         let mut diagnostic = Diagnostic::new(
                             Code::UnknownStartTask,
                             start_item.task.span,
                             format!("no such task at the top level: {}", start_item.task.name),
                         );
-                        if self.table.resolve_anywhere(&start_item.task.name) {
+                        if self
+                            .table
+                            .resolve_anywhere(self.module_id, &start_item.task.name)
+                        {
                             diagnostic = diagnostic.with_note(
                                 "start names a task at the top level, not one inside a task",
+                            );
+                        } else if self.module.map_bindings.contains_key(&start_item.task.name) {
+                            diagnostic = diagnostic.with_note(
+                                "start names a task of the entry module itself, not one it imports",
                             );
                         }
                         self.report(diagnostic);
                     }
                 }
                 Item::Rule(rule) => self.fixed_text(&rule.text),
-                Item::Handler(_) | Item::Task(_) => {}
+                Item::Handler(_) | Item::Task(_) | Item::Import(_) => {}
             }
         }
         for item in &self.program.list_items {
@@ -152,9 +185,23 @@ impl<'p, 'd> Checker<'p, 'd> {
                 self.handler(handler);
             }
         }
-        for entry in self.table.entries() {
+        let list_imported = self.symbols.imported_task_names(self.module_id);
+        for entry in self.table.entries_of(self.module_id) {
             let task = entry.task;
             self.task_name(&task.name);
+            if entry.parent.is_some() && list_imported.contains(&task.name.name) {
+                self.report(
+                    Diagnostic::new(
+                        Code::TaskNameTaken,
+                        task.name.span,
+                        format!("task {} is already a task seen here", task.name.name),
+                    )
+                    .with_note(format!(
+                        "the task {} this module imports would be hidden; give this one another name",
+                        task.name.name
+                    )),
+                );
+            }
             for rule in &task.list_rules {
                 self.fixed_text(&rule.text);
             }
@@ -173,6 +220,7 @@ impl<'p, 'd> Checker<'p, 'd> {
         let mut map_seen: BTreeMap<&str, Span> = BTreeMap::new();
         for param in &task.list_params {
             self.reserved(param, "parameter");
+            self.not_module_name(param, "parameter");
             if let Some(first) = map_seen.get(param.name.as_str()) {
                 self.report(
                     Diagnostic::new(
@@ -212,7 +260,7 @@ impl<'p, 'd> Checker<'p, 'd> {
         for arg in &call.list_args {
             self.value(arg);
         }
-        let Some(id) = self.run_target(&call.task) else {
+        let Some(id) = self.run_target(call) else {
             return;
         };
         let Some(entry) = self.table.entry(id) else {
@@ -226,14 +274,16 @@ impl<'p, 'd> Checker<'p, 'd> {
                 .iter()
                 .map(|param| param.name.as_str())
                 .collect();
-            let note = if list_names.is_empty() {
-                format!("task {} takes no arguments", entry.list_path.join("."))
+            let path = entry.list_path.join(".");
+            let shown = if entry.module == self.module_id {
+                path
             } else {
-                format!(
-                    "task {}({})",
-                    entry.list_path.join("."),
-                    list_names.join(", ")
-                )
+                format!("{}.{path}", self.symbols.module(entry.module).name)
+            };
+            let note = if list_names.is_empty() {
+                format!("task {shown} takes no arguments")
+            } else {
+                format!("task {shown}({})", list_names.join(", "))
             };
             self.report(
                 Diagnostic::new(
@@ -241,7 +291,7 @@ impl<'p, 'd> Checker<'p, 'd> {
                     call.span,
                     format!(
                         "task {} takes {}, and this gives it {}",
-                        call.task.name,
+                        call.written(),
                         Self::count_of(param_count, "argument"),
                         call.list_args.len()
                     ),
@@ -254,10 +304,10 @@ impl<'p, 'd> Checker<'p, 'd> {
     fn global(&mut self, global: &crate::ast::Global) {
         let name = &global.name;
         self.reserved(name, "global");
-        let (kind, list_texts): (ValueKind, Vec<&Text>) = match &global.value {
-            Value::List { list_items, .. } => (ValueKind::List, list_items.iter().collect()),
-            Value::Text(text) => (ValueKind::Text, vec![text]),
-            _ => (ValueKind::Text, Vec::new()),
+        let list_texts: Vec<&Text> = match &global.value {
+            Value::List { list_items, .. } => list_items.iter().collect(),
+            Value::Text(text) => vec![text],
+            _ => Vec::new(),
         };
         for text in list_texts {
             for reference in text.references() {
@@ -271,32 +321,6 @@ impl<'p, 'd> Checker<'p, 'd> {
                 );
             }
         }
-        if let Some(first) = self.map_globals.get(&name.name) {
-            let first_line = self.global_span(*first).map_or(0, |span| span.start.line);
-            self.report(
-                Diagnostic::new(
-                    Code::DuplicateGlobal,
-                    name.span,
-                    format!("global {} is set twice", name.name),
-                )
-                .with_note(format!("it is first set at line {first_line}")),
-            );
-            return;
-        }
-        let index = self.map_globals.len();
-        self.map_globals.insert(name.name.clone(), index);
-        self.map_global_kinds.insert(name.name.clone(), kind);
-    }
-
-    fn global_span(&self, index: usize) -> Option<Span> {
-        self.program
-            .list_items
-            .iter()
-            .filter_map(|item| match item {
-                Item::Global(global) => Some(global.span),
-                _ => None,
-            })
-            .nth(index)
     }
 
     fn handler(&mut self, handler: &Handler) {
@@ -392,6 +416,7 @@ impl<'p, 'd> Checker<'p, 'd> {
             StatementKind::Let { name, value } => {
                 let kind = value.as_ref().and_then(|value| self.value(value));
                 self.reserved(name, "variable");
+                self.not_module_name(name, "variable");
                 self.scopes.declare(
                     &name.name,
                     Binding {
@@ -433,6 +458,7 @@ impl<'p, 'd> Checker<'p, 'd> {
                     );
                 }
                 self.reserved(name, "variable");
+                self.not_module_name(name, "variable");
                 let inner = Place {
                     loop_depth: place.loop_depth + 1,
                     defer_loop_depth: place.defer_loop_depth.map(|depth| depth + 1),
@@ -546,29 +572,101 @@ impl<'p, 'd> Checker<'p, 'd> {
         }
     }
 
-    fn run_target(&mut self, task: &Ident) -> Option<FunctionId> {
+    fn run_target(&mut self, call: &Call) -> Option<FunctionId> {
         let place = self.place;
-        if let Some(id) = self.table.resolve(place.task, &task.name) {
-            return Some(id);
-        }
-        let mut diagnostic = Diagnostic::new(
-            Code::UnknownTask,
-            task.span,
-            format!("no such task seen here: {}", task.name),
-        );
-        let list_names = self.table.names_seen_from(place.task);
-        if let Some(near) = Self::closest(&task.name, &list_names) {
-            diagnostic = diagnostic.with_note(format!("did you mean {near}?"));
-        } else if self.table.resolve_anywhere(&task.name) {
-            diagnostic =
-                diagnostic.with_note("a task inside a task is seen only inside the task around it");
-        }
+        let task = &call.task;
+        let diagnostic = match self.symbols.call_target(self.module_id, place.task, call) {
+            CallTarget::Task(id) => return Some(id),
+            CallTarget::Unresolved => return None,
+            CallTarget::NoTask => {
+                let mut diagnostic = Diagnostic::new(
+                    Code::UnknownTask,
+                    task.span,
+                    format!("no such task seen here: {}", task.name),
+                );
+                let mut list_names = self.table.names_seen_from(self.module_id, place.task);
+                list_names.extend(self.symbols.imported_task_names(self.module_id));
+                if let Some(near) = Self::closest(&task.name, &list_names) {
+                    diagnostic = diagnostic.with_note(format!("did you mean {near}?"));
+                } else if self.table.resolve_anywhere(self.module_id, &task.name) {
+                    diagnostic = diagnostic
+                        .with_note("a task inside a task is seen only inside the task around it");
+                }
+                diagnostic
+            }
+            CallTarget::NoTaskInModule(target) => {
+                let target_module = self.symbols.module(target);
+                let mut diagnostic = Diagnostic::new(
+                    Code::UnknownTask,
+                    task.span,
+                    format!(
+                        "module {} has no task {} at its top level",
+                        target_module.name, task.name
+                    ),
+                );
+                let list_names = self.table.top_level_names(target);
+                if let Some(near) = Self::closest(&task.name, &list_names) {
+                    diagnostic = diagnostic.with_note(format!("did you mean {near}?"));
+                }
+                diagnostic
+            }
+            CallTarget::Unbound => self.unbound_module(&call.list_qualifier, call.span),
+        };
         self.report(diagnostic);
         None
     }
 
+    /// The diagnostic for names read as a module that no import here binds as one.
+    fn unbound_module(&self, list_qualifier: &[Ident], fallback: Span) -> Diagnostic {
+        let qualifier = list_qualifier
+            .iter()
+            .map(|name| name.name.as_str())
+            .collect::<Vec<_>>()
+            .join(".");
+        let span = match (list_qualifier.first(), list_qualifier.last()) {
+            (Some(first), Some(last)) => first.span.to(last.span),
+            _ => fallback,
+        };
+        let diagnostic = Diagnostic::new(
+            Code::UnboundModule,
+            span,
+            format!("no module is imported as {qualifier} here"),
+        );
+        if self.module.map_bindings.contains_key(&qualifier) {
+            diagnostic.with_note(format!(
+                "{qualifier} is a task or a global this module imports, not a module"
+            ))
+        } else {
+            diagnostic.with_note(format!(
+                "import {qualifier}, or import it as {qualifier} with import <module> as {qualifier}"
+            ))
+        }
+    }
+
+    /// Report a variable or parameter named as a module this module imports, which would make
+    /// `{name.field}` read two ways.
+    fn not_module_name(&mut self, name: &Ident, what: &str) {
+        if self.set_module_names.contains(&name.name) {
+            self.report(
+                Diagnostic::new(
+                    Code::NameTakenByModule,
+                    name.span,
+                    format!(
+                        "a {what} cannot be named {}, a module imported here",
+                        name.name
+                    ),
+                )
+                .with_note(format!(
+                    "{{{}.<name>}} reads a global of the module; give the {what} another name",
+                    name.name
+                )),
+            );
+        }
+    }
+
     fn wait_name(&mut self, name: &Ident) {
         let reference = Reference {
+            list_qualifier: Vec::new(),
             name: name.clone(),
             field: None,
             span: name.span,
@@ -677,6 +775,38 @@ impl<'p, 'd> Checker<'p, 'd> {
 
     /// Check a reference, returning the kind of the value it reads when it is known.
     fn reference(&mut self, reference: &Reference) -> Option<ValueKind> {
+        match self.symbols.reference_target(self.module_id, reference) {
+            ReferenceTarget::Local => {}
+            ReferenceTarget::Unresolved => return None,
+            ReferenceTarget::Global { module, name } => {
+                if let Some(index) = self.symbols.module_global(module, &name.name) {
+                    return Some(self.symbols.global_kind(index));
+                }
+                let target = self.symbols.module(module);
+                let mut diagnostic = Diagnostic::new(
+                    Code::UnknownName,
+                    name.span,
+                    format!("module {} has no global {}", target.name, name.name),
+                );
+                let list_names: Vec<String> = self
+                    .symbols
+                    .globals()
+                    .iter()
+                    .filter(|entry| entry.module == module)
+                    .map(|entry| entry.global.name.name.clone())
+                    .collect();
+                if let Some(near) = Self::closest(&name.name, &list_names) {
+                    diagnostic = diagnostic.with_note(format!("did you mean {near}?"));
+                }
+                self.report(diagnostic);
+                return None;
+            }
+            ReferenceTarget::Unbound { .. } => {
+                let diagnostic = self.unbound_module(&reference.list_qualifier, reference.span);
+                self.report(diagnostic);
+                return None;
+            }
+        }
         let name = &reference.name;
         let Some(resolution) = self.scopes.resolve(&name.name, &self.map_globals) else {
             self.unknown_name(reference);
@@ -684,7 +814,7 @@ impl<'p, 'd> Checker<'p, 'd> {
         };
         let kind = match resolution {
             Resolution::Variable(binding) => binding.kind?,
-            Resolution::Global(_) => *self.map_global_kinds.get(&name.name)?,
+            Resolution::Global(index) => self.symbols.global_kind(index),
             Resolution::Error => ValueKind::Text,
             Resolution::Subject if !self.place.is_handler => {
                 self.report(
@@ -777,8 +907,7 @@ impl<'p, 'd> Checker<'p, 'd> {
     /// The tasks, other than the one being checked, that set a variable of a name.
     fn tasks_setting(&self, name: &str) -> Vec<String> {
         self.table
-            .entries()
-            .iter()
+            .entries_of(self.module_id)
             .filter(|entry| Some(entry.id) != self.place.task)
             .filter(|entry| Self::block_sets(&entry.task.body, name))
             .map(|entry| entry.list_path.join("."))

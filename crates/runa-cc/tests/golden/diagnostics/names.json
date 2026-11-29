@@ -10,6 +10,7 @@
       "code": "RL0110",
       "severity": "error",
       "message": "no variable or global named vrsion here",
+      "file": "names.runa",
       "span": {
         "start": {
           "line": 6,
@@ -31,6 +32,7 @@
       "code": "RL0111",
       "severity": "error",
       "message": "tests has no field output",
+      "file": "names.runa",
       "span": {
         "start": {
           "line": 7,
@@ -52,6 +54,7 @@
       "code": "RL0112",
       "severity": "error",
       "message": "for walks a list, and this is a command result",
+      "file": "names.runa",
       "span": {
         "start": {
           "line": 8,
@@ -73,6 +76,7 @@
       "code": "RL0113",
       "severity": "error",
       "message": "wait waits for a job, and tests is a command result",
+      "file": "names.runa",
       "span": {
         "start": {
           "line": 10,
@@ -94,6 +98,7 @@
       "code": "RL0105",
       "severity": "error",
       "message": "no such task seen here: chek",
+      "file": "names.runa",
       "span": {
         "start": {
           "line": 11,
@@ -115,6 +120,7 @@
       "code": "RL0104",
       "severity": "error",
       "message": "no such task at the top level: releas",
+      "file": "names.runa",
       "span": {
         "start": {
           "line": 16,

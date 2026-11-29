@@ -1,0 +1,13 @@
+from . import diagnose
+from ..main import budget
+
+on edit "kernels/**"
+  do "Re-run the profile."
+
+task iterate(kernel)
+  while ask "Is there time left in {budget}?" max 3
+    run diagnose.check(kernel)
+    run step
+  return "{kernel} tuned"
+  task step
+    do "Apply the next optimization."

@@ -1,0 +1,17 @@
+import optimize.diagnose as diag
+from optimize.loop import iterate
+from runa_authoring.edit import tidy
+
+let budget = "30 minutes"
+rule "Stay within {budget}."
+
+on idle
+  do "Report where the kernel stands."
+
+task main(kernel)
+  run diag.check(kernel)
+  let result = run iterate(kernel)
+  run tidy
+  do "Done within {budget}: {result}, over {diag.threshold}."
+
+start main

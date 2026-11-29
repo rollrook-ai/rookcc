@@ -12,6 +12,7 @@ serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
 thiserror.workspace = true
+toml.workspace = true
 unicode-width.workspace = true
 clap = { workspace = true, optional = true }
 

@@ -1,6 +1,7 @@
 use crate::ast::{
-    Block, Branch, Call, CompareOp, Condition, ElseBranch, Global, Handler, Ident, Item, LoopLimit,
-    Program, Reference, Rule, StartItem, Statement, StatementKind, Task, Value,
+    Block, Branch, Call, CompareOp, Condition, ElseBranch, Global, Handler, Ident, Import,
+    ImportName, Item, LoopLimit, Program, Reference, Rule, StartItem, Statement, StatementKind,
+    Task, Value,
 };
 use crate::cursor::Cursor;
 use crate::diagnostic::{Code, Diagnostic};
@@ -34,7 +35,8 @@ impl<'a> Parser<'a> {
         ("idle", Event::Idle),
     ];
     const PARSER_STATEMENTS_NOTE: &'static str = "statements begin with do, let, if, for, while, run, async, wait, break, continue, return, warn, fail or defer";
-    const PARSER_TOP_LEVEL_NOTE: &'static str = "the top level holds rule, on, task, start and let";
+    const PARSER_TOP_LEVEL_NOTE: &'static str =
+        "the top level holds rule, on, task, start, let, import and from";
 
     /// A parser over a program's statement lines, reporting into a list of diagnostics.
     pub fn new(
@@ -50,6 +52,17 @@ impl<'a> Parser<'a> {
     /// Whether a word is a keyword.
     pub fn is_keyword(word: &str) -> bool {
         Self::PARSER_KEYWORDS.contains(&word)
+    }
+
+    /// Whether a word can name a module or a package: letters, digits and `_`, not starting with a
+    /// digit, and not a keyword.
+    pub fn is_module_name(word: &str) -> bool {
+        let mut list_chars = word.chars();
+        list_chars
+            .next()
+            .is_some_and(|first| first.is_ascii_alphabetic() || first == '_')
+            && list_chars.all(|character| character.is_ascii_alphanumeric() || character == '_')
+            && !Self::is_keyword(word)
     }
 
     /// Parse the program.
@@ -101,6 +114,8 @@ impl<'a> Parser<'a> {
             "task" => self.task(cursor).map(|task| Item::Task(Box::new(task))),
             "start" => self.start_item(cursor).map(Item::Start),
             "let" => self.global(cursor).map(Item::Global),
+            "import" => self.import(cursor, false).map(Item::Import),
+            "from" => self.import(cursor, true).map(Item::Import),
             other => Err(Diagnostic::new(
                 Code::NotTopLevelStatement,
                 keyword.span,
@@ -174,6 +189,88 @@ impl<'a> Parser<'a> {
             name,
             value,
             span: cursor.line_span(),
+        })
+    }
+
+    /// `import <module> [as <name>]`, or, after `from`, `<module> import <name> [as <name>], ...`.
+    fn import(&mut self, cursor: &mut Cursor, is_from: bool) -> Result<Import, Diagnostic> {
+        let mut level = 0;
+        let mut module_start = None;
+        if is_from {
+            while let Some(span) = cursor.take_symbol(Symbol::Dot) {
+                level += 1;
+                module_start.get_or_insert(span);
+            }
+        }
+        let mut list_path = Vec::new();
+        if level == 0 || cursor.peek_word().is_some_and(|word| word != "import") {
+            loop {
+                let name = cursor.word("a module's name")?;
+                Self::module_name(&name)?;
+                module_start.get_or_insert(name.span);
+                list_path.push(name);
+                if cursor.take_symbol(Symbol::Dot).is_none() {
+                    break;
+                }
+            }
+        }
+        let module_span = module_start.map_or(cursor.line_span(), |start| cursor.span_from(start));
+        let mut list_names = None;
+        let mut alias = None;
+        if is_from {
+            cursor.expect_word("import")?;
+            let mut list_bound = Vec::new();
+            loop {
+                let name = cursor.word("a name to import")?;
+                let alias = Self::alias(cursor)?;
+                list_bound.push(ImportName { name, alias });
+                if cursor.take_symbol(Symbol::Comma).is_none() {
+                    break;
+                }
+            }
+            list_names = Some(list_bound);
+        } else {
+            alias = Self::alias(cursor)?;
+        }
+        cursor.end()?;
+        self.no_body(cursor.body());
+        Ok(Import {
+            level,
+            list_path,
+            list_names,
+            alias,
+            module_span,
+            span: cursor.line_span(),
+        })
+    }
+
+    /// `as <name>` after what an import binds, if it is there.
+    fn alias(cursor: &mut Cursor) -> Result<Option<Ident>, Diagnostic> {
+        if cursor.take_word("as").is_none() {
+            return Ok(None);
+        }
+        cursor.word("the name to bind it by").map(Some)
+    }
+
+    /// Check that a name in an import's module can name a module.
+    fn module_name(name: &Ident) -> Result<(), Diagnostic> {
+        if Self::is_module_name(&name.name) {
+            return Ok(());
+        }
+        let diagnostic = Diagnostic::new(
+            Code::NotModuleName,
+            name.span,
+            format!("{} cannot name a module", name.name),
+        );
+        Err(if Self::is_keyword(&name.name) {
+            diagnostic.with_note(format!("{} is a keyword", name.name))
+        } else if name.name.contains('-') {
+            diagnostic.with_note(format!(
+                "a module's name is letters, digits and _; a dependency named with - is imported with _, as {}",
+                name.name.replace('-', "_")
+            ))
+        } else {
+            diagnostic.with_note("a module's name is letters, digits and _")
         })
     }
 
@@ -569,6 +666,12 @@ impl<'a> Parser<'a> {
                 Ok(StatementKind::Return { value })
             }
             "defer" => self.defer(cursor),
+            "import" | "from" => Err(Diagnostic::new(
+                Code::ImportNotTopLevel,
+                keyword.span,
+                format!("{} goes at the top level", keyword.name),
+            )
+            .with_note("a module imports at its top level, for every task and handler in it")),
             "rule" | "task" => Err(Diagnostic::new(
                 Code::MisplacedRuleOrTask,
                 keyword.span,
@@ -679,9 +782,16 @@ impl<'a> Parser<'a> {
         }
     }
 
-    /// A call: a task's name, and `(<value>, ...)` when it is given arguments.
+    /// A call: a task's name, after its module's names when it has them, and `(<value>, ...)` when
+    /// it is given arguments.
     fn call(&mut self, cursor: &mut Cursor) -> Result<Call, Diagnostic> {
-        let task = cursor.word("a task's name")?;
+        let mut list_qualifier = Vec::new();
+        let mut task = cursor.word("a task's name")?;
+        while cursor.take_symbol(Symbol::Dot).is_some() {
+            list_qualifier.push(task);
+            task = cursor.word("a task's name")?;
+        }
+        let start = list_qualifier.first().map_or(task.span, |first| first.span);
         let mut list_args = Vec::new();
         if cursor.take_symbol(Symbol::OpenParen).is_some()
             && cursor.take_symbol(Symbol::CloseParen).is_none()
@@ -694,8 +804,9 @@ impl<'a> Parser<'a> {
                 cursor.symbol(Symbol::Comma)?;
             }
         }
-        let span = cursor.span_from(task.span);
+        let span = cursor.span_from(start);
         Ok(Call {
+            list_qualifier,
             task,
             list_args,
             span,
@@ -774,14 +885,14 @@ impl<'a> Parser<'a> {
                 format!("not a value: {other}"),
             )),
             _ => {
-                let name = cursor.word("a name")?;
-                let field = if cursor.take_symbol(Symbol::Dot).is_some() {
-                    Some(cursor.word("a field's name")?)
-                } else {
-                    None
-                };
+                let mut list_names = vec![cursor.word("a name")?];
+                while cursor.take_symbol(Symbol::Dot).is_some() {
+                    list_names.push(cursor.word("a field's name")?);
+                }
                 let span = cursor.span_from(start);
-                Ok(Value::Ref(Reference { name, field, span }))
+                Reference::from_names(list_names, span)
+                    .map(Value::Ref)
+                    .ok_or_else(|| cursor.missing("a name"))
             }
         }
     }

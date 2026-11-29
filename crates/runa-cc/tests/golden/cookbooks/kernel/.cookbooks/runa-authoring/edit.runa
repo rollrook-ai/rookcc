@@ -1,0 +1,2 @@
+task tidy
+  do "Tidy the edits."

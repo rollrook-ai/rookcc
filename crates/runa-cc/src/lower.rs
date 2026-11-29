@@ -1,11 +1,11 @@
 use crate::ast::{
-    Block, Call, CompareOp, Condition, Handler, Item, LoopLimit, Program, Reference, Statement,
+    Block, Call, CompareOp, Condition, Handler, Item, LoopLimit, Reference, Statement,
     StatementKind, Text, TextPart, Value,
 };
 use crate::checker::Checker;
+use crate::modules::ModuleId;
 use crate::scope::{Resolution, Scopes};
-use crate::source::SourceFile;
-use crate::tasks::TaskTable;
+use crate::symbols::{ReferenceTarget, Symbols};
 use runa_bin::{
     Function, FunctionId, FunctionKind, FunctionSourceMap, Global, GlobalId, GlobalValue,
     Instruction, InstructionId, InstructionSource, Local, Op, Operand, Part, Region, RegionId,
@@ -14,11 +14,12 @@ use runa_bin::{
 };
 use std::collections::BTreeMap;
 
-/// Compiles a checked program to runa-bin: each task and handler to a function of instructions.
+/// Compiles a checked program to runa-bin: each task and handler of each of its modules to a
+/// function of instructions.
 pub struct Lowerer<'p, 't> {
-    program: &'p Program,
-    table: &'t TaskTable<'p>,
-    map_globals: BTreeMap<String, usize>,
+    symbols: &'t Symbols<'p>,
+    map_globals: BTreeMap<ModuleId, BTreeMap<String, usize>>,
+    map_files: BTreeMap<ModuleId, usize>,
 }
 
 /// What the lowering keeps of a variable: its slot, the kind of value in it, and its debug entry.
@@ -58,6 +59,7 @@ struct BranchTargets {
 /// Builds the instructions, the source map and the slots of one function.
 struct FunctionBuilder<'p, 'l> {
     lowerer: &'l Lowerer<'p, 'l>,
+    module: ModuleId,
     task: Option<FunctionId>,
     list_ops: Vec<Op>,
     list_sources: Vec<InstructionSource>,
@@ -77,44 +79,63 @@ struct FunctionBuilder<'p, 'l> {
 }
 
 impl<'p, 't> Lowerer<'p, 't> {
-    /// A lowering of a checked program whose tasks are numbered.
-    pub fn new(program: &'p Program, table: &'t TaskTable<'p>) -> Lowerer<'p, 't> {
+    /// A lowering of a checked program whose names are gathered over its modules, in the order of
+    /// the unit's program.
+    pub fn new(symbols: &'t Symbols<'p>) -> Lowerer<'p, 't> {
+        let unit = symbols.unit();
         let mut map_globals = BTreeMap::new();
-        for item in &program.list_items {
-            if let Item::Global(global) = item {
-                let index = map_globals.len();
-                map_globals.entry(global.name.name.clone()).or_insert(index);
-            }
+        let mut map_files = BTreeMap::new();
+        for (file, id) in unit.list_program.iter().enumerate() {
+            map_globals.insert(*id, symbols.globals_seen(*id));
+            map_files.insert(*id, file);
         }
         Lowerer {
-            program,
-            table,
+            symbols,
             map_globals,
+            map_files,
         }
     }
 
     /// Compile the program.
-    pub fn lower(&self, source: &SourceFile) -> RunaBin {
+    pub fn lower(&self) -> RunaBin {
+        let unit = self.symbols.unit();
         let mut list_functions = Vec::new();
         let mut list_function_maps = Vec::new();
-        for entry in self.table.entries() {
+        for entry in self.symbols.table().entries() {
             let task = entry.task;
-            let mut builder = FunctionBuilder::new(self, Some(entry.id), task.span);
+            let module = unit.module(entry.module);
+            let mut builder = FunctionBuilder::new(self, entry.module, Some(entry.id), task.span);
             builder.params(&task.list_params);
             builder.body(&task.body, task.span);
-            let list_rules = task
-                .list_rules
-                .iter()
-                .map(|rule| Rule {
-                    text: self.fixed_template(&rule.text),
-                    file: 0,
-                    span: rule.span,
-                })
+            let list_module_rules: Vec<&crate::ast::Rule> = if module.is_entry {
+                Vec::new()
+            } else {
+                module
+                    .program
+                    .list_items
+                    .iter()
+                    .filter_map(|item| match item {
+                        Item::Rule(rule) => Some(rule),
+                        _ => None,
+                    })
+                    .collect()
+            };
+            let list_rules = list_module_rules
+                .into_iter()
+                .chain(&task.list_rules)
+                .map(|rule| self.rule(entry.module, rule))
                 .collect();
+            let path = entry.list_path.join(".");
             let header = Function {
                 id: entry.id,
                 kind: FunctionKind::Task,
-                name: entry.list_path.join("."),
+                name: if module.is_entry {
+                    path
+                } else {
+                    format!("{}.{path}", module.name)
+                },
+                module: self.module_name(entry.module),
+                file: self.file_of(entry.module),
                 list_path: entry.list_path.clone(),
                 parent: entry.parent,
                 list_rules,
@@ -126,15 +147,20 @@ impl<'p, 't> Lowerer<'p, 't> {
             list_function_maps.push(function_map);
         }
         let mut list_handlers = Vec::new();
-        for item in &self.program.list_items {
-            if let Item::Handler(handler) = item {
+        for module_id in &unit.list_program {
+            for item in &unit.module(*module_id).program.list_items {
+                let Item::Handler(handler) = item else {
+                    continue;
+                };
                 let id = FunctionId(list_functions.len());
-                let mut builder = FunctionBuilder::new(self, None, handler.span);
+                let mut builder = FunctionBuilder::new(self, *module_id, None, handler.span);
                 builder.handler(handler);
                 let header = Function {
                     id,
                     kind: FunctionKind::Handler,
                     name: Self::handler_name(handler),
+                    module: self.module_name(*module_id),
+                    file: self.file_of(*module_id),
                     ..Function::EMPTY
                 };
                 let (function, function_map) = builder.finish(header, handler.full_span);
@@ -144,59 +170,68 @@ impl<'p, 't> Lowerer<'p, 't> {
                     event: handler.event,
                     pattern: handler.pattern.as_ref().map(Text::plain),
                     function: id,
-                    file: 0,
+                    file: self.file_of(*module_id),
                     span: handler.span,
                 });
             }
         }
-        let mut list_globals = Vec::new();
+        let list_globals = self
+            .symbols
+            .globals()
+            .iter()
+            .map(|entry| Global {
+                name: entry.global.name.name.clone(),
+                value: match &entry.global.value {
+                    Value::List { list_items, .. } => GlobalValue::List {
+                        list_items: list_items.iter().map(Text::plain).collect(),
+                    },
+                    Value::Text(text) => GlobalValue::Text { text: text.plain() },
+                    _ => GlobalValue::Text {
+                        text: String::new(),
+                    },
+                },
+                file: self.file_of(entry.module),
+                span: entry.global.span,
+            })
+            .collect();
         let mut list_rules = Vec::new();
         let mut start = None;
-        for item in &self.program.list_items {
-            match item {
-                Item::Global(global) => list_globals.push(Global {
-                    name: global.name.name.clone(),
-                    value: match &global.value {
-                        Value::List { list_items, .. } => GlobalValue::List {
-                            list_items: list_items.iter().map(Text::plain).collect(),
-                        },
-                        other => GlobalValue::Text {
-                            text: match other {
-                                Value::Text(text) => text.plain(),
-                                _ => String::new(),
-                            },
-                        },
-                    },
-                    file: 0,
-                    span: global.span,
-                }),
-                Item::Rule(rule) => list_rules.push(Rule {
-                    text: self.fixed_template(&rule.text),
-                    file: 0,
-                    span: rule.span,
-                }),
-                Item::Start(start_item) => {
-                    start = self
-                        .table
-                        .top_level(&start_item.task.name)
-                        .map(|function| Start {
-                            function,
-                            span: start_item.span,
-                        });
+        if let Some(entry_id) = unit.list_program.first() {
+            for item in &unit.module(*entry_id).program.list_items {
+                match item {
+                    Item::Rule(rule) => list_rules.push(self.rule(*entry_id, rule)),
+                    Item::Start(start_item) => {
+                        start = self
+                            .symbols
+                            .table()
+                            .top_level(*entry_id, &start_item.task.name)
+                            .map(|function| Start {
+                                function,
+                                span: start_item.span,
+                            });
+                    }
+                    _ => {}
                 }
-                Item::Handler(_) | Item::Task(_) => {}
             }
         }
+        let list_sources = unit
+            .list_program
+            .iter()
+            .map(|id| {
+                let source = unit.source(*id);
+                SourceInfo {
+                    name: source.file_name().map(str::to_string),
+                    hash: source.hash(),
+                    length: source.text().len(),
+                    text: source.text().to_string(),
+                }
+            })
+            .collect();
         RunaBin {
             format: RunaBin::RUNA_BIN_FORMAT.to_string(),
             version: RunaBin::RUNA_BIN_VERSION,
             compiler: format!("runa-cc {}", env!("CARGO_PKG_VERSION")),
-            list_sources: vec![SourceInfo {
-                name: source.file_name().map(str::to_string),
-                hash: source.hash(),
-                length: source.text().len(),
-                text: source.text().to_string(),
-            }],
+            list_sources,
             list_globals,
             list_rules,
             start,
@@ -206,6 +241,30 @@ impl<'p, 't> Lowerer<'p, 't> {
                 list_functions: list_function_maps,
             },
         }
+    }
+
+    /// A rule of a module, its text reading the module's globals and the agent.
+    fn rule(&self, module: ModuleId, rule: &crate::ast::Rule) -> Rule {
+        Rule {
+            text: self.fixed_template(module, &rule.text),
+            file: self.file_of(module),
+            span: rule.span,
+        }
+    }
+
+    /// The name runa-bin gives a module: its own, or empty for the entry.
+    fn module_name(&self, module: ModuleId) -> String {
+        let module = self.symbols.module(module);
+        if module.is_entry {
+            String::new()
+        } else {
+            module.name.clone()
+        }
+    }
+
+    /// The index in the runa-bin's sources of a module's file.
+    fn file_of(&self, module: ModuleId) -> usize {
+        self.map_files.get(&module).copied().unwrap_or(0)
     }
 
     fn handler_name(handler: &Handler) -> String {
@@ -226,28 +285,57 @@ impl<'p, 't> Lowerer<'p, 't> {
         }
     }
 
-    /// A rule's text, which reads only the program's globals and the agent.
-    fn fixed_template(&self, text: &Text) -> Template {
-        self.template(text, &Scopes::new())
+    /// A rule's text, which reads only its module's globals and the agent.
+    fn fixed_template(&self, module: ModuleId, text: &Text) -> Template {
+        self.template(module, text, &Scopes::new())
     }
 
-    fn template(&self, text: &Text, scopes: &Scopes<SlotBinding>) -> Template {
+    fn template(&self, module: ModuleId, text: &Text, scopes: &Scopes<SlotBinding>) -> Template {
         Template {
             list_parts: text
                 .list_parts
                 .iter()
                 .map(|part| match part {
                     TextPart::Literal { text } => Part::Text(text.clone()),
-                    TextPart::Reference(reference) => Part::Ref(self.reference(reference, scopes)),
+                    TextPart::Reference(reference) => {
+                        Part::Ref(self.reference(module, reference, scopes))
+                    }
                 })
                 .collect(),
         }
     }
 
+    /// The globals a module reads by name.
+    fn globals_of(&self, module: ModuleId) -> &BTreeMap<String, usize> {
+        static EMPTY: BTreeMap<String, usize> = BTreeMap::new();
+        self.map_globals.get(&module).unwrap_or(&EMPTY)
+    }
+
+    /// The index of the module global a checked reference reads through a module's name, if it
+    /// reads one.
+    fn module_global(&self, module: ModuleId, reference: &Reference) -> Option<usize> {
+        match self.symbols.reference_target(module, reference) {
+            ReferenceTarget::Global { module, name } => {
+                self.symbols.module_global(module, &name.name)
+            }
+            _ => None,
+        }
+    }
+
     /// The operand a checked reference reads.
-    fn reference(&self, reference: &Reference, scopes: &Scopes<SlotBinding>) -> Operand {
+    fn reference(
+        &self,
+        module: ModuleId,
+        reference: &Reference,
+        scopes: &Scopes<SlotBinding>,
+    ) -> Operand {
+        if let Some(index) = self.module_global(module, reference) {
+            return Operand::Global {
+                global: GlobalId(index),
+            };
+        }
         let field_name = reference.field.as_ref().map(|field| field.name.as_str());
-        match scopes.resolve(&reference.name.name, &self.map_globals) {
+        match scopes.resolve(&reference.name.name, self.globals_of(module)) {
             Some(Resolution::Variable(binding)) => Operand::Slot {
                 slot: binding.slot,
                 field: field_name
@@ -267,11 +355,19 @@ impl<'p, 't> Lowerer<'p, 't> {
     }
 
     /// The kind of value a checked reference reads.
-    fn reference_kind(&self, reference: &Reference, scopes: &Scopes<SlotBinding>) -> ValueKind {
+    fn reference_kind(
+        &self,
+        module: ModuleId,
+        reference: &Reference,
+        scopes: &Scopes<SlotBinding>,
+    ) -> ValueKind {
+        if let Some(index) = self.module_global(module, reference) {
+            return self.symbols.global_kind(index);
+        }
         let field_name = reference.field.as_ref().map(|field| field.name.as_str());
-        let kind = match scopes.resolve(&reference.name.name, &self.map_globals) {
+        let kind = match scopes.resolve(&reference.name.name, self.globals_of(module)) {
             Some(Resolution::Variable(binding)) => binding.kind,
-            Some(Resolution::Global(index)) => self.global_kind(index),
+            Some(Resolution::Global(index)) => self.symbols.global_kind(index),
             Some(Resolution::Error | Resolution::Agent | Resolution::Subject) | None => {
                 ValueKind::Text
             }
@@ -281,37 +377,23 @@ impl<'p, 't> Lowerer<'p, 't> {
             .map_or(kind, |(_, field_kind)| field_kind)
     }
 
-    fn global_kind(&self, index: usize) -> ValueKind {
-        let is_list = self
-            .program
-            .list_items
-            .iter()
-            .filter_map(|item| match item {
-                Item::Global(global) => Some(global),
-                _ => None,
-            })
-            .nth(index)
-            .is_some_and(|global| matches!(global.value, Value::List { .. }));
-        if is_list {
-            ValueKind::List
-        } else {
-            ValueKind::Text
-        }
-    }
-
-    fn task_of(&self, from: Option<FunctionId>, name: &str) -> FunctionId {
-        self.table.resolve(from, name).unwrap_or(FunctionId(0))
+    fn task_of(&self, module: ModuleId, from: Option<FunctionId>, call: &Call) -> FunctionId {
+        self.symbols
+            .task_of(module, from, call)
+            .unwrap_or(FunctionId(0))
     }
 }
 
 impl<'p, 'l> FunctionBuilder<'p, 'l> {
     fn new(
         lowerer: &'l Lowerer<'p, 'l>,
+        module: ModuleId,
         task: Option<FunctionId>,
         default_span: Span,
     ) -> FunctionBuilder<'p, 'l> {
         FunctionBuilder {
             lowerer,
+            module,
             task,
             list_ops: Vec::new(),
             list_sources: Vec::new(),
@@ -429,7 +511,7 @@ impl<'p, 'l> FunctionBuilder<'p, 'l> {
         match &statement.kind {
             StatementKind::Do { text } => {
                 self.begin_statement(runa_bin::StatementKind::Do, span);
-                let text = lowerer.template(text, &self.scopes);
+                let text = lowerer.template(self.module, text, &self.scopes);
                 self.emit(Op::Do { text });
                 self.end_statement();
             }
@@ -450,7 +532,7 @@ impl<'p, 'l> FunctionBuilder<'p, 'l> {
                         question,
                         span,
                     } => {
-                        let question = lowerer.template(question, &self.scopes);
+                        let question = lowerer.template(self.module, question, &self.scopes);
                         self.emit_at(
                             Op::Ask {
                                 form: *form,
@@ -462,7 +544,7 @@ impl<'p, 'l> FunctionBuilder<'p, 'l> {
                         Checker::kind_of_ask(*form)
                     }
                     Value::Sh { command, span } => {
-                        let command = lowerer.template(command, &self.scopes);
+                        let command = lowerer.template(self.module, command, &self.scopes);
                         self.emit_at(Op::Sh { command, dest }, *span);
                         ValueKind::Command
                     }
@@ -648,13 +730,13 @@ impl<'p, 'l> FunctionBuilder<'p, 'l> {
             }
             StatementKind::Warn { text } => {
                 self.begin_statement(runa_bin::StatementKind::Warn, span);
-                let text = lowerer.template(text, &self.scopes);
+                let text = lowerer.template(self.module, text, &self.scopes);
                 self.emit(Op::Warn { text });
                 self.end_statement();
             }
             StatementKind::Fail { reason } => {
                 self.begin_statement(runa_bin::StatementKind::Fail, span);
-                let reason = lowerer.template(reason, &self.scopes);
+                let reason = lowerer.template(self.module, reason, &self.scopes);
                 self.emit(Op::Fail { reason });
                 self.end_statement();
             }
@@ -692,7 +774,7 @@ impl<'p, 'l> FunctionBuilder<'p, 'l> {
 
     /// Compile a call: read its arguments, then run its task, or start it beside, with them.
     fn call(&mut self, call: &Call, is_async: bool, dest: Option<Slot>) {
-        let function = self.lowerer.task_of(self.task, &call.task.name);
+        let function = self.lowerer.task_of(self.module, self.task, call);
         let list_args = call.list_args.iter().map(|arg| self.operand(arg)).collect();
         self.emit(if is_async {
             Op::Spawn {
@@ -790,7 +872,7 @@ impl<'p, 'l> FunctionBuilder<'p, 'l> {
                 op, value, text, ..
             } => {
                 let value = self.operand(value);
-                let text = lowerer.template(text, &self.scopes);
+                let text = lowerer.template(self.module, text, &self.scopes);
                 let test = match op {
                     CompareOp::Equals => Test::Equals { value, text },
                     CompareOp::NotEquals => Test::NotEquals { value, text },
@@ -814,22 +896,22 @@ impl<'p, 'l> FunctionBuilder<'p, 'l> {
         let lowerer = self.lowerer;
         match value {
             Value::Text(text) => Operand::Text {
-                text: lowerer.template(text, &self.scopes),
+                text: lowerer.template(self.module, text, &self.scopes),
             },
             Value::List { list_items, .. } => Operand::List {
                 list_items: list_items
                     .iter()
-                    .map(|item| lowerer.template(item, &self.scopes))
+                    .map(|item| lowerer.template(self.module, item, &self.scopes))
                     .collect(),
             },
-            Value::Ref(reference) => lowerer.reference(reference, &self.scopes),
+            Value::Ref(reference) => lowerer.reference(self.module, reference, &self.scopes),
             Value::Ask {
                 form,
                 question,
                 span,
             } => {
                 let dest = self.new_slot();
-                let question = lowerer.template(question, &self.scopes);
+                let question = lowerer.template(self.module, question, &self.scopes);
                 self.emit_at(
                     Op::Ask {
                         form: *form,
@@ -845,7 +927,7 @@ impl<'p, 'l> FunctionBuilder<'p, 'l> {
             }
             Value::Sh { command, span } => {
                 let dest = self.new_slot();
-                let command = lowerer.template(command, &self.scopes);
+                let command = lowerer.template(self.module, command, &self.scopes);
                 self.emit_at(Op::Sh { command, dest }, *span);
                 Operand::Slot {
                     slot: dest,
@@ -861,7 +943,7 @@ impl<'p, 'l> FunctionBuilder<'p, 'l> {
         match value {
             Value::Text(_) => ValueKind::Text,
             Value::List { .. } => ValueKind::List,
-            Value::Ref(reference) => lowerer.reference_kind(reference, &self.scopes),
+            Value::Ref(reference) => lowerer.reference_kind(self.module, reference, &self.scopes),
             Value::Ask { form, .. } => Checker::kind_of_ask(*form),
             Value::Sh { .. } => ValueKind::Command,
             Value::Run(_) => ValueKind::Any,

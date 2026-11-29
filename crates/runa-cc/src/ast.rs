@@ -23,6 +23,8 @@ pub enum Item {
     Start(StartItem),
     /// `let <name> = <text or list>`.
     Global(Global),
+    /// `import <module> [as <name>]` or `from <module> import <name> [as <name>], ...`.
+    Import(Import),
 }
 
 /// A name as written.
@@ -57,9 +59,14 @@ pub enum TextPart {
     Reference(Reference),
 }
 
-/// A reference to a variable or a global, or to one of its fields.
+/// A reference to a variable or a global, or to one of its fields; or, after a module's name, to a
+/// global of that module.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Reference {
+    /// The names before the last two, as in `{a.b.g}`: the module a global is read from. Empty for
+    /// `{name}` and `{name.field}`, whose first name may itself be a module's (`{diag.threshold}`).
+    #[serde(rename = "qualifier", skip_serializing_if = "Vec::is_empty")]
+    pub list_qualifier: Vec<Ident>,
     /// The name.
     pub name: Ident,
     /// The field, if one is named.
@@ -125,6 +132,36 @@ pub struct StartItem {
     pub task: Ident,
     /// The statement as written.
     pub span: Span,
+}
+
+/// An import: `import <module> [as <name>]`, or `from <module> import <name> [as <name>], ...`
+/// with the module relative to the importing one's package after one or more dots.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Import {
+    /// How many dots begin the module: 0 for an absolute import, 1 for the importing module's own
+    /// package, and one more for each package up.
+    pub level: usize,
+    /// The module's names after the dots, as written; empty for `from . import`.
+    #[serde(rename = "path")]
+    pub list_path: Vec<Ident>,
+    /// The names a `from` import binds; `None` for `import`.
+    #[serde(rename = "names")]
+    pub list_names: Option<Vec<ImportName>>,
+    /// The name `import <module> as <name>` binds the module by.
+    pub alias: Option<Ident>,
+    /// The module as written, dots included.
+    pub module_span: Span,
+    /// The statement as written.
+    pub span: Span,
+}
+
+/// A name a `from` import binds: a task, a global or a module, and the name it is bound by.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ImportName {
+    /// The name in the module imported from.
+    pub name: Ident,
+    /// The name it is bound by, after `as`.
+    pub alias: Option<Ident>,
 }
 
 /// `let <name> = <text or list>` at the top level.
@@ -307,6 +344,10 @@ pub enum Value {
 /// A call of a task: its name and the arguments given to its parameters.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Call {
+    /// The names before the task's, as in `run a.b.t`: the module the task is of; empty for a task
+    /// of the calling module's own or one it imports by name.
+    #[serde(rename = "qualifier", skip_serializing_if = "Vec::is_empty")]
+    pub list_qualifier: Vec<Ident>,
     /// The task named.
     pub task: Ident,
     /// The arguments, in order.
@@ -435,12 +476,76 @@ impl Text {
             .iter()
             .map(|part| match part {
                 TextPart::Literal { text } => text.clone(),
-                TextPart::Reference(reference) => match &reference.field {
-                    Some(field) => format!("{{{}.{}}}", reference.name.name, field.name),
-                    None => format!("{{{}}}", reference.name.name),
-                },
+                TextPart::Reference(reference) => format!("{{{}}}", reference.written()),
             })
             .collect()
+    }
+}
+
+impl Import {
+    /// The module as written: its dots, then its names joined by `.`.
+    pub fn module_text(&self) -> String {
+        let list_names: Vec<&str> = self
+            .list_path
+            .iter()
+            .map(|name| name.name.as_str())
+            .collect();
+        format!("{}{}", ".".repeat(self.level), list_names.join("."))
+    }
+}
+
+impl ImportName {
+    /// The name it is bound by: its alias, else its own.
+    pub fn bound(&self) -> &Ident {
+        self.alias.as_ref().unwrap_or(&self.name)
+    }
+}
+
+impl Call {
+    /// The task as written, after its module's names when it has them.
+    pub fn written(&self) -> String {
+        self.list_qualifier
+            .iter()
+            .chain(std::iter::once(&self.task))
+            .map(|name| name.name.as_str())
+            .collect::<Vec<_>>()
+            .join(".")
+    }
+}
+
+impl Reference {
+    /// A reference from its names as written, `a.b.c` and so on: one is a name, two a name and its
+    /// field (or a module's name and its global), more the names of a module and its global's.
+    /// `None` for no names.
+    pub fn from_names(mut list_names: Vec<Ident>, span: Span) -> Option<Reference> {
+        if list_names.len() > 2 {
+            let name = list_names.pop()?;
+            return Some(Reference {
+                list_qualifier: list_names,
+                name,
+                field: None,
+                span,
+            });
+        }
+        let mut names = list_names.into_iter();
+        let name = names.next()?;
+        Some(Reference {
+            list_qualifier: Vec::new(),
+            name,
+            field: names.next(),
+            span,
+        })
+    }
+
+    /// The reference as written, without braces.
+    pub fn written(&self) -> String {
+        self.list_qualifier
+            .iter()
+            .chain(std::iter::once(&self.name))
+            .chain(self.field.as_ref())
+            .map(|name| name.name.as_str())
+            .collect::<Vec<_>>()
+            .join(".")
     }
 }
 

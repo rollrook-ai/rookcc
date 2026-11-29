@@ -1,3 +1,4 @@
+use crate::modules::Unit;
 use crate::source::SourceFile;
 use runa_bin::Span;
 use serde::Serialize;
@@ -111,6 +112,36 @@ pub enum Code {
     ArityMismatch,
     /// Two parameters of one name.
     DuplicateParameter,
+    /// An `import` or a `from` outside the top level.
+    ImportNotTopLevel,
+    /// A module's name in an import that no file can have: not a name, or a keyword.
+    NotModuleName,
+    /// A `cookbook.toml` that does not parse as TOML.
+    ManifestSyntax,
+    /// A name a module binds twice: by two imports, or by an import and its own task or global.
+    DuplicateBinding,
+    /// A variable or parameter named as a module its module imports.
+    NameTakenByModule,
+    /// A `start` in a module other than the entry.
+    StartOutsideEntry,
+    /// A relative import above the cookbook's root.
+    ImportAboveRoot,
+    /// An import naming no module of the cookbook or of its dependencies.
+    UnknownModule,
+    /// A `from` import naming what its module does not have.
+    UnknownImportName,
+    /// A task or a global read through a module name that no import binds here.
+    UnboundModule,
+    /// A value in `cookbook.toml` of the wrong kind or form.
+    ManifestInvalid,
+    /// A cookbook whose entry module is not one of its files.
+    MissingEntry,
+    /// A key `cookbook.toml` does not know.
+    ManifestUnknownKey,
+    /// A module of the cookbook named as a dependency, which it hides.
+    ShadowsDependency,
+    /// A file of the cookbook whose path no import can name.
+    UnimportableFile,
 }
 
 impl Code {
@@ -161,15 +192,34 @@ impl Code {
             Code::ReferenceInGlobal => "RL0118",
             Code::ArityMismatch => "RL0119",
             Code::DuplicateParameter => "RL0121",
+            Code::ImportNotTopLevel => "RL0025",
+            Code::NotModuleName => "RL0026",
+            Code::ManifestSyntax => "RL0027",
+            Code::DuplicateBinding => "RL0122",
+            Code::NameTakenByModule => "RL0123",
+            Code::StartOutsideEntry => "RL0124",
+            Code::ImportAboveRoot => "RL0125",
+            Code::UnknownModule => "RL0126",
+            Code::UnknownImportName => "RL0127",
+            Code::UnboundModule => "RL0128",
+            Code::ManifestInvalid => "RL0129",
+            Code::MissingEntry => "RL0130",
             Code::Unreachable => "RL0901",
             Code::HandlerReturnValue => "RL0902",
+            Code::ManifestUnknownKey => "RL0903",
+            Code::ShadowsDependency => "RL0904",
+            Code::UnimportableFile => "RL0905",
         }
     }
 
     /// How bad a diagnostic of this code is.
     pub fn severity(self) -> Severity {
         match self {
-            Code::Unreachable | Code::HandlerReturnValue => Severity::Warning,
+            Code::Unreachable
+            | Code::HandlerReturnValue
+            | Code::ManifestUnknownKey
+            | Code::ShadowsDependency
+            | Code::UnimportableFile => Severity::Warning,
             _ => Severity::Error,
         }
     }
@@ -190,7 +240,9 @@ pub struct Diagnostic {
     pub severity: Severity,
     /// What is wrong, in one sentence.
     pub message: String,
-    /// Where it is wrong.
+    /// The file it is in, as the program's sources name it; `null` for source from a string.
+    pub file: Option<String>,
+    /// Where it is wrong, in that file.
     pub span: Span,
     /// A few words shown under the span; `null` for none.
     pub label: Option<Box<str>>,
@@ -206,6 +258,7 @@ impl Diagnostic {
             code,
             severity: code.severity(),
             message: message.into(),
+            file: None,
             span,
             label: None,
             list_notes: Vec::new(),
@@ -215,6 +268,12 @@ impl Diagnostic {
     /// The diagnostic with a label under its span.
     pub fn with_label(mut self, label: impl Into<String>) -> Diagnostic {
         self.label = Some(label.into().into_boxed_str());
+        self
+    }
+
+    /// The diagnostic in a file.
+    pub fn in_file(mut self, file: Option<&str>) -> Diagnostic {
+        self.file = file.map(str::to_string);
         self
     }
 
@@ -242,7 +301,9 @@ pub enum Colour {
 /// Renders diagnostics for a person, in the style of rustc: the code and message, where it is, the
 /// source line with carets under the span, and the notes.
 pub struct HumanRenderer<'a> {
-    source: &'a SourceFile,
+    list_sources: Vec<&'a SourceFile>,
+    name: String,
+    root: Option<String>,
     colour: Colour,
 }
 
@@ -255,7 +316,61 @@ impl<'a> HumanRenderer<'a> {
 
     /// A renderer for diagnostics of one source.
     pub fn new(source: &'a SourceFile, colour: Colour) -> HumanRenderer<'a> {
-        HumanRenderer { source, colour }
+        HumanRenderer {
+            list_sources: vec![source],
+            name: source.name().to_string(),
+            root: None,
+            colour,
+        }
+    }
+
+    /// A renderer for diagnostics of a cookbook's files, its summary naming the entry.
+    pub fn for_unit(unit: &'a Unit, colour: Colour) -> HumanRenderer<'a> {
+        let name = unit
+            .list_program
+            .first()
+            .map_or(SourceFile::SOURCE_UNNAMED, |id| unit.source(*id).name())
+            .to_string();
+        HumanRenderer {
+            list_sources: unit.manifest.iter().chain(&unit.list_sources).collect(),
+            name,
+            root: None,
+            colour,
+        }
+    }
+
+    /// The renderer, showing each file under a directory: the cookbook's, as the command line was
+    /// given it.
+    pub fn under(mut self, root: &str) -> HumanRenderer<'a> {
+        let root = root.trim_end_matches('/');
+        self.root = (!root.is_empty() && root != ".").then(|| root.to_string());
+        self
+    }
+
+    /// The name a file is shown under: under the root, but for a dependency's, named `@<name>/…`.
+    fn shown(&self, name: &str) -> String {
+        match &self.root {
+            Some(root) if name != SourceFile::SOURCE_UNNAMED && !name.starts_with('@') => {
+                format!("{root}/{name}")
+            }
+            _ => name.to_string(),
+        }
+    }
+
+    /// The source a diagnostic is in, if the renderer has it.
+    fn source_of(&self, diagnostic: &Diagnostic) -> Option<&'a SourceFile> {
+        match &diagnostic.file {
+            Some(file) => self
+                .list_sources
+                .iter()
+                .find(|source| source.file_name() == Some(file.as_str()))
+                .copied(),
+            None => self
+                .list_sources
+                .iter()
+                .find(|source| source.file_name().is_none())
+                .copied(),
+        }
     }
 
     /// Render diagnostics, each followed by a blank line, then a summary line when any is an error
@@ -273,7 +388,7 @@ impl<'a> HumanRenderer<'a> {
                 output,
                 "{}: {} refused: {} {}{}",
                 self.paint(Self::STYLE_ERROR, "error"),
-                self.source.name(),
+                self.shown(&self.name),
                 error_count,
                 Self::plural(error_count, "error"),
                 Self::warnings_suffix(warning_count),
@@ -283,7 +398,7 @@ impl<'a> HumanRenderer<'a> {
                 output,
                 "{}: {}: {} {}",
                 self.paint(Self::STYLE_WARNING, "warning"),
-                self.source.name(),
+                self.shown(&self.name),
                 warning_count,
                 Self::plural(warning_count, "warning"),
             );
@@ -298,7 +413,12 @@ impl<'a> HumanRenderer<'a> {
             Severity::Warning => ("warning", Self::STYLE_WARNING),
         };
         let start = diagnostic.span.start;
-        let line_text = self.source.line(start.line);
+        let source = self.source_of(diagnostic);
+        let line_text = source.map_or("", |source| source.line(start.line));
+        let file_name = diagnostic.file.as_deref().map_or_else(
+            || self.shown(SourceFile::SOURCE_UNNAMED),
+            |file| self.shown(file),
+        );
         let gutter_width = start.line.to_string().len();
         let gutter_pad = " ".repeat(gutter_width);
         let mut output = String::new();
@@ -315,7 +435,7 @@ impl<'a> HumanRenderer<'a> {
             output,
             "{gutter_pad}{} {}:{}:{}",
             self.paint(Self::STYLE_GUTTER, "-->"),
-            self.source.name(),
+            file_name,
             start.line,
             start.column,
         );

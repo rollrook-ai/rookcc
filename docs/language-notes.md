@@ -4,8 +4,9 @@ What runa-cc decides where the Runa docs (the site's `runa/*.md` and `rook/docs/
 
 ## Input
 
-- **The input is the bare program**, the text a cookbook keeps as its `source`: roost stores a cookbook's name, description and skills as fields of their own, and `source` holds only Runa (`server/roost/cookbooks.py`). runa-cc does not read Markdown. Files conventionally end in `.runa`; older ones end in `.rook`.
-- A program is at most 100,000 characters, as cawlang.py counts them (characters, not bytes).
+- **The input is Runa modules**: a cookbook, a directory of `.runa` files with a `cookbook.toml` that names it and its entry, or a lone `.runa` file, each file a module that imports others ([modules.md](modules.md)). A lone file with no imports is the bare program roost has kept as a cookbook's `source`, and compiles as before. runa-cc does not read Markdown. Files end in `.runa`; older lone programs end in `.rook`.
+- A file is at most 100,000 characters, as cawlang.py counts them (characters, not bytes).
+- `import` and `from` begin a statement only at the top level, and are not reserved: a variable may still be named `from`. cawlang.py knows neither.
 - Columns are counted in characters, from 1; JSON spans also carry byte offsets.
 
 ## Defer
@@ -19,8 +20,8 @@ The docs say a defer holds no `defer`, `fail`, `stop`, `break` or `continue`. ca
 
 ## Names and scope
 
-- **References are checked.** A `{name}` or `{name.field}` in any text, a reference value, and every `wait` name must resolve where it is written: to a variable set earlier in the same block or a block around it, in the same task or handler, then to a global, then to `error` or `agent`. cawlang.py left these to fail as the program ran.
-- **Scope is Go's.** A top-level `let` declares a global, read from every task and handler and never written. A `let` in a task or handler declares a local, which may shadow a global of its name. A task does not see the locals of the task that runs it: values reach it as parameters.
+- **References are checked.** A `{name}` or `{name.field}` in any text, a reference value, and every `wait` name must resolve where it is written: to a variable set earlier in the same block or a block around it, in the same task or handler, then to a global of the module or one it imports by name, then to `error` or `agent`. `{module.global}` and `{a.b.global}` read a global of an imported module. cawlang.py left these to fail as the program ran.
+- **Scope is Go's.** A top-level `let` declares a global of its module, read from every task and handler of the module, and of a module that imports it, and never written. A `let` in a task or handler declares a local, which may shadow a global of its name. A task does not see the locals of the task that runs it: values reach it as parameters.
 - **Parameters**, Go-style: `task build(version)`, `task deploy(env, version)`. A task with none is written `task name` or `task name()`. Parameters are the callee's first locals; their kind is known only as the task runs, so a field read on one (`{version.out}`) is checked only against the fields any value has (`ok`, `out`, `code`, `result`, `error`).
 - **Arguments**: `run build(version)`, `run deploy("prod", v)`, and `async run build(v)`. An argument is any value but a `run` or an `async run`, read before the task starts. A call gives exactly one argument per parameter (RL0119). Handlers take no parameters; a handler reads what set it off as the built-in `subject` (the path edited, the command run, or the prompt), which a task cannot read. `start` may name a task that takes parameters: their values are the run's arguments, given by whoever launches the run, and a run cannot start without a value for each.
 - **Return values**: `let r = run build(v)` keeps the value `build` returns, of whatever kind (a list stays a list, a command result keeps its fields), or empty text when it returns none. `let job = async run build(v)` keeps the job, and `job.result` is the value its task returned.
@@ -63,4 +64,4 @@ Every fault is reported, not only the first: a line that does not parse is repor
 
 ## Calling runa-cc from roost
 
-Until there are Python bindings, roost can run `runa-cc build - --format json -o -` with the source on stdin, reading the runa-bin from stdout and the diagnostics report from stderr (or `runa-cc check - --format json` to check only), and map the first error's `span.start` onto `CawSyntaxError(line, column, message)` for its API, or return every diagnostic.
+Until there are Python bindings, roost can run `runa-cc build - --format json -o -` with a lone program's source on stdin (or `runa-cc build <dir> --format json -o -` for a cookbook it has written out), reading the runa-bin from stdout and the diagnostics report from stderr (or `runa-cc check - --format json` to check only), and map the first error's `span.start` onto `CawSyntaxError(line, column, message)` for its API, or return every diagnostic.

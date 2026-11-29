@@ -2,7 +2,8 @@ use crate::ast::{
     Block, Call, CompareOp, Condition, Global, Handler, Ident, Item, LoopLimit, Program, Reference,
     Rule, Statement, StatementKind, Task, Text, Value,
 };
-use crate::tasks::TaskTable;
+use crate::modules::{Bound, ModuleId};
+use crate::symbols::Symbols;
 use runa_bin::{AskForm, Event, FunctionId, Span};
 use serde::Serialize;
 
@@ -28,6 +29,55 @@ pub struct Outline {
     pub start: Option<OutlineStart>,
 }
 
+/// The outline of one file of a cookbook: its module's name, its imports with what each resolved
+/// to, and the outline of its program.
+#[derive(Debug, Clone, Serialize)]
+pub struct OutlineFile {
+    /// The module's name, as imports name it.
+    pub module: String,
+    /// The imports, in the order written.
+    #[serde(rename = "imports")]
+    pub list_imports: Vec<OutlineImport>,
+    /// The program of the file.
+    #[serde(flatten)]
+    pub program: Outline,
+}
+
+/// An import, and the files it resolved to.
+#[derive(Debug, Clone, Serialize)]
+pub struct OutlineImport {
+    /// The module's names after its dots, joined by `.`; empty for `from . import`.
+    pub module: String,
+    /// For a `from` import, the names it binds; `null` for `import`.
+    #[serde(rename = "names")]
+    pub list_names: Option<Vec<OutlineImportName>>,
+    /// The name `import <module> as <name>` binds the module by; `null` for none.
+    #[serde(rename = "as")]
+    pub alias: Option<String>,
+    /// How many dots begin the module: 0 for an absolute import.
+    pub relative: usize,
+    /// The statement as written.
+    pub span: Span,
+    /// The path of the file of the module imported, or imported from; `null` for a package or a
+    /// module not found.
+    pub resolved: Option<String>,
+}
+
+/// A name a `from` import binds.
+#[derive(Debug, Clone, Serialize)]
+pub struct OutlineImportName {
+    /// The name in the module imported from.
+    pub name: String,
+    /// The name it is bound by; `null` for its own.
+    #[serde(rename = "as")]
+    pub alias: Option<String>,
+    /// The name as written.
+    pub span: Span,
+    /// The path of the file it is in: the module's own for a module, the module imported from for a
+    /// task or a global; `null` when it resolved to nothing.
+    pub resolved: Option<String>,
+}
+
 /// A text literal: what it says with its references written `{name}` or `{name.field}`, and the
 /// references themselves.
 #[derive(Debug, Clone, Serialize)]
@@ -41,9 +91,14 @@ pub struct OutlineText {
     pub span: Span,
 }
 
-/// A reference to a variable, a parameter, a global or a built-in name, and its field.
+/// A reference to a variable, a parameter, a global or a built-in name, and its field; or to a
+/// global of a module.
 #[derive(Debug, Clone, Serialize)]
 pub struct OutlineRef {
+    /// The names before the last two, as in `{a.b.g}`, joined by `.`; left out when there are none,
+    /// as for `{name}` and `{name.field}`, whose name may itself be a module's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub module: Option<String>,
     /// The name.
     pub name: String,
     /// The field, `null` for none.
@@ -141,6 +196,10 @@ pub struct OutlineCall {
     pub task: String,
     /// The path of the task the name resolves to from where it is written; `null` when none.
     pub target: Option<Vec<String>>,
+    /// In the outline of a cookbook, the path of the file the task it resolves to is in; left out
+    /// of a lone program's outline, and `null` when none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub target_file: Option<Option<String>>,
     /// The arguments, in order.
     #[serde(rename = "args")]
     pub list_args: Vec<OutlineValue>,
@@ -289,8 +348,11 @@ pub enum OutlineValue {
         /// The literal as written.
         span: Span,
     },
-    /// `<name>` or `<name>.<field>`.
+    /// `<name>` or `<name>.<field>`, or `<module>.<global>`.
     Ref {
+        /// The names before the last two, joined by `.`; left out when there are none.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        module: Option<String>,
         /// The name.
         name: String,
         /// The field, `null` for none.
@@ -391,45 +453,120 @@ pub enum OutlineCondition {
     },
 }
 
-/// Builds the outline of a parsed program, resolving each call against its task table.
+/// Builds the outline of a parsed module, resolving each call against the program's names.
 pub struct OutlineBuilder<'p, 't> {
+    symbols: &'t Symbols<'p>,
+    module: ModuleId,
     program: &'p Program,
-    table: &'t TaskTable<'p>,
+    is_cookbook: bool,
 }
 
 impl Outline {
-    /// The value of an outline report's `format`.
-    pub const OUTLINE_FORMAT: &'static str = "runa-cc-outline";
-    /// The outline's version: raised whenever a field is renamed, removed or changes meaning.
-    pub const OUTLINE_VERSION: u32 = 1;
-}
-
-impl<'p, 't> OutlineBuilder<'p, 't> {
-    /// A builder for a program and its task table.
-    pub fn new(program: &'p Program, table: &'t TaskTable<'p>) -> OutlineBuilder<'p, 't> {
-        OutlineBuilder { program, table }
-    }
-
-    /// The outline of the program: what parsed of it, every call resolved where it can be.
-    pub fn build(&self) -> Outline {
-        let mut outline = Outline {
+    /// The outline of a program with nothing in it.
+    pub fn empty() -> Outline {
+        Outline {
             list_rules: Vec::new(),
             list_globals: Vec::new(),
             list_handlers: Vec::new(),
             list_tasks: Vec::new(),
             start: None,
-        };
+        }
+    }
+
+    /// The value of an outline report's `format`.
+    pub const OUTLINE_FORMAT: &'static str = "runa-cc-outline";
+    /// The version of the outline of a lone program: raised whenever a field is renamed, removed or
+    /// changes meaning.
+    pub const OUTLINE_VERSION: u32 = 1;
+    /// The version of the outline of a cookbook, by file.
+    pub const OUTLINE_COOKBOOK_VERSION: u32 = 2;
+}
+
+impl<'p, 't> OutlineBuilder<'p, 't> {
+    /// A builder for a module of a program whose names are gathered; for a cookbook's outline, each
+    /// call also names the file of the task it resolves to.
+    pub fn new(
+        symbols: &'t Symbols<'p>,
+        module: ModuleId,
+        is_cookbook: bool,
+    ) -> OutlineBuilder<'p, 't> {
+        OutlineBuilder {
+            symbols,
+            module,
+            program: &symbols.module(module).program,
+            is_cookbook,
+        }
+    }
+
+    /// The outline of the file: its module, its imports and its program.
+    pub fn build_file(&self) -> OutlineFile {
+        let unit = self.symbols.unit();
+        let module = unit.module(self.module);
+        let file_of = |id: ModuleId| unit.file_name(id).map(str::to_string);
+        let list_imports = self
+            .program
+            .list_items
+            .iter()
+            .filter_map(|item| match item {
+                Item::Import(import) => Some(import),
+                _ => None,
+            })
+            .zip(&module.list_imports)
+            .map(|(import, linked)| OutlineImport {
+                module: import
+                    .list_path
+                    .iter()
+                    .map(|name| name.name.as_str())
+                    .collect::<Vec<_>>()
+                    .join("."),
+                list_names: import.list_names.as_ref().map(|list_names| {
+                    list_names
+                        .iter()
+                        .zip(linked.list_bound.iter().chain(std::iter::repeat(&None)))
+                        .map(|(import_name, bound)| OutlineImportName {
+                            name: import_name.name.name.clone(),
+                            alias: import_name.alias.as_ref().map(|alias| alias.name.clone()),
+                            span: import_name.name.span,
+                            resolved: bound.as_ref().and_then(|bound| match bound {
+                                Bound::Module(id) | Bound::Task(id, _) | Bound::Global(id, _) => {
+                                    file_of(*id)
+                                }
+                            }),
+                        })
+                        .collect()
+                }),
+                alias: import.alias.as_ref().map(|alias| alias.name.clone()),
+                relative: import.level,
+                span: import.span,
+                resolved: linked.module.and_then(file_of),
+            })
+            .collect();
+        OutlineFile {
+            module: module.name.clone(),
+            list_imports,
+            program: self.build(),
+        }
+    }
+
+    /// The outline of the program: what parsed of it, every call resolved where it can be.
+    pub fn build(&self) -> Outline {
+        let mut outline = Outline::empty();
         for item in &self.program.list_items {
             match item {
                 Item::Rule(rule) => outline.list_rules.push(Self::rule(rule)),
                 Item::Global(global) => outline.list_globals.push(self.global(global)),
                 Item::Handler(handler) => outline.list_handlers.push(self.handler(handler)),
                 Item::Task(task) => outline.list_tasks.push(self.task(task)),
+                Item::Import(_) => {}
                 Item::Start(start) => {
                     if outline.start.is_none() {
                         outline.start = Some(OutlineStart {
                             task: start.task.name.clone(),
-                            target: self.path_of(self.table.top_level(&start.task.name)),
+                            target: self.path_of(
+                                self.symbols
+                                    .table()
+                                    .top_level(self.module, &start.task.name),
+                            ),
                             span: start.span,
                         });
                     }
@@ -470,9 +607,9 @@ impl<'p, 't> OutlineBuilder<'p, 't> {
 
     fn task(&self, task: &Task) -> OutlineTask {
         let entry = self
-            .table
-            .entries()
-            .iter()
+            .symbols
+            .table()
+            .entries_of(self.module)
             .find(|entry| std::ptr::eq(entry.task, task));
         let from = entry.map(|entry| entry.id);
         OutlineTask {
@@ -579,9 +716,16 @@ impl<'p, 't> OutlineBuilder<'p, 't> {
     }
 
     fn call(&self, call: &Call, from: Option<FunctionId>) -> OutlineCall {
+        let target = self.symbols.task_of(self.module, from, call);
         OutlineCall {
-            task: call.task.name.clone(),
-            target: self.path_of(self.table.resolve(from, &call.task.name)),
+            task: call.written(),
+            target: self.path_of(target),
+            target_file: self.is_cookbook.then(|| {
+                target
+                    .and_then(|id| self.symbols.table().entry(id))
+                    .and_then(|entry| self.symbols.unit().file_name(entry.module))
+                    .map(str::to_string)
+            }),
             list_args: call
                 .list_args
                 .iter()
@@ -592,7 +736,7 @@ impl<'p, 't> OutlineBuilder<'p, 't> {
     }
 
     fn path_of(&self, id: Option<FunctionId>) -> Option<Vec<String>> {
-        id.and_then(|id| self.table.entry(id))
+        id.and_then(|id| self.symbols.table().entry(id))
             .map(|entry| entry.list_path.clone())
     }
 
@@ -613,6 +757,7 @@ impl<'p, 't> OutlineBuilder<'p, 't> {
             Value::Ref(reference) => {
                 let reference = Self::reference(reference);
                 OutlineValue::Ref {
+                    module: reference.module,
                     name: reference.name,
                     field: reference.field,
                     span: reference.span,
@@ -704,6 +849,14 @@ impl<'p, 't> OutlineBuilder<'p, 't> {
 
     fn reference(reference: &Reference) -> OutlineRef {
         OutlineRef {
+            module: (!reference.list_qualifier.is_empty()).then(|| {
+                reference
+                    .list_qualifier
+                    .iter()
+                    .map(|name| name.name.as_str())
+                    .collect::<Vec<_>>()
+                    .join(".")
+            }),
             name: reference.name.name.clone(),
             field: reference.field.as_ref().map(|field| field.name.clone()),
             span: reference.span,

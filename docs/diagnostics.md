@@ -28,6 +28,9 @@ Every diagnostic carries a stable code: `RL00xx` for what does not parse, `RL01x
 | `RL0022` | error | A pattern after an event that takes none. |
 | `RL0023` | error | `run` or `async run` where a value belongs, outside a `let`. |
 | `RL0024` | error | `stop`, which `return` has replaced. |
+| `RL0025` | error | An `import` or a `from` outside the top level. |
+| `RL0026` | error | A module's name in an import that no file can have: not letters, digits and `_`, or a keyword. |
+| `RL0027` | error | A `cookbook.toml` that does not parse as TOML. |
 | `RL0101` | error | Two tasks of one name at one level. |
 | `RL0102` | error | A task inside a task named as a task already seen there. |
 | `RL0103` | error | More than one `start`. |
@@ -49,12 +52,24 @@ Every diagnostic carries a stable code: `RL00xx` for what does not parse, `RL01x
 | `RL0119` | error | A call that gives a task more or fewer arguments than it has parameters. |
 | `RL0120` | retired | Was a `start` naming a task that takes parameters; such a task now takes the run's arguments. No longer reported, and not reused. |
 | `RL0121` | error | Two parameters of one name. |
+| `RL0122` | error | A name a module binds twice: by two imports, or by an import and its own task or global, or a module binding beside a name `{name.field}` could read the same. |
+| `RL0123` | error | A variable or parameter named as a module its module imports. |
+| `RL0124` | error | A `start` in a module other than the entry. |
+| `RL0125` | error | A relative import above the cookbook's root. |
+| `RL0126` | error | An import naming no module of the cookbook or of its dependencies, or naming a package. |
+| `RL0127` | error | A `from` import naming what its module or package does not have. |
+| `RL0128` | error | A task or a global read through names no import binds as a module here. |
+| `RL0129` | error | A value in `cookbook.toml` of the wrong kind or form, or no `cookbook.name`. |
+| `RL0130` | error | A cookbook whose entry module is not one of its files. |
 | `RL0901` | warning | A statement that can never run. |
 | `RL0902` | warning | A `return` with a value in a handler, which nothing reads. |
+| `RL0903` | warning | A key `cookbook.toml` does not know. |
+| `RL0904` | warning | A module or package of the cookbook named as a dependency, which it hides. |
+| `RL0905` | warning | A file of the cookbook, other than its entry, whose path no import can name. |
 
 ## Formats
 
-Human output, on stderr, follows rustc: `error[RL0110]: message`, the file, line and column, the source line with carets under the span and an optional label, then `= note:` lines, and a summary. JSON output (`--format json`, `runa_cc_check`, the WebAssembly module) is:
+Human output, on stderr, follows rustc: `error[RL0110]: message`, the file, line and column, the source line with carets under the span and an optional label, then `= note:` lines, and a summary. For a cookbook the file is shown under the directory given on the command line (`cb/optimize/diagnose.runa`), and a dependency's as `@<name>/<path>`. JSON output (`--format json`, `runa_cc_check`, `runa_cc_check_cookbook`, the WebAssembly module) is:
 
 ```json
 {
@@ -69,6 +84,7 @@ Human output, on stderr, follows rustc: `error[RL0110]: message`, the file, line
       "code": "RL0110",
       "severity": "error",
       "message": "no variable or global named vrsion here",
+      "file": "release.runa",
       "span": { "start": { "line": 6, "column": 21, "offset": 142 }, "end": { "line": 6, "column": 29, "offset": 150 } },
       "label": "not set here",
       "notes": ["did you mean version?"]
@@ -76,5 +92,7 @@ Human output, on stderr, follows rustc: `error[RL0110]: message`, the file, line
   ]
 }
 ```
+
+Every diagnostic carries `file`, the path of the file it is in as the runa-bin's `sources` names it, `cookbook.toml` for the manifest's, or `null` for source from a string and for a fault of no file. The report's own `file` is the program's entry. For a cookbook, the diagnostics come file by file: the manifest's, then each module's in the order of the program, then the cookbook's other modules, each file's in source order.
 
 A build's report through the C ABI and the WebAssembly module also carries `"runa_bin"` when `ok` is true.

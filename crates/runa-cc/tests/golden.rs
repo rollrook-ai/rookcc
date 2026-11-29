@@ -1,10 +1,12 @@
 //! Golden files: the human and JSON diagnostics of tests/golden/diagnostics/*.runa, and the runa-bin
-//! of tests/golden/runa-bin/*.runa, and the outlines of tests/golden/outline/*.runa. Run with
-//! RUNA_CC_BLESS=1 to write them anew.
+//! of tests/golden/runa-bin/*.runa, and the outlines of tests/golden/outline/*.runa, and the
+//! runa-bin and outline of each cookbook under tests/golden/cookbooks. Run with RUNA_CC_BLESS=1 to
+//! write them anew.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use runa_cc::api::Api;
 use runa_cc::compiler::Compiler;
+use runa_cc::cookbook::{Cookbook, DependencyPaths};
 use runa_cc::diagnostic::{Colour, HumanRenderer};
 use runa_cc::source::SourceFile;
 use std::path::{Path, PathBuf};
@@ -92,6 +94,37 @@ fn outlines_match_their_golden_files() {
         compare(
             &path.with_extension("json"),
             &(Api::outline_json(&source) + "\n"),
+        );
+    }
+}
+
+#[test]
+fn cookbooks_match_their_golden_files() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/cookbooks");
+    let mut list_paths: Vec<PathBuf> = std::fs::read_dir(&root)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| path.is_dir())
+        .collect();
+    list_paths.sort();
+    assert!(!list_paths.is_empty());
+    for path in list_paths {
+        let cookbook = Cookbook::from_directory(&path, &DependencyPaths::default()).unwrap();
+        let build = Compiler::build_cookbook(&cookbook);
+        let runa_bin = build.runa_bin.unwrap_or_else(|| {
+            panic!(
+                "{} is refused: {:#?}",
+                path.display(),
+                build.unit.list_diagnostics
+            )
+        });
+        compare(
+            &path.with_extension("runabin"),
+            &(runa_bin.to_json().unwrap() + "\n"),
+        );
+        compare(
+            &path.with_extension("outline.json"),
+            &(Api::outline_cookbook(&cookbook) + "\n"),
         );
     }
 }

@@ -435,8 +435,8 @@ impl<'a> Lexer<'a> {
         &list_chars[start..end]
     }
 
-    /// The pieces of a text's content: escapes resolved, `{name}` and `{name.field}` taken as
-    /// references, and a stray brace reported.
+    /// The pieces of a text's content: escapes resolved, `{name}`, `{name.field}` and
+    /// `{module.name}` taken as references, and a stray brace reported.
     fn template(&mut self, list_raw: &[SourceChar], span: Span) -> Text {
         let mut list_parts = Vec::new();
         let mut literal = String::new();
@@ -539,28 +539,22 @@ impl<'a> Lexer<'a> {
         );
     }
 
-    /// The reference `{name}` or `{name.field}` starting at a brace, and the index past it.
+    /// The reference `{name}`, `{name.field}` or `{a.b.name}` starting at a brace, and the index
+    /// past it.
     fn reference(list_raw: &[SourceChar], open: usize) -> Option<(Reference, usize)> {
-        let name = Self::ident_at(list_raw, open + 1)?;
-        let mut index = open + 1 + name.name.chars().count();
-        let mut field = None;
-        if list_raw.get(index).is_some_and(|c| c.character == '.') {
-            let field_ident = Self::ident_at(list_raw, index + 1)?;
-            index += 1 + field_ident.name.chars().count();
-            field = Some(field_ident);
+        let mut list_names = vec![Self::ident_at(list_raw, open + 1)?];
+        let mut index = open + 1 + list_names[0].name.chars().count();
+        while list_raw.get(index).is_some_and(|c| c.character == '.') {
+            let segment = Self::ident_at(list_raw, index + 1)?;
+            index += 1 + segment.name.chars().count();
+            list_names.push(segment);
         }
         let close = list_raw.get(index).filter(|c| c.character == '}')?;
-        Some((
-            Reference {
-                name,
-                field,
-                span: Span {
-                    start: list_raw[open].position,
-                    end: close.end(),
-                },
-            },
-            index + 1,
-        ))
+        let span = Span {
+            start: list_raw[open].position,
+            end: close.end(),
+        };
+        Some((Reference::from_names(list_names, span)?, index + 1))
     }
 
     fn ident_at(list_raw: &[SourceChar], start: usize) -> Option<Ident> {
