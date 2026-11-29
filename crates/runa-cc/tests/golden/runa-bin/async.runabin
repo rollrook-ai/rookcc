@@ -1,13 +1,15 @@
 {
   "format": "runa-bin",
-  "version": 1,
+  "version": 2,
   "compiler": "runa-cc 0.1.0",
-  "source": {
-    "name": "async.runa",
-    "hash": "sha256:a356c5bddfc81e39697145ed1a5a86008e3989bb77449ac1fa3e184debe188c9",
-    "length": 207,
-    "text": "task ship\n  let tests = async run tests\n  do \"Write the changelog while the tests run.\"\n  wait tests\n  do \"Tell the user the tests say: {tests.result}\"\n\ntask tests\n  do \"Run every test.\"\n  return \"all pass\"\n"
-  },
+  "sources": [
+    {
+      "name": "async.runa",
+      "hash": "sha256:a356c5bddfc81e39697145ed1a5a86008e3989bb77449ac1fa3e184debe188c9",
+      "length": 207,
+      "text": "task ship\n  let tests = async run tests\n  do \"Write the changelog while the tests run.\"\n  wait tests\n  do \"Tell the user the tests say: {tests.result}\"\n\ntask tests\n  do \"Run every test.\"\n  return \"all pass\"\n"
+    }
+  ],
   "globals": [],
   "rules": [],
   "start": null,
@@ -17,6 +19,8 @@
       "id": 0,
       "kind": "task",
       "name": "ship",
+      "module": "",
+      "file": 0,
       "path": [
         "ship"
       ],
@@ -75,6 +79,8 @@
       "id": 1,
       "kind": "task",
       "name": "tests",
+      "module": "",
+      "file": 0,
       "path": [
         "tests"
       ],

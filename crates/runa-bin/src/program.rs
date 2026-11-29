@@ -1,6 +1,6 @@
 use crate::error::RunaBinError;
 use crate::instruction::{FunctionId, Instruction, InstructionId, Op, RegionId, Template};
-use crate::source_map::SourceMap;
+use crate::source_map::{SourceMap, StatementInfo};
 use crate::span::Span;
 use serde::{Deserialize, Serialize};
 
@@ -13,8 +13,10 @@ pub struct RunaBin {
     pub version: u32,
     /// The compiler that wrote it, as `runa-cc <version>`.
     pub compiler: String,
-    /// The source the program was compiled from.
-    pub source: SourceInfo,
+    /// The files the program was compiled from, the entry first; a file index elsewhere is an index
+    /// into it.
+    #[serde(rename = "sources")]
+    pub list_sources: Vec<SourceInfo>,
     /// The program's globals, set by `let` at the top level.
     #[serde(rename = "globals")]
     pub list_globals: Vec<Global>,
@@ -33,10 +35,11 @@ pub struct RunaBin {
     pub source_map: SourceMap,
 }
 
-/// The source a program was compiled from.
+/// A file a program was compiled from.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SourceInfo {
-    /// The name the source was given, as a file name; `null` for source from a string.
+    /// The file's path from the cookbook root, or the file name of a lone file; `null` for source
+    /// from a string.
     pub name: Option<String>,
     /// `sha256:` and the SHA-256 of the source's UTF-8 bytes, in lower-case hex.
     pub hash: String,
@@ -53,6 +56,8 @@ pub struct Global {
     pub name: String,
     /// Its value.
     pub value: GlobalValue,
+    /// The index in `sources` of the file it is written in.
+    pub file: usize,
     /// Where it is written.
     pub span: Span,
 }
@@ -77,8 +82,10 @@ pub enum GlobalValue {
 /// A standing rule.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Rule {
-    /// The rule, filled in from the program's globals as it is told.
+    /// The rule, filled in from the globals of its module as it is told.
     pub text: Template,
+    /// The index in `sources` of the file it is written in.
+    pub file: usize,
     /// Where it is written.
     pub span: Span,
 }
@@ -102,6 +109,8 @@ pub struct Handler {
     pub pattern: Option<String>,
     /// The handler's function, whose prologue tests the handler's condition.
     pub function: FunctionId,
+    /// The index in `sources` of the file it is written in.
+    pub file: usize,
     /// Where `on` is written.
     pub span: Span,
 }
@@ -129,10 +138,15 @@ pub struct Function {
     pub id: FunctionId,
     /// Whether it is a task or a handler.
     pub kind: FunctionKind,
-    /// The task's name with the names of the tasks around it, joined by `.`; for a handler, `on`,
-    /// its event and its pattern.
+    /// The task's name with the names of the tasks around it, joined by `.`, after its module's
+    /// name and a `.` when it is not of the entry; for a handler, `on`, its event and its pattern.
     pub name: String,
-    /// The task's names from the top level down; empty for a handler.
+    /// The module it is written in, as imports name it; empty for the entry module.
+    pub module: String,
+    /// The index in `sources` of the file it is written in; every span of the function and of its
+    /// source map is in that file.
+    pub file: usize,
+    /// The task's names from the top level of its module down; empty for a handler.
     #[serde(rename = "path")]
     pub list_path: Vec<String>,
     /// The task this one is written in; `null` at the top level and for a handler.
@@ -176,10 +190,14 @@ pub struct Region {
 impl RunaBin {
     /// The value of `format`.
     pub const RUNA_BIN_FORMAT: &'static str = "runa-bin";
-    /// The version of the format this crate reads and writes.
-    pub const RUNA_BIN_VERSION: u32 = 1;
+    /// The version of the format this crate writes, and the newest it reads.
+    pub const RUNA_BIN_VERSION: u32 = 2;
+    /// The first version, of one source, which this crate still reads.
+    pub const RUNA_BIN_VERSION_1: u32 = 1;
 
     /// Read a runa-bin from its JSON, checking its format, its version and that it holds together.
+    /// A version-1 runa-bin is read as version 2 of its one source: every file index 0, every
+    /// function of the entry module.
     ///
     /// # Errors
     ///
@@ -195,15 +213,69 @@ impl RunaBin {
             });
         }
         let version = header.get("version").and_then(serde_json::Value::as_u64);
-        if version != Some(u64::from(RunaBin::RUNA_BIN_VERSION)) {
-            return Err(RunaBinError::Version {
-                found: version.unwrap_or_default(),
-                supported: RunaBin::RUNA_BIN_VERSION,
-            });
-        }
+        let header = match version {
+            Some(found) if found == u64::from(RunaBin::RUNA_BIN_VERSION) => header,
+            Some(found) if found == u64::from(RunaBin::RUNA_BIN_VERSION_1) => {
+                Self::from_version_1(header)
+            }
+            found => {
+                return Err(RunaBinError::Version {
+                    found: found.unwrap_or_default(),
+                    supported: RunaBin::RUNA_BIN_VERSION,
+                });
+            }
+        };
         let runa_bin: RunaBin = serde_json::from_value(header)?;
         runa_bin.validate()?;
         Ok(runa_bin)
+    }
+
+    /// A version-1 runa-bin's JSON in the shape of version 2: its `source` as the one entry of
+    /// `sources`, `file` 0 on every global, rule, handler and function, and `module` empty on every
+    /// function. What is not of version 1's shape is left for reading it to refuse.
+    fn from_version_1(mut header: serde_json::Value) -> serde_json::Value {
+        let Some(map_fields) = header.as_object_mut() else {
+            return header;
+        };
+        if let Some(source) = map_fields.remove("source") {
+            map_fields.insert(
+                "sources".to_string(),
+                serde_json::Value::Array(vec![source]),
+            );
+        }
+        map_fields.insert(
+            "version".to_string(),
+            serde_json::Value::from(RunaBin::RUNA_BIN_VERSION),
+        );
+        let in_file = |item: &mut serde_json::Value| {
+            if let Some(map_item) = item.as_object_mut() {
+                map_item.insert("file".to_string(), serde_json::Value::from(0));
+            }
+        };
+        for key in ["globals", "rules", "handlers"] {
+            if let Some(list_items) = map_fields.get_mut(key).and_then(|list| list.as_array_mut()) {
+                list_items.iter_mut().for_each(in_file);
+            }
+        }
+        if let Some(list_functions) = map_fields
+            .get_mut("functions")
+            .and_then(|list| list.as_array_mut())
+        {
+            for function in list_functions {
+                in_file(function);
+                let Some(map_function) = function.as_object_mut() else {
+                    continue;
+                };
+                map_function.insert("module".to_string(), serde_json::Value::from(""));
+                if let Some(list_rules) = map_function
+                    .get_mut("rules")
+                    .and_then(|list| list.as_array_mut())
+                {
+                    list_rules.iter_mut().for_each(in_file);
+                }
+            }
+        }
+        header
     }
 
     /// Write the runa-bin as indented JSON.
@@ -221,11 +293,39 @@ impl RunaBin {
         self.list_functions.get(function_id.0)
     }
 
-    /// The top-level task, or the task inside tasks, with a path of names.
+    /// The top-level task, or the task inside tasks, with a path of names, in the first module that
+    /// has one: the entry's, when it does.
     pub fn task_at_path(&self, list_path: &[&str]) -> Option<&Function> {
         self.list_functions.iter().find(|function| {
             function.kind == FunctionKind::Task && function.list_path.iter().eq(list_path.iter())
         })
+    }
+
+    /// The task with a path of names in a module, `""` for the entry.
+    pub fn task_of_module(&self, module: &str, list_path: &[&str]) -> Option<&Function> {
+        self.list_functions.iter().find(|function| {
+            function.kind == FunctionKind::Task
+                && function.module == module
+                && function.list_path.iter().eq(list_path.iter())
+        })
+    }
+
+    /// The statements that begin on a line of a file, in any function written in it: where a line
+    /// breakpoint stops. When none begins on it, those whose span covers it.
+    ///
+    /// # Returns
+    ///
+    /// Each statement with the function it is in.
+    pub fn statements_on_file_line(
+        &self,
+        file: usize,
+        line: usize,
+    ) -> Vec<(FunctionId, &StatementInfo)> {
+        self.source_map
+            .statements_on_line_where(line, |function_id| {
+                self.function(function_id)
+                    .is_some_and(|function| function.file == file)
+            })
     }
 
     /// Check that the runa-bin holds together: every id it refers to exists, every jump lands in its
@@ -235,6 +335,27 @@ impl RunaBin {
     ///
     /// [`RunaBinError::Invalid`], naming the first fault found.
     pub fn validate(&self) -> Result<(), RunaBinError> {
+        if self.list_sources.is_empty() {
+            return Err(RunaBinError::invalid("it has no source".to_string()));
+        }
+        let source_count = self.list_sources.len();
+        let list_files = self
+            .list_globals
+            .iter()
+            .map(|global| global.file)
+            .chain(self.list_rules.iter().map(|rule| rule.file))
+            .chain(self.list_handlers.iter().map(|handler| handler.file))
+            .chain(self.list_functions.iter().flat_map(|function| {
+                std::iter::once(function.file)
+                    .chain(function.list_rules.iter().map(|rule| rule.file))
+            }));
+        for file in list_files {
+            if file >= source_count {
+                return Err(RunaBinError::invalid(format!(
+                    "it names file {file} of {source_count} sources"
+                )));
+            }
+        }
         for (index, function) in self.list_functions.iter().enumerate() {
             if function.id.0 != index {
                 return Err(RunaBinError::invalid(format!(
@@ -246,6 +367,14 @@ impl RunaBin {
         }
         if let Some(start) = &self.start {
             self.expect_task(start.function, "the start")?;
+            if self
+                .function(start.function)
+                .is_some_and(|function| !function.module.is_empty())
+            {
+                return Err(RunaBinError::invalid(
+                    "the start names a task outside the entry module".to_string(),
+                ));
+            }
         }
         for handler in &self.list_handlers {
             let function = self.function(handler.function).ok_or_else(|| {
@@ -290,6 +419,8 @@ impl Function {
         id: FunctionId(0),
         kind: FunctionKind::Task,
         name: String::new(),
+        module: String::new(),
+        file: 0,
         list_path: Vec::new(),
         parent: None,
         list_rules: Vec::new(),

@@ -204,8 +204,9 @@ fn the_source_map_answers_a_debugger() {
 #[test]
 fn the_source_hash_names_the_source() {
     let runa_bin = build("task t\n  do \"x\"\n");
-    assert!(runa_bin.source.hash.starts_with("sha256:"));
-    assert_eq!(runa_bin.source.hash.len(), "sha256:".len() + 64);
+    assert_eq!(runa_bin.list_sources.len(), 1);
+    assert!(runa_bin.list_sources[0].hash.starts_with("sha256:"));
+    assert_eq!(runa_bin.list_sources[0].hash.len(), "sha256:".len() + 64);
 }
 
 #[test]
@@ -213,8 +214,8 @@ fn a_runa_bin_of_another_version_or_broken_is_refused() {
     let runa_bin = build("task t\n  do \"x\"\n");
     let json = runa_bin.to_json().unwrap();
     assert!(matches!(
-        RunaBin::from_json(&json.replacen("\"version\": 1", "\"version\": 2", 1)),
-        Err(RunaBinError::Version { found: 2, .. })
+        RunaBin::from_json(&json.replacen("\"version\": 2", "\"version\": 3", 1)),
+        Err(RunaBinError::Version { found: 3, .. })
     ));
     assert!(matches!(
         RunaBin::from_json(&json.replacen("\"format\": \"runa-bin\"", "\"format\": \"x\"", 1)),

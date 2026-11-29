@@ -1,13 +1,15 @@
 {
   "format": "runa-bin",
-  "version": 1,
+  "version": 2,
   "compiler": "runa-cc 0.1.0",
-  "source": {
-    "name": "handlers.runa",
-    "hash": "sha256:ff2ca258102cd4cbc167e2a1745500e257d90bccb9dc241f5d75bcadadf4a385",
-    "length": 504,
-    "text": "let repo = \"web-app\"\nrule \"Never force-push {repo}.\"\n\non edit \"src/**\" if sh \"test -f marker\"\n  let check = sh \"make lint\"\n  if not check.ok\n    do \"Lint failed:\\n{check.out}\"\n\non prompt \"ship\"\n  run ship\n\ntask ship\n  rule \"Never tag on a dirty tree.\"\n  task check\n    do \"Run every test.\"\n  while ask \"Is any test still failing?\" max 5\n    run check\n  if agent.model contains \"opus\" and not (sh \"git status --porcelain\" contains \"M\")\n    do \"Tag {repo}.\"\n  else\n    fail \"the tree is dirty\"\n\nstart ship\n"
-  },
+  "sources": [
+    {
+      "name": "handlers.runa",
+      "hash": "sha256:ff2ca258102cd4cbc167e2a1745500e257d90bccb9dc241f5d75bcadadf4a385",
+      "length": 504,
+      "text": "let repo = \"web-app\"\nrule \"Never force-push {repo}.\"\n\non edit \"src/**\" if sh \"test -f marker\"\n  let check = sh \"make lint\"\n  if not check.ok\n    do \"Lint failed:\\n{check.out}\"\n\non prompt \"ship\"\n  run ship\n\ntask ship\n  rule \"Never tag on a dirty tree.\"\n  task check\n    do \"Run every test.\"\n  while ask \"Is any test still failing?\" max 5\n    run check\n  if agent.model contains \"opus\" and not (sh \"git status --porcelain\" contains \"M\")\n    do \"Tag {repo}.\"\n  else\n    fail \"the tree is dirty\"\n\nstart ship\n"
+    }
+  ],
   "globals": [
     {
       "name": "repo",
@@ -15,6 +17,7 @@
         "kind": "text",
         "text": "web-app"
       },
+      "file": 0,
       "span": {
         "start": {
           "line": 1,
@@ -45,6 +48,7 @@
           "text": "."
         }
       ],
+      "file": 0,
       "span": {
         "start": {
           "line": 2,
@@ -79,6 +83,7 @@
       "event": "edit",
       "pattern": "src/**",
       "function": 2,
+      "file": 0,
       "span": {
         "start": {
           "line": 4,
@@ -96,6 +101,7 @@
       "event": "prompt",
       "pattern": "ship",
       "function": 3,
+      "file": 0,
       "span": {
         "start": {
           "line": 9,
@@ -115,6 +121,8 @@
       "id": 0,
       "kind": "task",
       "name": "ship",
+      "module": "",
+      "file": 0,
       "path": [
         "ship"
       ],
@@ -126,6 +134,7 @@
               "text": "Never tag on a dirty tree."
             }
           ],
+          "file": 0,
           "span": {
             "start": {
               "line": 13,
@@ -280,6 +289,8 @@
       "id": 1,
       "kind": "task",
       "name": "ship.check",
+      "module": "",
+      "file": 0,
       "path": [
         "ship",
         "check"
@@ -309,6 +320,8 @@
       "id": 2,
       "kind": "handler",
       "name": "on edit \"src/**\"",
+      "module": "",
+      "file": 0,
       "path": [],
       "parent": null,
       "rules": [],
@@ -393,6 +406,8 @@
       "id": 3,
       "kind": "handler",
       "name": "on prompt \"ship\"",
+      "module": "",
+      "file": 0,
       "path": [],
       "parent": null,
       "rules": [],

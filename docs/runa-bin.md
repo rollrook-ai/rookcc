@@ -1,4 +1,4 @@
-# runa-bin, version 1
+# runa-bin, version 2
 
 runa-bin is what runa-cc compiles a Runa program to, what runa-rt runs and what runa-gdb debugs. It is JSON. Where the old runtime walked the parsed program by AST paths, a runa-bin is a control-flow graph: every task and every handler is a *function*, a flat list of *instructions* with stable ids, and a run's place is always a function and an instruction. The Rust types are in `crates/runa-bin`; this page is the contract they implement.
 
@@ -7,9 +7,9 @@ runa-bin is what runa-cc compiles a Runa program to, what runa-rt runs and what 
 ```json
 {
   "format": "runa-bin",
-  "version": 1,
+  "version": 2,
   "compiler": "runa-cc 0.1.0",
-  "source": { "name": "release.runa", "hash": "sha256:…", "length": 412, "text": "…" },
+  "sources": [ { "name": "main.runa", "hash": "sha256:…", "length": 412, "text": "…" }, … ],
   "globals": [ … ],
   "rules": [ … ],
   "start": { "function": 0, "span": … },
@@ -22,31 +22,32 @@ runa-bin is what runa-cc compiles a Runa program to, what runa-rt runs and what 
 | Field | Is |
 |---|---|
 | `format` | always `"runa-bin"` |
-| `version` | `1`. A reader refuses any other version (`RunaBin::from_json`); a change a version-1 reader would misread bumps it |
+| `version` | `2`. A change an older reader would misread bumps it; `RunaBin::from_json` reads version 1 too (below) and refuses any other |
 | `compiler` | the compiler that wrote it |
-| `source` | the source: its file name (`null` for source from a string), `sha256:` and the SHA-256 of its UTF-8 bytes, its length in bytes, and the text itself, so a debugger can show lines without fetching the cookbook |
-| `globals` | the top-level `let`s, in order; a `GlobalId` is an index here |
-| `rules` | the top-level `rule`s, in order |
-| `start` | the task `start` names, or `null`; its parameters are the run's arguments, given at launch and put in slots `0..param_count` of its frame, in order |
-| `handlers` | the `on` handlers, in the order written |
+| `sources` | the files of the program, the entry first, then each module in the order first imported ([modules.md](modules.md)): each file's path from the cookbook root (the file name of a lone file, `null` for source from a string), `sha256:` and the SHA-256 of its UTF-8 bytes, its length in bytes, and the text itself, so a debugger can show lines without fetching the cookbook. A *file index* is an index here |
+| `globals` | the top-level `let`s of every module, the entry's first, then each module's in the order of `sources`; a `GlobalId` is an index here |
+| `rules` | the entry module's top-level `rule`s, in order |
+| `start` | the task `start` names, a task of the entry, or `null`; its parameters are the run's arguments, given at launch and put in slots `0..param_count` of its frame, in order |
+| `handlers` | the `on` handlers of every module, the entry's first, then each module's in the order of `sources`, each module's in the order written |
 | `functions` | every task and handler; a `FunctionId` is an index here |
 | `source_map` | debug information, one entry per function, in the same order; a runtime that only runs the program may ignore it |
 
-A **span** everywhere is `{"start": {"line", "column", "offset"}, "end": {…}}`: lines and columns from 1, columns counted in characters (Unicode scalar values), byte offsets from 0, `end` just past the last character.
+A **span** everywhere is `{"start": {"line", "column", "offset"}, "end": {…}}`: lines and columns from 1, columns counted in characters (Unicode scalar values), byte offsets from 0, `end` just past the last character. A span is in the file of what holds it: a global's, a rule's or a handler's `file`, and for everything in a function and its source map, the function's `file`.
 
 ## Globals, rules, start and handlers
 
-A global is `{"name", "value", "span"}` with `value` either `{"kind": "text", "text": "…"}` or `{"kind": "list", "items": ["…"]}`. A global's text is fixed: it names no variable.
+A global is `{"name", "value", "file", "span"}` with `value` either `{"kind": "text", "text": "…"}` or `{"kind": "list", "items": ["…"]}`. A global's text is fixed: it names no variable.
 
-A rule is `{"text": <template>, "span"}`. Its template reads only globals and `agent` (below), and is filled in each time the rule is told.
+A rule is `{"text": <template>, "file", "span"}`. Its template reads only globals of its module and `agent` (below), and is filled in each time the rule is told.
 
-A handler is `{"event", "pattern", "function", "span"}`. `event` is `start`, `edit`, `command`, `prompt` or `idle`. `pattern` is the glob a path (`edit`, `*` within a directory, `**` across them) or a command (`command`, `*` anything) must match, the text a prompt must contain (`prompt`), or `null`. `function` is the handler's function, which begins by testing the handler's `if`, if it has one.
+A handler is `{"event", "pattern", "function", "file", "span"}`. `event` is `start`, `edit`, `command`, `prompt` or `idle`. `pattern` is the glob a path (`edit`, `*` within a directory, `**` across them) or a command (`command`, `*` anything) must match, the text a prompt must contain (`prompt`), or `null`. `function` is the handler's function, which begins by testing the handler's `if`, if it has one.
 
 ## Functions
 
 ```json
 {
-  "id": 1, "kind": "task", "name": "release.check", "path": ["release", "check"],
+  "id": 1, "kind": "task", "name": "release.check", "module": "", "file": 0,
+  "path": ["release", "check"],
   "parent": 0, "rules": [ … ], "param_count": 1, "slot_count": 3,
   "regions": [ { "id": 0, "entry": 12, "end": 14 } ],
   "instructions": [ { "id": 0, "op": "do", "text": [ … ] }, … ]
@@ -57,18 +58,20 @@ A handler is `{"event", "pattern", "function", "span"}`. `event` is `start`, `ed
 |---|---|
 | `id` | its index in `functions` |
 | `kind` | `task` or `handler` |
-| `name` | a task's path joined by `.`; a handler's `on`, event and quoted pattern |
-| `path` | a task's names from the top level down; empty for a handler |
+| `name` | a task's path joined by `.`, after its module's name and a `.` for a module other than the entry (`optimize.diagnose.diagnose`); a handler's `on`, event and quoted pattern |
+| `module` | the module it is written in, as imports name it (`optimize.diagnose`, `runa_authoring.edit`); `""` for the entry |
+| `file` | the index in `sources` of the file it is written in |
+| `path` | a task's names from the top level of its module down; empty for a handler |
 | `parent` | the task this one is written in; `null` at the top level and for a handler |
-| `rules` | a task's own rules, in force from its start to its end, however it ends |
+| `rules` | a task's rules, in force from its start to its end, however it ends: for a task of a module other than the entry, that module's top-level rules first, then the task's own |
 | `param_count` | how many parameters the task takes; a call puts its arguments in slots `0..param_count`, in order; 0 for a handler |
 | `slot_count` | how many slots its frame holds |
 | `regions` | its defer regions, by `RegionId` |
 | `instructions` | its instructions; a frame begins at instruction 0 |
 
-Tasks come first, numbered breadth first in the order written: the top-level tasks, then the tasks inside them, and so on. Handlers follow, in the order written. Every `run` and `async run` was resolved by the compiler (the innermost task around it first, outward, then the top level), so instructions name functions by id and the runtime never looks up a task by name.
+Tasks come first, module by module in the order of `sources`, each module's numbered breadth first in the order written: its top-level tasks, then the tasks inside them, and so on. Handlers follow, in the order of `handlers`. Every `run` and `async run` was resolved by the compiler (the innermost task around it first, outward, then the top level of its module, then the names its module imports), so instructions name functions by id and the runtime never looks up a task by name.
 
-The instructions of a function are laid out as: the handler's condition and its `decline` (handlers only), the body, the body's `end`, then each defer region in the order its `defer` is written, each ending in `defer_end`. An instruction's id is its index; ids are stable for a given source, so a stored `(function, instruction)` stays valid as long as `source.hash` is unchanged.
+The instructions of a function are laid out as: the handler's condition and its `decline` (handlers only), the body, the body's `end`, then each defer region in the order its `defer` is written, each ending in `defer_end`. An instruction's id is its index; ids are stable for given sources, so a stored `(function, instruction)` stays valid as long as every hash in `sources` is unchanged.
 
 ### Slots
 
@@ -210,15 +213,19 @@ A run's state needs no AST: it is a stack of frames, each
   "defers": [ { "region": 0, "values": { "1": "api" } } ], "jobs": ["j1"], "ending": null }
 ```
 
-with `pc` the next instruction (or, while yielding, the one it yields at), `ending` set once the frame is ending (and to which defer it has got), plus the run's pending yield, its handler queue and its jobs, and the `source.hash` of the runa-bin it runs. A state saved against one hash is not resumed against another.
+with `pc` the next instruction (or, while yielding, the one it yields at), `ending` set once the frame is ending (and to which defer it has got), plus the run's pending yield, its handler queue and its jobs, and the hashes of the `sources` of the runa-bin it runs. A state saved against one set of hashes is not resumed against another.
 
 ## How the debugger maps a run back
 
-* **Line breakpoint** on line L: `SourceMap::statements_on_line(L)` gives the statements beginning there (or, inside a multi-line text, covering it); the run stops when a frame's `pc` reaches one of their `entries`.
+* **Line breakpoint** on line L of file F: `RunaBin::statements_on_file_line(F, L)` gives the statements beginning there in the functions of that file (or, inside a multi-line text, covering it); the run stops when a frame's `pc` reaches one of their `entries`. `SourceMap::statements_on_line(L)` looks in every file, as for a program of one.
 * **`ask` breakpoint**: stop before any `ask` instruction.
 * **Event breakpoint** (`on edit "…"`): stop at instruction 0 of the handler's function when a matching event queues it.
 * **Watch**: `locals_at(pc)` maps a name to its slot; stop after an instruction that writes it.
 * **`step`**: run until any frame's `pc` is a statement entry (`is_statement_entry`), entering calls.
 * **`next`**: the same, but only in the current frame or one below it in the stack.
 * **`finish`**: run until the current frame is popped.
-* **`print`, `set`, `backtrace`**: frames give `(function, pc)`; `span_of(pc)` and `statement_of(pc)` give the line, `locals_at(pc)` the names.
+* **`print`, `set`, `backtrace`**: frames give `(function, pc)`; `span_of(pc)` and `statement_of(pc)` give the line, in the function's `file`, `locals_at(pc)` the names.
+
+## Version 1
+
+Version 1 is a program of one file: `source`, one `{"name", "hash", "length", "text"}`, in place of `sources`, and no `file` or `module` anywhere. `RunaBin::from_json` reads it as version 2: `source` as the one entry of `sources`, `file` 0 on every global, rule, handler and function, and `module` `""` on every function, so a runtime holds one shape. runa-cc writes version 2 only, a lone file as version 2 with one source.

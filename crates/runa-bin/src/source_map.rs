@@ -147,15 +147,29 @@ impl SourceMap {
         self.list_functions.get(function_id.0)
     }
 
-    /// The statements that begin on a line, in any function: where a line breakpoint stops. When
-    /// none begins on it, those whose span covers it, as a line inside a multi-line text.
+    /// The statements that begin on a line, in any function of any file: where a line breakpoint
+    /// stops in a program of one file. When none begins on it, those whose span covers it, as a
+    /// line inside a multi-line text. `RunaBin::statements_on_file_line` keeps to one file.
     ///
     /// # Returns
     ///
     /// Each statement with the function it is in.
     pub fn statements_on_line(&self, line: usize) -> Vec<(FunctionId, &StatementInfo)> {
-        let list_beginning: Vec<(FunctionId, &StatementInfo)> = self
+        self.statements_on_line_where(line, |_| true)
+    }
+
+    /// The statements that begin on a line, or else cover it, in the functions a test admits.
+    pub(crate) fn statements_on_line_where(
+        &self,
+        line: usize,
+        is_admitted: impl Fn(FunctionId) -> bool,
+    ) -> Vec<(FunctionId, &StatementInfo)> {
+        let list_admitted: Vec<&FunctionSourceMap> = self
             .list_functions
+            .iter()
+            .filter(|function_map| is_admitted(function_map.function))
+            .collect();
+        let list_beginning: Vec<(FunctionId, &StatementInfo)> = list_admitted
             .iter()
             .flat_map(|function_map| {
                 function_map
@@ -168,7 +182,7 @@ impl SourceMap {
         if !list_beginning.is_empty() {
             return list_beginning;
         }
-        self.list_functions
+        list_admitted
             .iter()
             .flat_map(|function_map| {
                 function_map

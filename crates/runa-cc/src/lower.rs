@@ -107,6 +107,7 @@ impl<'p, 't> Lowerer<'p, 't> {
                 .iter()
                 .map(|rule| Rule {
                     text: self.fixed_template(&rule.text),
+                    file: 0,
                     span: rule.span,
                 })
                 .collect();
@@ -143,6 +144,7 @@ impl<'p, 't> Lowerer<'p, 't> {
                     event: handler.event,
                     pattern: handler.pattern.as_ref().map(Text::plain),
                     function: id,
+                    file: 0,
                     span: handler.span,
                 });
             }
@@ -165,10 +167,12 @@ impl<'p, 't> Lowerer<'p, 't> {
                             },
                         },
                     },
+                    file: 0,
                     span: global.span,
                 }),
                 Item::Rule(rule) => list_rules.push(Rule {
                     text: self.fixed_template(&rule.text),
+                    file: 0,
                     span: rule.span,
                 }),
                 Item::Start(start_item) => {
@@ -187,12 +191,12 @@ impl<'p, 't> Lowerer<'p, 't> {
             format: RunaBin::RUNA_BIN_FORMAT.to_string(),
             version: RunaBin::RUNA_BIN_VERSION,
             compiler: format!("runa-cc {}", env!("CARGO_PKG_VERSION")),
-            source: SourceInfo {
+            list_sources: vec![SourceInfo {
                 name: source.file_name().map(str::to_string),
                 hash: source.hash(),
                 length: source.text().len(),
                 text: source.text().to_string(),
-            },
+            }],
             list_globals,
             list_rules,
             start,
