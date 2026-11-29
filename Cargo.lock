@@ -207,7 +207,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "rookbin"
+name = "runa-bin"
 version = "0.1.0"
 dependencies = [
  "serde",
@@ -216,11 +216,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "rookcc"
+name = "runa-cc"
 version = "0.1.0"
 dependencies = [
  "clap",
- "rookbin",
+ "runa-bin",
  "serde",
  "serde_json",
  "sha2",
@@ -229,18 +229,18 @@ dependencies = [
 ]
 
 [[package]]
-name = "rookcc-ffi"
+name = "runa-cc-ffi"
 version = "0.1.0"
 dependencies = [
- "rookcc",
+ "runa-cc",
  "serde_json",
 ]
 
 [[package]]
-name = "rookcc-wasm"
+name = "runa-cc-wasm"
 version = "0.1.0"
 dependencies = [
- "rookcc",
+ "runa-cc",
 ]
 
 [[package]]

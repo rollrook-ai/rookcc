@@ -1,14 +1,14 @@
 # Outline
 
-The outline is a program as a UI draws it: its rules, globals, handlers, tasks and `start`, every statement with its kind, its span and the blocks under it, every `run` and `async run` with the path of the task it names. The RollRook app draws its flow charts from it and underlines the diagnostics that come with it. Unlike `rookcc ast`, which prints the compiler's own syntax tree for debugging, the outline's shape is a contract: a field is renamed, removed or given another meaning only with a new `version`, and fields may be added within one.
+The outline is a program as a UI draws it: its rules, globals, handlers, tasks and `start`, every statement with its kind, its span and the blocks under it, every `run` and `async run` with the path of the task it names. The RollRook app draws its flow charts from it and underlines the diagnostics that come with it. Unlike `runa-cc ast`, which prints the compiler's own syntax tree for debugging, the outline's shape is a contract: a field is renamed, removed or given another meaning only with a new `version`, and fields may be added within one.
 
-It comes from `rookcc outline <file>`, `rookcc_outline` in the C ABI (`crates/rookcc-ffi/include/rookcc.h`) and `outline(source)` in the WebAssembly module. The outline covers what parsed even when diagnostics refuse the program: a line that does not parse is left out, and the rest is there.
+It comes from `runa-cc outline <file>`, `runa_cc_outline` in the C ABI (`crates/runa-cc-ffi/include/runa_cc.h`) and `outline(source)` in the WebAssembly module. The outline covers what parsed even when diagnostics refuse the program: a line that does not parse is left out, and the rest is there.
 
 ## Report
 
 ```json
 {
-  "format": "rookcc-outline",
+  "format": "runa-cc-outline",
   "version": 1,
   "file": null,
   "ok": true,

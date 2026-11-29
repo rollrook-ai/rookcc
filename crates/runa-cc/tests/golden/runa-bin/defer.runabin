@@ -1,0 +1,465 @@
+{
+  "format": "runa-bin",
+  "version": 1,
+  "compiler": "runa-cc 0.1.0",
+  "source": {
+    "name": "defer.runa",
+    "hash": "sha256:e701db7d145168f9a32526b1cd8aa46699d28b2a0b081f90b48cd806bb70a2ba",
+    "length": 166,
+    "text": "task release\n  defer do \"Delete the branch tmp-release.\"\n  defer do \"Tell the user the release is done.\"\n  do \"Cut tmp-release and build it.\"\n  do \"Tag the release.\"\n"
+  },
+  "globals": [],
+  "rules": [],
+  "start": null,
+  "handlers": [],
+  "functions": [
+    {
+      "id": 0,
+      "kind": "task",
+      "name": "release",
+      "path": [
+        "release"
+      ],
+      "parent": null,
+      "rules": [],
+      "param_count": 0,
+      "slot_count": 0,
+      "regions": [
+        {
+          "id": 0,
+          "entry": 5,
+          "end": 6
+        },
+        {
+          "id": 1,
+          "entry": 7,
+          "end": 8
+        }
+      ],
+      "instructions": [
+        {
+          "id": 0,
+          "op": "defer",
+          "region": 0,
+          "capture": []
+        },
+        {
+          "id": 1,
+          "op": "defer",
+          "region": 1,
+          "capture": []
+        },
+        {
+          "id": 2,
+          "op": "do",
+          "text": [
+            {
+              "text": "Cut tmp-release and build it."
+            }
+          ]
+        },
+        {
+          "id": 3,
+          "op": "do",
+          "text": [
+            {
+              "text": "Tag the release."
+            }
+          ]
+        },
+        {
+          "id": 4,
+          "op": "end"
+        },
+        {
+          "id": 5,
+          "op": "do",
+          "text": [
+            {
+              "text": "Delete the branch tmp-release."
+            }
+          ]
+        },
+        {
+          "id": 6,
+          "op": "defer_end"
+        },
+        {
+          "id": 7,
+          "op": "do",
+          "text": [
+            {
+              "text": "Tell the user the release is done."
+            }
+          ]
+        },
+        {
+          "id": 8,
+          "op": "defer_end"
+        }
+      ]
+    }
+  ],
+  "source_map": {
+    "functions": [
+      {
+        "function": 0,
+        "span": {
+          "start": {
+            "line": 1,
+            "column": 1,
+            "offset": 0
+          },
+          "end": {
+            "line": 5,
+            "column": 24,
+            "offset": 165
+          }
+        },
+        "statements": [
+          {
+            "id": 0,
+            "kind": "defer",
+            "span": {
+              "start": {
+                "line": 2,
+                "column": 3,
+                "offset": 15
+              },
+              "end": {
+                "line": 2,
+                "column": 44,
+                "offset": 56
+              }
+            },
+            "entries": [
+              0
+            ]
+          },
+          {
+            "id": 1,
+            "kind": "defer",
+            "span": {
+              "start": {
+                "line": 3,
+                "column": 3,
+                "offset": 59
+              },
+              "end": {
+                "line": 3,
+                "column": 48,
+                "offset": 104
+              }
+            },
+            "entries": [
+              1
+            ]
+          },
+          {
+            "id": 2,
+            "kind": "do",
+            "span": {
+              "start": {
+                "line": 4,
+                "column": 3,
+                "offset": 107
+              },
+              "end": {
+                "line": 4,
+                "column": 37,
+                "offset": 141
+              }
+            },
+            "entries": [
+              2
+            ]
+          },
+          {
+            "id": 3,
+            "kind": "do",
+            "span": {
+              "start": {
+                "line": 5,
+                "column": 3,
+                "offset": 144
+              },
+              "end": {
+                "line": 5,
+                "column": 24,
+                "offset": 165
+              }
+            },
+            "entries": [
+              3
+            ]
+          },
+          {
+            "id": 4,
+            "kind": "end",
+            "span": {
+              "start": {
+                "line": 1,
+                "column": 1,
+                "offset": 0
+              },
+              "end": {
+                "line": 1,
+                "column": 13,
+                "offset": 12
+              }
+            },
+            "entries": [
+              4
+            ]
+          },
+          {
+            "id": 5,
+            "kind": "do",
+            "span": {
+              "start": {
+                "line": 2,
+                "column": 9,
+                "offset": 21
+              },
+              "end": {
+                "line": 2,
+                "column": 44,
+                "offset": 56
+              }
+            },
+            "entries": [
+              5
+            ]
+          },
+          {
+            "id": 6,
+            "kind": "end",
+            "span": {
+              "start": {
+                "line": 2,
+                "column": 3,
+                "offset": 15
+              },
+              "end": {
+                "line": 2,
+                "column": 44,
+                "offset": 56
+              }
+            },
+            "entries": [
+              6
+            ]
+          },
+          {
+            "id": 7,
+            "kind": "do",
+            "span": {
+              "start": {
+                "line": 3,
+                "column": 9,
+                "offset": 65
+              },
+              "end": {
+                "line": 3,
+                "column": 48,
+                "offset": 104
+              }
+            },
+            "entries": [
+              7
+            ]
+          },
+          {
+            "id": 8,
+            "kind": "end",
+            "span": {
+              "start": {
+                "line": 3,
+                "column": 3,
+                "offset": 59
+              },
+              "end": {
+                "line": 3,
+                "column": 48,
+                "offset": 104
+              }
+            },
+            "entries": [
+              8
+            ]
+          }
+        ],
+        "instructions": [
+          {
+            "span": {
+              "start": {
+                "line": 2,
+                "column": 3,
+                "offset": 15
+              },
+              "end": {
+                "line": 2,
+                "column": 44,
+                "offset": 56
+              }
+            },
+            "statement": 0
+          },
+          {
+            "span": {
+              "start": {
+                "line": 3,
+                "column": 3,
+                "offset": 59
+              },
+              "end": {
+                "line": 3,
+                "column": 48,
+                "offset": 104
+              }
+            },
+            "statement": 1
+          },
+          {
+            "span": {
+              "start": {
+                "line": 4,
+                "column": 3,
+                "offset": 107
+              },
+              "end": {
+                "line": 4,
+                "column": 37,
+                "offset": 141
+              }
+            },
+            "statement": 2
+          },
+          {
+            "span": {
+              "start": {
+                "line": 5,
+                "column": 3,
+                "offset": 144
+              },
+              "end": {
+                "line": 5,
+                "column": 24,
+                "offset": 165
+              }
+            },
+            "statement": 3
+          },
+          {
+            "span": {
+              "start": {
+                "line": 1,
+                "column": 1,
+                "offset": 0
+              },
+              "end": {
+                "line": 1,
+                "column": 13,
+                "offset": 12
+              }
+            },
+            "statement": 4
+          },
+          {
+            "span": {
+              "start": {
+                "line": 2,
+                "column": 9,
+                "offset": 21
+              },
+              "end": {
+                "line": 2,
+                "column": 44,
+                "offset": 56
+              }
+            },
+            "statement": 5
+          },
+          {
+            "span": {
+              "start": {
+                "line": 2,
+                "column": 3,
+                "offset": 15
+              },
+              "end": {
+                "line": 2,
+                "column": 44,
+                "offset": 56
+              }
+            },
+            "statement": 6
+          },
+          {
+            "span": {
+              "start": {
+                "line": 3,
+                "column": 9,
+                "offset": 65
+              },
+              "end": {
+                "line": 3,
+                "column": 48,
+                "offset": 104
+              }
+            },
+            "statement": 7
+          },
+          {
+            "span": {
+              "start": {
+                "line": 3,
+                "column": 3,
+                "offset": 59
+              },
+              "end": {
+                "line": 3,
+                "column": 48,
+                "offset": 104
+              }
+            },
+            "statement": 8
+          }
+        ],
+        "locals": [],
+        "regions": [
+          {
+            "region": 0,
+            "span": {
+              "start": {
+                "line": 2,
+                "column": 3,
+                "offset": 15
+              },
+              "end": {
+                "line": 2,
+                "column": 44,
+                "offset": 56
+              }
+            }
+          },
+          {
+            "region": 1,
+            "span": {
+              "start": {
+                "line": 3,
+                "column": 3,
+                "offset": 59
+              },
+              "end": {
+                "line": 3,
+                "column": 48,
+                "offset": 104
+              }
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

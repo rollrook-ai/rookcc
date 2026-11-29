@@ -1,0 +1,1417 @@
+{
+  "format": "runa-cc-outline",
+  "version": 1,
+  "file": "release.runa",
+  "ok": true,
+  "error_count": 0,
+  "warning_count": 0,
+  "diagnostics": [],
+  "program": {
+    "rules": [
+      {
+        "text": {
+          "text": "Keep commits small.",
+          "refs": [],
+          "span": {
+            "start": {
+              "line": 1,
+              "column": 6,
+              "offset": 5
+            },
+            "end": {
+              "line": 1,
+              "column": 27,
+              "offset": 26
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "line": 1,
+            "column": 1,
+            "offset": 0
+          },
+          "end": {
+            "line": 1,
+            "column": 27,
+            "offset": 26
+          }
+        }
+      }
+    ],
+    "globals": [
+      {
+        "name": "repo",
+        "value": {
+          "kind": "text",
+          "text": "web",
+          "refs": [],
+          "span": {
+            "start": {
+              "line": 2,
+              "column": 12,
+              "offset": 38
+            },
+            "end": {
+              "line": 2,
+              "column": 17,
+              "offset": 43
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "line": 2,
+            "column": 1,
+            "offset": 27
+          },
+          "end": {
+            "line": 2,
+            "column": 17,
+            "offset": 43
+          }
+        }
+      },
+      {
+        "name": "envs",
+        "value": {
+          "kind": "list",
+          "items": [
+            {
+              "text": "staging",
+              "refs": [],
+              "span": {
+                "start": {
+                  "line": 3,
+                  "column": 13,
+                  "offset": 56
+                },
+                "end": {
+                  "line": 3,
+                  "column": 22,
+                  "offset": 65
+                }
+              }
+            },
+            {
+              "text": "prod",
+              "refs": [],
+              "span": {
+                "start": {
+                  "line": 3,
+                  "column": 24,
+                  "offset": 67
+                },
+                "end": {
+                  "line": 3,
+                  "column": 30,
+                  "offset": 73
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "line": 3,
+              "column": 12,
+              "offset": 55
+            },
+            "end": {
+              "line": 3,
+              "column": 31,
+              "offset": 74
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "line": 3,
+            "column": 1,
+            "offset": 44
+          },
+          "end": {
+            "line": 3,
+            "column": 31,
+            "offset": 74
+          }
+        }
+      }
+    ],
+    "handlers": [
+      {
+        "event": "edit",
+        "pattern": {
+          "text": "*.sql",
+          "refs": [],
+          "span": {
+            "start": {
+              "line": 5,
+              "column": 9,
+              "offset": 84
+            },
+            "end": {
+              "line": 5,
+              "column": 16,
+              "offset": 91
+            }
+          }
+        },
+        "condition": {
+          "kind": "value",
+          "value": {
+            "kind": "ask",
+            "form": "yes",
+            "question": {
+              "text": "Is this a migration?",
+              "refs": [],
+              "span": {
+                "start": {
+                  "line": 5,
+                  "column": 24,
+                  "offset": 99
+                },
+                "end": {
+                  "line": 5,
+                  "column": 46,
+                  "offset": 121
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "line": 5,
+                "column": 20,
+                "offset": 95
+              },
+              "end": {
+                "line": 5,
+                "column": 46,
+                "offset": 121
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 5,
+              "column": 20,
+              "offset": 95
+            },
+            "end": {
+              "line": 5,
+              "column": 46,
+              "offset": 121
+            }
+          }
+        },
+        "body": [
+          {
+            "kind": "warn",
+            "text": {
+              "text": "Migration touched: {subject}",
+              "refs": [
+                {
+                  "name": "subject",
+                  "field": null,
+                  "span": {
+                    "start": {
+                      "line": 6,
+                      "column": 28,
+                      "offset": 149
+                    },
+                    "end": {
+                      "line": 6,
+                      "column": 37,
+                      "offset": 158
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "line": 6,
+                  "column": 8,
+                  "offset": 129
+                },
+                "end": {
+                  "line": 6,
+                  "column": 38,
+                  "offset": 159
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "line": 6,
+                "column": 3,
+                "offset": 124
+              },
+              "end": {
+                "line": 6,
+                "column": 38,
+                "offset": 159
+              }
+            }
+          },
+          {
+            "kind": "return",
+            "value": null,
+            "span": {
+              "start": {
+                "line": 7,
+                "column": 3,
+                "offset": 162
+              },
+              "end": {
+                "line": 7,
+                "column": 9,
+                "offset": 168
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "line": 5,
+            "column": 1,
+            "offset": 76
+          },
+          "end": {
+            "line": 5,
+            "column": 46,
+            "offset": 121
+          }
+        },
+        "full_span": {
+          "start": {
+            "line": 5,
+            "column": 1,
+            "offset": 76
+          },
+          "end": {
+            "line": 7,
+            "column": 9,
+            "offset": 168
+          }
+        }
+      }
+    ],
+    "tasks": [
+      {
+        "name": "build",
+        "path": [
+          "build"
+        ],
+        "params": [
+          {
+            "name": "version",
+            "span": {
+              "start": {
+                "line": 9,
+                "column": 12,
+                "offset": 181
+              },
+              "end": {
+                "line": 9,
+                "column": 19,
+                "offset": 188
+              }
+            }
+          }
+        ],
+        "rules": [
+          {
+            "text": {
+              "text": "Build from a clean tree.",
+              "refs": [],
+              "span": {
+                "start": {
+                  "line": 10,
+                  "column": 8,
+                  "offset": 197
+                },
+                "end": {
+                  "line": 10,
+                  "column": 34,
+                  "offset": 223
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "line": 10,
+                "column": 3,
+                "offset": 192
+              },
+              "end": {
+                "line": 10,
+                "column": 34,
+                "offset": 223
+              }
+            }
+          }
+        ],
+        "tasks": [],
+        "body": [
+          {
+            "kind": "let",
+            "name": "out",
+            "value": {
+              "kind": "sh",
+              "command": {
+                "text": "make build VERSION={version}",
+                "refs": [
+                  {
+                    "name": "version",
+                    "field": null,
+                    "span": {
+                      "start": {
+                        "line": 11,
+                        "column": 36,
+                        "offset": 259
+                      },
+                      "end": {
+                        "line": 11,
+                        "column": 45,
+                        "offset": 268
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "start": {
+                    "line": 11,
+                    "column": 16,
+                    "offset": 239
+                  },
+                  "end": {
+                    "line": 11,
+                    "column": 46,
+                    "offset": 269
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "line": 11,
+                  "column": 13,
+                  "offset": 236
+                },
+                "end": {
+                  "line": 11,
+                  "column": 46,
+                  "offset": 269
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "line": 11,
+                "column": 3,
+                "offset": 226
+              },
+              "end": {
+                "line": 11,
+                "column": 46,
+                "offset": 269
+              }
+            }
+          },
+          {
+            "kind": "if",
+            "branches": [
+              {
+                "condition": {
+                  "kind": "not",
+                  "operand": {
+                    "kind": "value",
+                    "value": {
+                      "kind": "ref",
+                      "name": "out",
+                      "field": "ok",
+                      "span": {
+                        "start": {
+                          "line": 12,
+                          "column": 10,
+                          "offset": 279
+                        },
+                        "end": {
+                          "line": 12,
+                          "column": 16,
+                          "offset": 285
+                        }
+                      }
+                    },
+                    "span": {
+                      "start": {
+                        "line": 12,
+                        "column": 10,
+                        "offset": 279
+                      },
+                      "end": {
+                        "line": 12,
+                        "column": 16,
+                        "offset": 285
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "line": 12,
+                      "column": 6,
+                      "offset": 275
+                    },
+                    "end": {
+                      "line": 12,
+                      "column": 16,
+                      "offset": 285
+                    }
+                  }
+                },
+                "body": [
+                  {
+                    "kind": "fail",
+                    "text": {
+                      "text": "Build failed: {out.out}",
+                      "refs": [
+                        {
+                          "name": "out",
+                          "field": "out",
+                          "span": {
+                            "start": {
+                              "line": 13,
+                              "column": 25,
+                              "offset": 310
+                            },
+                            "end": {
+                              "line": 13,
+                              "column": 34,
+                              "offset": 319
+                            }
+                          }
+                        }
+                      ],
+                      "span": {
+                        "start": {
+                          "line": 13,
+                          "column": 10,
+                          "offset": 295
+                        },
+                        "end": {
+                          "line": 13,
+                          "column": 35,
+                          "offset": 320
+                        }
+                      }
+                    },
+                    "span": {
+                      "start": {
+                        "line": 13,
+                        "column": 5,
+                        "offset": 290
+                      },
+                      "end": {
+                        "line": 13,
+                        "column": 35,
+                        "offset": 320
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "start": {
+                    "line": 12,
+                    "column": 3,
+                    "offset": 272
+                  },
+                  "end": {
+                    "line": 12,
+                    "column": 16,
+                    "offset": 285
+                  }
+                }
+              }
+            ],
+            "else": null,
+            "span": {
+              "start": {
+                "line": 12,
+                "column": 3,
+                "offset": 272
+              },
+              "end": {
+                "line": 12,
+                "column": 16,
+                "offset": 285
+              }
+            }
+          },
+          {
+            "kind": "return",
+            "value": {
+              "kind": "ref",
+              "name": "out",
+              "field": "out",
+              "span": {
+                "start": {
+                  "line": 14,
+                  "column": 10,
+                  "offset": 330
+                },
+                "end": {
+                  "line": 14,
+                  "column": 17,
+                  "offset": 337
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "line": 14,
+                "column": 3,
+                "offset": 323
+              },
+              "end": {
+                "line": 14,
+                "column": 17,
+                "offset": 337
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "line": 9,
+            "column": 1,
+            "offset": 170
+          },
+          "end": {
+            "line": 9,
+            "column": 20,
+            "offset": 189
+          }
+        },
+        "full_span": {
+          "start": {
+            "line": 9,
+            "column": 1,
+            "offset": 170
+          },
+          "end": {
+            "line": 14,
+            "column": 17,
+            "offset": 337
+          }
+        }
+      },
+      {
+        "name": "release",
+        "path": [
+          "release"
+        ],
+        "params": [],
+        "rules": [],
+        "tasks": [
+          {
+            "name": "deploy",
+            "path": [
+              "release",
+              "deploy"
+            ],
+            "params": [
+              {
+                "name": "env",
+                "span": {
+                  "start": {
+                    "line": 28,
+                    "column": 15,
+                    "offset": 741
+                  },
+                  "end": {
+                    "line": 28,
+                    "column": 18,
+                    "offset": 744
+                  }
+                }
+              },
+              {
+                "name": "what",
+                "span": {
+                  "start": {
+                    "line": 28,
+                    "column": 20,
+                    "offset": 746
+                  },
+                  "end": {
+                    "line": 28,
+                    "column": 24,
+                    "offset": 750
+                  }
+                }
+              }
+            ],
+            "rules": [],
+            "tasks": [],
+            "body": [
+              {
+                "kind": "do",
+                "text": {
+                  "text": "Deploy {what} to {env}.",
+                  "refs": [
+                    {
+                      "name": "what",
+                      "field": null,
+                      "span": {
+                        "start": {
+                          "line": 29,
+                          "column": 16,
+                          "offset": 767
+                        },
+                        "end": {
+                          "line": 29,
+                          "column": 22,
+                          "offset": 773
+                        }
+                      }
+                    },
+                    {
+                      "name": "env",
+                      "field": null,
+                      "span": {
+                        "start": {
+                          "line": 29,
+                          "column": 26,
+                          "offset": 777
+                        },
+                        "end": {
+                          "line": 29,
+                          "column": 31,
+                          "offset": 782
+                        }
+                      }
+                    }
+                  ],
+                  "span": {
+                    "start": {
+                      "line": 29,
+                      "column": 8,
+                      "offset": 759
+                    },
+                    "end": {
+                      "line": 29,
+                      "column": 33,
+                      "offset": 784
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "line": 29,
+                    "column": 5,
+                    "offset": 756
+                  },
+                  "end": {
+                    "line": 29,
+                    "column": 33,
+                    "offset": 784
+                  }
+                }
+              },
+              {
+                "kind": "return",
+                "value": {
+                  "kind": "text",
+                  "text": "ok",
+                  "refs": [],
+                  "span": {
+                    "start": {
+                      "line": 30,
+                      "column": 12,
+                      "offset": 796
+                    },
+                    "end": {
+                      "line": 30,
+                      "column": 16,
+                      "offset": 800
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "line": 30,
+                    "column": 5,
+                    "offset": 789
+                  },
+                  "end": {
+                    "line": 30,
+                    "column": 16,
+                    "offset": 800
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "line": 28,
+                "column": 3,
+                "offset": 729
+              },
+              "end": {
+                "line": 28,
+                "column": 25,
+                "offset": 751
+              }
+            },
+            "full_span": {
+              "start": {
+                "line": 28,
+                "column": 3,
+                "offset": 729
+              },
+              "end": {
+                "line": 30,
+                "column": 16,
+                "offset": 800
+              }
+            }
+          }
+        ],
+        "body": [
+          {
+            "kind": "let",
+            "name": "version",
+            "value": {
+              "kind": "ask",
+              "form": "text",
+              "question": {
+                "text": "Which version?",
+                "refs": [],
+                "span": {
+                  "start": {
+                    "line": 17,
+                    "column": 26,
+                    "offset": 377
+                  },
+                  "end": {
+                    "line": 17,
+                    "column": 42,
+                    "offset": 393
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "line": 17,
+                  "column": 17,
+                  "offset": 368
+                },
+                "end": {
+                  "line": 17,
+                  "column": 42,
+                  "offset": 393
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "line": 17,
+                "column": 3,
+                "offset": 354
+              },
+              "end": {
+                "line": 17,
+                "column": 42,
+                "offset": 393
+              }
+            }
+          },
+          {
+            "kind": "let",
+            "name": "artifact",
+            "value": {
+              "kind": "run",
+              "call": {
+                "task": "build",
+                "target": [
+                  "build"
+                ],
+                "args": [
+                  {
+                    "kind": "ref",
+                    "name": "version",
+                    "field": null,
+                    "span": {
+                      "start": {
+                        "line": 18,
+                        "column": 28,
+                        "offset": 421
+                      },
+                      "end": {
+                        "line": 18,
+                        "column": 35,
+                        "offset": 428
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "start": {
+                    "line": 18,
+                    "column": 22,
+                    "offset": 415
+                  },
+                  "end": {
+                    "line": 18,
+                    "column": 36,
+                    "offset": 429
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "line": 18,
+                  "column": 22,
+                  "offset": 415
+                },
+                "end": {
+                  "line": 18,
+                  "column": 36,
+                  "offset": 429
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "line": 18,
+                "column": 3,
+                "offset": 396
+              },
+              "end": {
+                "line": 18,
+                "column": 36,
+                "offset": 429
+              }
+            }
+          },
+          {
+            "kind": "for",
+            "name": "env",
+            "iterable": {
+              "kind": "ref",
+              "name": "envs",
+              "field": null,
+              "span": {
+                "start": {
+                  "line": 19,
+                  "column": 14,
+                  "offset": 443
+                },
+                "end": {
+                  "line": 19,
+                  "column": 18,
+                  "offset": 447
+                }
+              }
+            },
+            "body": [
+              {
+                "kind": "let",
+                "name": "job",
+                "value": {
+                  "kind": "async",
+                  "call": {
+                    "task": "deploy",
+                    "target": [
+                      "release",
+                      "deploy"
+                    ],
+                    "args": [
+                      {
+                        "kind": "ref",
+                        "name": "env",
+                        "field": null,
+                        "span": {
+                          "start": {
+                            "line": 20,
+                            "column": 32,
+                            "offset": 479
+                          },
+                          "end": {
+                            "line": 20,
+                            "column": 35,
+                            "offset": 482
+                          }
+                        }
+                      },
+                      {
+                        "kind": "ref",
+                        "name": "artifact",
+                        "field": null,
+                        "span": {
+                          "start": {
+                            "line": 20,
+                            "column": 37,
+                            "offset": 484
+                          },
+                          "end": {
+                            "line": 20,
+                            "column": 45,
+                            "offset": 492
+                          }
+                        }
+                      }
+                    ],
+                    "span": {
+                      "start": {
+                        "line": 20,
+                        "column": 25,
+                        "offset": 472
+                      },
+                      "end": {
+                        "line": 20,
+                        "column": 46,
+                        "offset": 493
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "line": 20,
+                      "column": 25,
+                      "offset": 472
+                    },
+                    "end": {
+                      "line": 20,
+                      "column": 46,
+                      "offset": 493
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "line": 20,
+                    "column": 5,
+                    "offset": 452
+                  },
+                  "end": {
+                    "line": 20,
+                    "column": 46,
+                    "offset": 493
+                  }
+                }
+              },
+              {
+                "kind": "wait",
+                "names": [
+                  "job"
+                ],
+                "span": {
+                  "start": {
+                    "line": 21,
+                    "column": 5,
+                    "offset": 498
+                  },
+                  "end": {
+                    "line": 21,
+                    "column": 13,
+                    "offset": 506
+                  }
+                }
+              },
+              {
+                "kind": "if",
+                "branches": [
+                  {
+                    "condition": {
+                      "kind": "compare",
+                      "op": "equals",
+                      "value": {
+                        "kind": "ref",
+                        "name": "job",
+                        "field": "result",
+                        "span": {
+                          "start": {
+                            "line": 22,
+                            "column": 8,
+                            "offset": 514
+                          },
+                          "end": {
+                            "line": 22,
+                            "column": 18,
+                            "offset": 524
+                          }
+                        }
+                      },
+                      "text": {
+                        "text": "rolled back",
+                        "refs": [],
+                        "span": {
+                          "start": {
+                            "line": 22,
+                            "column": 22,
+                            "offset": 528
+                          },
+                          "end": {
+                            "line": 22,
+                            "column": 35,
+                            "offset": 541
+                          }
+                        }
+                      },
+                      "span": {
+                        "start": {
+                          "line": 22,
+                          "column": 8,
+                          "offset": 514
+                        },
+                        "end": {
+                          "line": 22,
+                          "column": 35,
+                          "offset": 541
+                        }
+                      }
+                    },
+                    "body": [
+                      {
+                        "kind": "warn",
+                        "text": {
+                          "text": "{env} rolled back",
+                          "refs": [
+                            {
+                              "name": "env",
+                              "field": null,
+                              "span": {
+                                "start": {
+                                  "line": 23,
+                                  "column": 13,
+                                  "offset": 554
+                                },
+                                "end": {
+                                  "line": 23,
+                                  "column": 18,
+                                  "offset": 559
+                                }
+                              }
+                            }
+                          ],
+                          "span": {
+                            "start": {
+                              "line": 23,
+                              "column": 12,
+                              "offset": 553
+                            },
+                            "end": {
+                              "line": 23,
+                              "column": 31,
+                              "offset": 572
+                            }
+                          }
+                        },
+                        "span": {
+                          "start": {
+                            "line": 23,
+                            "column": 7,
+                            "offset": 548
+                          },
+                          "end": {
+                            "line": 23,
+                            "column": 31,
+                            "offset": 572
+                          }
+                        }
+                      },
+                      {
+                        "kind": "break",
+                        "span": {
+                          "start": {
+                            "line": 24,
+                            "column": 7,
+                            "offset": 579
+                          },
+                          "end": {
+                            "line": 24,
+                            "column": 12,
+                            "offset": 584
+                          }
+                        }
+                      }
+                    ],
+                    "span": {
+                      "start": {
+                        "line": 22,
+                        "column": 5,
+                        "offset": 511
+                      },
+                      "end": {
+                        "line": 22,
+                        "column": 35,
+                        "offset": 541
+                      }
+                    }
+                  }
+                ],
+                "else": null,
+                "span": {
+                  "start": {
+                    "line": 22,
+                    "column": 5,
+                    "offset": 511
+                  },
+                  "end": {
+                    "line": 22,
+                    "column": 35,
+                    "offset": 541
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "line": 19,
+                "column": 3,
+                "offset": 432
+              },
+              "end": {
+                "line": 19,
+                "column": 18,
+                "offset": 447
+              }
+            }
+          },
+          {
+            "kind": "while",
+            "condition": {
+              "kind": "value",
+              "value": {
+                "kind": "ask",
+                "form": "yes",
+                "question": {
+                  "text": "Smoke tests still failing?",
+                  "refs": [],
+                  "span": {
+                    "start": {
+                      "line": 25,
+                      "column": 13,
+                      "offset": 597
+                    },
+                    "end": {
+                      "line": 25,
+                      "column": 41,
+                      "offset": 625
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "line": 25,
+                    "column": 9,
+                    "offset": 593
+                  },
+                  "end": {
+                    "line": 25,
+                    "column": 41,
+                    "offset": 625
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "line": 25,
+                  "column": 9,
+                  "offset": 593
+                },
+                "end": {
+                  "line": 25,
+                  "column": 41,
+                  "offset": 625
+                }
+              }
+            },
+            "max": 3,
+            "max_span": {
+              "start": {
+                "line": 25,
+                "column": 46,
+                "offset": 630
+              },
+              "end": {
+                "line": 25,
+                "column": 47,
+                "offset": 631
+              }
+            },
+            "body": [
+              {
+                "kind": "do",
+                "text": {
+                  "text": "Fix the smoke tests on {agent.model}.",
+                  "refs": [
+                    {
+                      "name": "agent",
+                      "field": "model",
+                      "span": {
+                        "start": {
+                          "line": 26,
+                          "column": 32,
+                          "offset": 663
+                        },
+                        "end": {
+                          "line": 26,
+                          "column": 45,
+                          "offset": 676
+                        }
+                      }
+                    }
+                  ],
+                  "span": {
+                    "start": {
+                      "line": 26,
+                      "column": 8,
+                      "offset": 639
+                    },
+                    "end": {
+                      "line": 26,
+                      "column": 47,
+                      "offset": 678
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "line": 26,
+                    "column": 5,
+                    "offset": 636
+                  },
+                  "end": {
+                    "line": 26,
+                    "column": 47,
+                    "offset": 678
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "line": 25,
+                "column": 3,
+                "offset": 587
+              },
+              "end": {
+                "line": 25,
+                "column": 47,
+                "offset": 631
+              }
+            }
+          },
+          {
+            "kind": "defer",
+            "body": [
+              {
+                "kind": "do",
+                "text": {
+                  "text": "Post the release notes for {repo}.",
+                  "refs": [
+                    {
+                      "name": "repo",
+                      "field": null,
+                      "span": {
+                        "start": {
+                          "line": 27,
+                          "column": 40,
+                          "offset": 718
+                        },
+                        "end": {
+                          "line": 27,
+                          "column": 46,
+                          "offset": 724
+                        }
+                      }
+                    }
+                  ],
+                  "span": {
+                    "start": {
+                      "line": 27,
+                      "column": 12,
+                      "offset": 690
+                    },
+                    "end": {
+                      "line": 27,
+                      "column": 48,
+                      "offset": 726
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "line": 27,
+                    "column": 9,
+                    "offset": 687
+                  },
+                  "end": {
+                    "line": 27,
+                    "column": 48,
+                    "offset": 726
+                  }
+                }
+              }
+            ],
+            "is_inline": true,
+            "span": {
+              "start": {
+                "line": 27,
+                "column": 3,
+                "offset": 681
+              },
+              "end": {
+                "line": 27,
+                "column": 48,
+                "offset": 726
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "line": 16,
+            "column": 1,
+            "offset": 339
+          },
+          "end": {
+            "line": 16,
+            "column": 13,
+            "offset": 351
+          }
+        },
+        "full_span": {
+          "start": {
+            "line": 16,
+            "column": 1,
+            "offset": 339
+          },
+          "end": {
+            "line": 30,
+            "column": 16,
+            "offset": 800
+          }
+        }
+      }
+    ],
+    "start": {
+      "task": "release",
+      "target": [
+        "release"
+      ],
+      "span": {
+        "start": {
+          "line": 32,
+          "column": 1,
+          "offset": 802
+        },
+        "end": {
+          "line": 32,
+          "column": 14,
+          "offset": 815
+        }
+      }
+    }
+  }
+}

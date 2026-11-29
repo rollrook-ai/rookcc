@@ -1,0 +1,15 @@
+[package]
+name = "runa-bin"
+description = "The runa-bin format: a compiled Runa program, as runa-rt runs it and runa-gdb debugs it"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

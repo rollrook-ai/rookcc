@@ -54,11 +54,11 @@ Every diagnostic carries a stable code: `RL00xx` for what does not parse, `RL01x
 
 ## Formats
 
-Human output, on stderr, follows rustc: `error[RL0110]: message`, the file, line and column, the source line with carets under the span and an optional label, then `= note:` lines, and a summary. JSON output (`--format json`, `rookcc_check`, the WebAssembly module) is:
+Human output, on stderr, follows rustc: `error[RL0110]: message`, the file, line and column, the source line with carets under the span and an optional label, then `= note:` lines, and a summary. JSON output (`--format json`, `runa_cc_check`, the WebAssembly module) is:
 
 ```json
 {
-  "format": "rookcc-diagnostics",
+  "format": "runa-cc-diagnostics",
   "version": 1,
   "file": "release.runa",
   "ok": false,
@@ -77,4 +77,4 @@ Human output, on stderr, follows rustc: `error[RL0110]: message`, the file, line
 }
 ```
 
-A build's report through the C ABI and the WebAssembly module also carries `"rookbin"` when `ok` is true.
+A build's report through the C ABI and the WebAssembly module also carries `"runa_bin"` when `ok` is true.

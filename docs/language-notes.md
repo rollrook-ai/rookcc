@@ -1,16 +1,16 @@
 # Language notes
 
-What rookcc decides where the Runa docs (the site's `runa/*.md` and `rook/docs/cawlang.md`) and today's parser (`server/roost/cawlang.py`, named for CawLang, as Runa was called before it was RookLang) are silent or disagree. Where they disagree, rookcc follows the docs. `tests/fixtures/parity/differences.txt` lists every fixture on which rookcc and cawlang.py decide differently because of a note here.
+What runa-cc decides where the Runa docs (the site's `runa/*.md` and `rook/docs/cawlang.md`) and today's parser (`server/roost/cawlang.py`, named for CawLang, as Runa was called before it was RookLang) are silent or disagree. Where they disagree, runa-cc follows the docs. `tests/fixtures/parity/differences.txt` lists every fixture on which runa-cc and cawlang.py decide differently because of a note here.
 
 ## Input
 
-- **The input is the bare program**, the text a playbook keeps as its `source`: roost stores a playbook's name, description and skills as fields of their own, and `source` holds only Runa (`server/roost/playbooks.py`). rookcc does not read Markdown. Files conventionally end in `.runa`; older ones end in `.rook`.
+- **The input is the bare program**, the text a playbook keeps as its `source`: roost stores a playbook's name, description and skills as fields of their own, and `source` holds only Runa (`server/roost/playbooks.py`). runa-cc does not read Markdown. Files conventionally end in `.runa`; older ones end in `.rook`.
 - A program is at most 100,000 characters, as cawlang.py counts them (characters, not bytes).
 - Columns are counted in characters, from 1; JSON spans also carry byte offsets.
 
 ## Defer
 
-The docs say a defer holds no `defer`, `fail`, `stop`, `break` or `continue`. cawlang.py also refused `async`, `wait` and `return`. rookcc follows the docs, read as "nothing in a defer leaves it":
+The docs say a defer holds no `defer`, `fail`, `stop`, `break` or `continue`. cawlang.py also refused `async`, `wait` and `return`. runa-cc follows the docs, read as "nothing in a defer leaves it":
 
 - `async run` and `wait` are allowed in a defer. A job a defer starts is waited for as the defer region ends.
 - A bare `return` is allowed and ends the defer, going on to the next one. `return <value>` is refused (RL0109): a defer cannot change its task's result.
@@ -49,18 +49,18 @@ The docs say a defer holds no `defer`, `fail`, `stop`, `break` or `continue`. ca
 ## Text
 
 - The escapes are `\"`, `\\`, `\n`, `\t`, `\{` and `\}`, in one-line and triple-quoted text alike.
-- A literal brace is written `\{` or `\}`. cawlang.py also took a raw `{{` or `}}` as one; rookcc refuses it as a stray brace, as the docs mention only the escapes.
+- A literal brace is written `\{` or `\}`. cawlang.py also took a raw `{{` or `}}` as one; runa-cc refuses it as a stray brace, as the docs mention only the escapes.
 - `"""…"""` may open and close on one line; cawlang.py misread it. A triple-quoted text's first line is trimmed, its later lines lose the indentation they share, and blank lines at either end are dropped. Tokens may follow the closing quotes, as `while ask """…""" max 3`.
 - A tab between tokens is whitespace; a tab in the indentation is refused (RL0002), and counts as two spaces for the rest of the line, so one tab does not set off a run of indentation faults.
 
 ## Warnings
 
-rookcc warns, without refusing, about a statement after `fail`, `return`, `break` or `continue` in the same block (RL0901), and about `return <value>` in a handler, which nothing reads (RL0902).
+runa-cc warns, without refusing, about a statement after `fail`, `return`, `break` or `continue` in the same block (RL0901), and about `return <value>` in a handler, which nothing reads (RL0902).
 
 ## Diagnostics
 
 Every fault is reported, not only the first: a line that does not parse is reported and the next line is parsed; an `if`, `elif` or `while` whose condition does not parse still has its body checked; a `let` whose value does not parse still sets its name, so later reads of it are not reported too. Codes are listed in [diagnostics.md](diagnostics.md).
 
-## Calling rookcc from roost
+## Calling runa-cc from roost
 
-Until there are Python bindings, roost can run `rookcc build - --format json -o -` with the source on stdin, reading the rookbin from stdout and the diagnostics report from stderr (or `rookcc check - --format json` to check only), and map the first error's `span.start` onto `CawSyntaxError(line, column, message)` for its API, or return every diagnostic.
+Until there are Python bindings, roost can run `runa-cc build - --format json -o -` with the source on stdin, reading the runa-bin from stdout and the diagnostics report from stderr (or `runa-cc check - --format json` to check only), and map the first error's `span.start` onto `CawSyntaxError(line, column, message)` for its API, or return every diagnostic.

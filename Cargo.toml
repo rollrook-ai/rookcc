@@ -1,10 +1,10 @@
 [workspace]
 resolver = "2"
 members = [
-    "crates/rookbin",
-    "crates/rookcc",
-    "crates/rookcc-ffi",
-    "crates/rookcc-wasm",
+    "crates/runa-bin",
+    "crates/runa-cc",
+    "crates/runa-cc-ffi",
+    "crates/runa-cc-wasm",
 ]
 
 [workspace.package]
@@ -14,8 +14,8 @@ license = "MIT"
 rust-version = "1.85"
 
 [workspace.dependencies]
-rookbin = { path = "crates/rookbin" }
-rookcc = { path = "crates/rookcc", default-features = false }
+runa-bin = { path = "crates/runa-bin" }
+runa-cc = { path = "crates/runa-cc", default-features = false }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"

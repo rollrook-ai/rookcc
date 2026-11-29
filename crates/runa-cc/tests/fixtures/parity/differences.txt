@@ -1,0 +1,24 @@
+# Fixtures cawlang.py and runa-cc decide differently, on purpose; docs/language-notes.md says why.
+# Each line: <fixture>: <who accepts> <why>
+caller-variable: runa-cc refuses; a task reads only its own variables, so {v} set by the caller is an error
+defer-async: runa-cc accepts; the docs forbid only defer, fail, stop, break and continue in a defer
+defer-loop-break: runa-cc accepts; a break of a loop inside the defer does not leave it
+defer-return: runa-cc accepts; a bare return in a defer ends the defer
+defer-wait: runa-cc accepts; the docs allow wait in a defer
+double-brace: runa-cc refuses; a literal brace is written \{ or \}, and {{ is a stray brace
+for-over-text: runa-cc refuses; for over a value that is not a list is caught before it runs
+keyword-name: runa-cc refuses; keywords are reserved as names
+triple-one-line: runa-cc accepts; """...""" may open and close on one line
+unknown-field: runa-cc refuses; a command result has only ok, out and code
+unknown-variable: runa-cc refuses; references in text must resolve
+variable-out-of-block: runa-cc refuses; a variable lasts to the end of its block
+wait-unknown: runa-cc refuses; wait names must hold jobs
+inspecting: runa-cc accepts; the example passes version to task build as a parameter, which cawlang.py does not parse
+params: runa-cc accepts; tasks take parameters and run passes arguments
+return-value: runa-cc accepts; let takes the value a run returns
+stop: runa-cc refuses; stop is gone, return ends a task
+warn: runa-cc accepts; warn records a warning and the run carries on
+async: runa-cc accepts; the site's example passes an argument to async run
+return-warn-fail: runa-cc accepts; the site's example uses warn
+run: runa-cc accepts; the site's example takes a return value through run
+task: runa-cc accepts; the site's example declares a task parameter

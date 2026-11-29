@@ -1,0 +1,441 @@
+{
+  "format": "runa-bin",
+  "version": 1,
+  "compiler": "runa-cc 0.1.0",
+  "source": {
+    "name": "async.runa",
+    "hash": "sha256:a356c5bddfc81e39697145ed1a5a86008e3989bb77449ac1fa3e184debe188c9",
+    "length": 207,
+    "text": "task ship\n  let tests = async run tests\n  do \"Write the changelog while the tests run.\"\n  wait tests\n  do \"Tell the user the tests say: {tests.result}\"\n\ntask tests\n  do \"Run every test.\"\n  return \"all pass\"\n"
+  },
+  "globals": [],
+  "rules": [],
+  "start": null,
+  "handlers": [],
+  "functions": [
+    {
+      "id": 0,
+      "kind": "task",
+      "name": "ship",
+      "path": [
+        "ship"
+      ],
+      "parent": null,
+      "rules": [],
+      "param_count": 0,
+      "slot_count": 1,
+      "regions": [],
+      "instructions": [
+        {
+          "id": 0,
+          "op": "spawn",
+          "function": 1,
+          "args": [],
+          "dest": 0
+        },
+        {
+          "id": 1,
+          "op": "do",
+          "text": [
+            {
+              "text": "Write the changelog while the tests run."
+            }
+          ]
+        },
+        {
+          "id": 2,
+          "op": "wait",
+          "jobs": [
+            0
+          ]
+        },
+        {
+          "id": 3,
+          "op": "do",
+          "text": [
+            {
+              "text": "Tell the user the tests say: "
+            },
+            {
+              "ref": {
+                "kind": "slot",
+                "slot": 0,
+                "field": "result"
+              }
+            }
+          ]
+        },
+        {
+          "id": 4,
+          "op": "end"
+        }
+      ]
+    },
+    {
+      "id": 1,
+      "kind": "task",
+      "name": "tests",
+      "path": [
+        "tests"
+      ],
+      "parent": null,
+      "rules": [],
+      "param_count": 0,
+      "slot_count": 0,
+      "regions": [],
+      "instructions": [
+        {
+          "id": 0,
+          "op": "do",
+          "text": [
+            {
+              "text": "Run every test."
+            }
+          ]
+        },
+        {
+          "id": 1,
+          "op": "return",
+          "value": {
+            "kind": "text",
+            "text": [
+              {
+                "text": "all pass"
+              }
+            ]
+          }
+        },
+        {
+          "id": 2,
+          "op": "end"
+        }
+      ]
+    }
+  ],
+  "source_map": {
+    "functions": [
+      {
+        "function": 0,
+        "span": {
+          "start": {
+            "line": 1,
+            "column": 1,
+            "offset": 0
+          },
+          "end": {
+            "line": 5,
+            "column": 51,
+            "offset": 151
+          }
+        },
+        "statements": [
+          {
+            "id": 0,
+            "kind": "async",
+            "span": {
+              "start": {
+                "line": 2,
+                "column": 3,
+                "offset": 12
+              },
+              "end": {
+                "line": 2,
+                "column": 30,
+                "offset": 39
+              }
+            },
+            "entries": [
+              0
+            ]
+          },
+          {
+            "id": 1,
+            "kind": "do",
+            "span": {
+              "start": {
+                "line": 3,
+                "column": 3,
+                "offset": 42
+              },
+              "end": {
+                "line": 3,
+                "column": 48,
+                "offset": 87
+              }
+            },
+            "entries": [
+              1
+            ]
+          },
+          {
+            "id": 2,
+            "kind": "wait",
+            "span": {
+              "start": {
+                "line": 4,
+                "column": 3,
+                "offset": 90
+              },
+              "end": {
+                "line": 4,
+                "column": 13,
+                "offset": 100
+              }
+            },
+            "entries": [
+              2
+            ]
+          },
+          {
+            "id": 3,
+            "kind": "do",
+            "span": {
+              "start": {
+                "line": 5,
+                "column": 3,
+                "offset": 103
+              },
+              "end": {
+                "line": 5,
+                "column": 51,
+                "offset": 151
+              }
+            },
+            "entries": [
+              3
+            ]
+          },
+          {
+            "id": 4,
+            "kind": "end",
+            "span": {
+              "start": {
+                "line": 1,
+                "column": 1,
+                "offset": 0
+              },
+              "end": {
+                "line": 1,
+                "column": 10,
+                "offset": 9
+              }
+            },
+            "entries": [
+              4
+            ]
+          }
+        ],
+        "instructions": [
+          {
+            "span": {
+              "start": {
+                "line": 2,
+                "column": 3,
+                "offset": 12
+              },
+              "end": {
+                "line": 2,
+                "column": 30,
+                "offset": 39
+              }
+            },
+            "statement": 0
+          },
+          {
+            "span": {
+              "start": {
+                "line": 3,
+                "column": 3,
+                "offset": 42
+              },
+              "end": {
+                "line": 3,
+                "column": 48,
+                "offset": 87
+              }
+            },
+            "statement": 1
+          },
+          {
+            "span": {
+              "start": {
+                "line": 4,
+                "column": 3,
+                "offset": 90
+              },
+              "end": {
+                "line": 4,
+                "column": 13,
+                "offset": 100
+              }
+            },
+            "statement": 2
+          },
+          {
+            "span": {
+              "start": {
+                "line": 5,
+                "column": 3,
+                "offset": 103
+              },
+              "end": {
+                "line": 5,
+                "column": 51,
+                "offset": 151
+              }
+            },
+            "statement": 3
+          },
+          {
+            "span": {
+              "start": {
+                "line": 1,
+                "column": 1,
+                "offset": 0
+              },
+              "end": {
+                "line": 1,
+                "column": 10,
+                "offset": 9
+              }
+            },
+            "statement": 4
+          }
+        ],
+        "locals": [
+          {
+            "name": "tests",
+            "slot": 0,
+            "kind": "job",
+            "from": 1,
+            "to": 4
+          }
+        ],
+        "regions": []
+      },
+      {
+        "function": 1,
+        "span": {
+          "start": {
+            "line": 7,
+            "column": 1,
+            "offset": 153
+          },
+          "end": {
+            "line": 9,
+            "column": 20,
+            "offset": 206
+          }
+        },
+        "statements": [
+          {
+            "id": 0,
+            "kind": "do",
+            "span": {
+              "start": {
+                "line": 8,
+                "column": 3,
+                "offset": 166
+              },
+              "end": {
+                "line": 8,
+                "column": 23,
+                "offset": 186
+              }
+            },
+            "entries": [
+              0
+            ]
+          },
+          {
+            "id": 1,
+            "kind": "return",
+            "span": {
+              "start": {
+                "line": 9,
+                "column": 3,
+                "offset": 189
+              },
+              "end": {
+                "line": 9,
+                "column": 20,
+                "offset": 206
+              }
+            },
+            "entries": [
+              1
+            ]
+          },
+          {
+            "id": 2,
+            "kind": "end",
+            "span": {
+              "start": {
+                "line": 7,
+                "column": 1,
+                "offset": 153
+              },
+              "end": {
+                "line": 7,
+                "column": 11,
+                "offset": 163
+              }
+            },
+            "entries": [
+              2
+            ]
+          }
+        ],
+        "instructions": [
+          {
+            "span": {
+              "start": {
+                "line": 8,
+                "column": 3,
+                "offset": 166
+              },
+              "end": {
+                "line": 8,
+                "column": 23,
+                "offset": 186
+              }
+            },
+            "statement": 0
+          },
+          {
+            "span": {
+              "start": {
+                "line": 9,
+                "column": 3,
+                "offset": 189
+              },
+              "end": {
+                "line": 9,
+                "column": 20,
+                "offset": 206
+              }
+            },
+            "statement": 1
+          },
+          {
+            "span": {
+              "start": {
+                "line": 7,
+                "column": 1,
+                "offset": 153
+              },
+              "end": {
+                "line": 7,
+                "column": 11,
+                "offset": 163
+              }
+            },
+            "statement": 2
+          }
+        ],
+        "locals": [],
+        "regions": []
+      }
+    ]
+  }
+}
