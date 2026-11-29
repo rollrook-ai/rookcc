@@ -60,7 +60,7 @@ Human output, on stderr, follows rustc: `error[RL0110]: message`, the file, line
 {
   "format": "rookcc-diagnostics",
   "version": 1,
-  "file": "release.rook",
+  "file": "release.runa",
   "ok": false,
   "error_count": 1,
   "warning_count": 0,

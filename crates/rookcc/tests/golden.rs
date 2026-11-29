@@ -1,5 +1,5 @@
-//! Golden files: the human and JSON diagnostics of tests/golden/diagnostics/*.rook, and the rookbin
-//! of tests/golden/rookbin/*.rook, and the outlines of tests/golden/outline/*.rook. Run with
+//! Golden files: the human and JSON diagnostics of tests/golden/diagnostics/*.runa, and the rookbin
+//! of tests/golden/rookbin/*.runa, and the outlines of tests/golden/outline/*.runa. Run with
 //! ROOKCC_BLESS=1 to write them anew.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
@@ -18,7 +18,7 @@ fn sources(directory: &str) -> Vec<PathBuf> {
         .map(|entry| entry.unwrap().path())
         .filter(|path| {
             path.extension()
-                .is_some_and(|extension| extension == "rook")
+                .is_some_and(|extension| extension == "runa")
         })
         .collect();
     list_paths.sort();

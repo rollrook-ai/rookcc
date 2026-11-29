@@ -3,7 +3,7 @@
   "version": 1,
   "compiler": "rookcc 0.1.0",
   "source": {
-    "name": "defer.rook",
+    "name": "defer.runa",
     "hash": "sha256:e701db7d145168f9a32526b1cd8aa46699d28b2a0b081f90b48cd806bb70a2ba",
     "length": 166,
     "text": "task release\n  defer do \"Delete the branch tmp-release.\"\n  defer do \"Tell the user the release is done.\"\n  do \"Cut tmp-release and build it.\"\n  do \"Tag the release.\"\n"

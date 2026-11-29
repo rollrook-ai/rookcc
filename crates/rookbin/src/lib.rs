@@ -1,4 +1,4 @@
-//! The rookbin format: a RookLang program compiled by rookcc into a control-flow graph that rookrt
+//! The rookbin format: a Runa program compiled by rookcc into a control-flow graph that rookrt
 //! runs and rook-gdb debugs. Each task and handler is a function of instructions with stable ids, so
 //! a run's place is a function and an instruction. The format is described in `docs/rookbin.md`.
 

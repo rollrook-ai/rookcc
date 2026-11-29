@@ -1,7 +1,7 @@
 {
   "format": "rookcc-diagnostics",
   "version": 1,
-  "file": "defer.rook",
+  "file": "defer.runa",
   "ok": false,
   "error_count": 3,
   "warning_count": 1,

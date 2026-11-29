@@ -1,5 +1,5 @@
 error[RL0108]: fail has no place in what a defer runs
- --> defer.rook:3:5
+ --> defer.runa:3:5
   |
 3 |     fail "no"
   |     ^^^^^^^^^
@@ -7,7 +7,7 @@ error[RL0108]: fail has no place in what a defer runs
   = note: a defer runs as its task ends, however it ends; it cannot end it again
 
 error[RL0109]: a defer cannot change what its task returns
- --> defer.rook:7:12
+ --> defer.runa:7:12
   |
 7 |     return "done"
   |            ^^^^^^
@@ -15,7 +15,7 @@ error[RL0109]: a defer cannot change what its task returns
   = note: return with no value ends the defer
 
 error[RL0108]: continue cannot leave the defer it is in
-  --> defer.rook:10:7
+  --> defer.runa:10:7
    |
 10 |       continue
    |       ^^^^^^^^
@@ -23,11 +23,11 @@ error[RL0108]: continue cannot leave the defer it is in
    = note: a defer may break or continue only a loop inside it
 
 warning[RL0901]: this statement never runs
-  --> defer.rook:13:3
+  --> defer.runa:13:3
    |
 13 |   do "Never."
    |   ^^^^^^^^^^^
    |
    = note: it follows the return at line 12, which leaves the block
 
-error: defer.rook refused: 3 errors, 1 warning
+error: defer.runa refused: 3 errors, 1 warning

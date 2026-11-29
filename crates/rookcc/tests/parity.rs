@@ -33,7 +33,7 @@ fn fixtures() -> Vec<PathBuf> {
             let path = entry.unwrap().path();
             if path
                 .extension()
-                .is_some_and(|extension| extension == "rook")
+                .is_some_and(|extension| extension == "runa")
             {
                 list_paths.push(path);
             }

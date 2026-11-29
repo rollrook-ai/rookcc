@@ -1,19 +1,19 @@
 # rookcc
 
-rookcc is the compiler for RookLang, the language a playbook's procedure is written in. It checks a program, reporting every fault with a stable code, and compiles it to rookbin, the versioned control-flow graph that rookrt runs and rook-gdb debugs. It is for roost, the RollRook app, editors and anyone writing playbooks.
+rookcc is the compiler for Runa (called RookLang before, and CawLang before that), the language a playbook's procedure is written in. It checks a program, reporting every fault with a stable code, and compiles it to rookbin, the versioned control-flow graph that rookrt runs and rook-gdb debugs. It is for roost, the RollRook app, editors and anyone writing playbooks.
 
 ## Usage
 
     cargo build --release
-    target/release/rookcc check release.rook
-    target/release/rookcc build release.rook -o release.rookbin
-    target/release/rookcc check release.rook --format json
+    target/release/rookcc check release.runa
+    target/release/rookcc build release.runa -o release.rookbin
+    target/release/rookcc check release.runa --format json
 
 The input is the bare program a playbook keeps as its `source`. `check` exits 0 when nothing refuses the program and 1 when something does.
 
-`rookcc outline release.rook` prints the program's outline with its diagnostics as JSON, the contract a UI draws charts from. Native hosts link `crates/rookcc-ffi` (`include/rookcc.h`, with `rookcc_check`, `rookcc_build` and `rookcc_outline`); the site and VS Code load the WebAssembly module, built with `cargo build -p rookcc-wasm --target wasm32-unknown-unknown --release` and driven by `crates/rookcc-wasm/js/rookcc.mjs`.
+`rookcc outline release.runa` prints the program's outline with its diagnostics as JSON, the contract a UI draws charts from. Native hosts link `crates/rookcc-ffi` (`include/rookcc.h`, with `rookcc_check`, `rookcc_build` and `rookcc_outline`); the site and VS Code load the WebAssembly module, built with `cargo build -p rookcc-wasm --target wasm32-unknown-unknown --release` and driven by `crates/rookcc-wasm/js/rookcc.mjs`.
 
-`cargo test` runs the tests. To check that the fixtures under `crates/rookcc/tests/fixtures/site` still match the site's RookLang pages, point it at a rollrook-site checkout:
+`cargo test` runs the tests. To check that the fixtures under `crates/rookcc/tests/fixtures/site` still match the site's Runa pages, point it at a rollrook-site checkout:
 
     ROOKCC_SITE_DIR=../rollrook-site cargo test -p rookcc --test site_examples
 

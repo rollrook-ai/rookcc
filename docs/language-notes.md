@@ -1,10 +1,10 @@
 # Language notes
 
-What rookcc decides where the RookLang docs (the site's `rooklang/*.md` and `rook/docs/cawlang.md`) and today's parser (`server/roost/cawlang.py`) are silent or disagree. Where they disagree, rookcc follows the docs. `tests/fixtures/parity/differences.txt` lists every fixture on which rookcc and cawlang.py decide differently because of a note here.
+What rookcc decides where the Runa docs (the site's `runa/*.md` and `rook/docs/cawlang.md`) and today's parser (`server/roost/cawlang.py`, named for CawLang, as Runa was called before it was RookLang) are silent or disagree. Where they disagree, rookcc follows the docs. `tests/fixtures/parity/differences.txt` lists every fixture on which rookcc and cawlang.py decide differently because of a note here.
 
 ## Input
 
-- **The input is the bare program**, the text a playbook keeps as its `source`: roost stores a playbook's name, description and skills as fields of their own, and `source` holds only RookLang (`server/roost/playbooks.py`). rookcc does not read Markdown. Files conventionally end in `.rook`.
+- **The input is the bare program**, the text a playbook keeps as its `source`: roost stores a playbook's name, description and skills as fields of their own, and `source` holds only Runa (`server/roost/playbooks.py`). rookcc does not read Markdown. Files conventionally end in `.runa`; older ones end in `.rook`.
 - A program is at most 100,000 characters, as cawlang.py counts them (characters, not bytes).
 - Columns are counted in characters, from 1; JSON spans also carry byte offsets.
 

@@ -16,7 +16,7 @@ pub struct Parser<'a> {
 }
 
 impl<'a> Parser<'a> {
-    /// The words RookLang keeps for itself, which no task, variable or global may be named.
+    /// The words Runa keeps for itself, which no task, variable or global may be named.
     pub const PARSER_KEYWORDS: [&'static str; 35] = [
         "rule", "on", "task", "start", "let", "do", "ask", "list", "text", "sh", "if", "elif",
         "else", "for", "in", "while", "max", "break", "continue", "run", "stop", "fail", "return",

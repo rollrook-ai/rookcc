@@ -3,7 +3,7 @@
   "version": 1,
   "compiler": "rookcc 0.1.0",
   "source": {
-    "name": "async.rook",
+    "name": "async.runa",
     "hash": "sha256:a356c5bddfc81e39697145ed1a5a86008e3989bb77449ac1fa3e184debe188c9",
     "length": 207,
     "text": "task ship\n  let tests = async run tests\n  do \"Write the changelog while the tests run.\"\n  wait tests\n  do \"Tell the user the tests say: {tests.result}\"\n\ntask tests\n  do \"Run every test.\"\n  return \"all pass\"\n"

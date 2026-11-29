@@ -1,6 +1,6 @@
 [package]
 name = "rookbin"
-description = "The rookbin format: a compiled RookLang program, as rookrt runs it and rook-gdb debugs it"
+description = "The rookbin format: a compiled Runa program, as rookrt runs it and rook-gdb debugs it"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

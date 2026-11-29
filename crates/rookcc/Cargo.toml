@@ -1,6 +1,6 @@
 [package]
 name = "rookcc"
-description = "The RookLang compiler: checks a program and compiles it to rookbin"
+description = "The Runa compiler: checks a program and compiles it to rookbin"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

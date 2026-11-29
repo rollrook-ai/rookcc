@@ -1,7 +1,7 @@
 {
   "format": "rookcc-diagnostics",
   "version": 1,
-  "file": "syntax.rook",
+  "file": "syntax.runa",
   "ok": false,
   "error_count": 9,
   "warning_count": 0,

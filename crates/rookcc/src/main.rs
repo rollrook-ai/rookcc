@@ -7,7 +7,7 @@ use std::io::{IsTerminal, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-/// rookcc, the RookLang compiler: checks a playbook's program and compiles it to rookbin.
+/// rookcc, the Runa compiler: checks a playbook's program and compiles it to rookbin.
 #[derive(Debug, Parser)]
 #[command(name = "rookcc", version, about)]
 struct Cli {
@@ -19,7 +19,7 @@ struct Cli {
 enum Command {
     /// Check a program and report every fault; exit 0 when nothing refuses it, 1 when something does.
     Check {
-        /// The program's source, the bare RookLang a playbook keeps as its `source`; `-` for stdin.
+        /// The program's source, the bare Runa a playbook keeps as its `source`; `-` for stdin.
         file: PathBuf,
         #[command(flatten)]
         output: OutputOptions,

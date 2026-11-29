@@ -1,6 +1,6 @@
 # rookbin, version 1
 
-rookbin is what rookcc compiles a RookLang program to, what rookrt runs and what rook-gdb debugs. It is JSON. Where the old runtime walked the parsed program by AST paths, a rookbin is a control-flow graph: every task and every handler is a *function*, a flat list of *instructions* with stable ids, and a run's place is always a function and an instruction. The Rust types are in `crates/rookbin`; this page is the contract they implement.
+rookbin is what rookcc compiles a Runa program to, what rookrt runs and what rook-gdb debugs. It is JSON. Where the old runtime walked the parsed program by AST paths, a rookbin is a control-flow graph: every task and every handler is a *function*, a flat list of *instructions* with stable ids, and a run's place is always a function and an instruction. The Rust types are in `crates/rookbin`; this page is the contract they implement.
 
 ## The file
 
@@ -9,7 +9,7 @@ rookbin is what rookcc compiles a RookLang program to, what rookrt runs and what
   "format": "rookbin",
   "version": 1,
   "compiler": "rookcc 0.1.0",
-  "source": { "name": "release.rook", "hash": "sha256:…", "length": 412, "text": "…" },
+  "source": { "name": "release.runa", "hash": "sha256:…", "length": 412, "text": "…" },
   "globals": [ … ],
   "rules": [ … ],
   "start": { "function": 0, "span": … },
@@ -157,7 +157,7 @@ A frame ends at `return`, `fail`, `end` or a runtime error. Then, in order:
 
 ## How each construct lowers
 
-| RookLang | Instructions |
+| Runa | Instructions |
 |---|---|
 | `do "…"` | `do` |
 | `let x = "…"`, `[…]`, `y`, `y.f` | `let` into a new slot |

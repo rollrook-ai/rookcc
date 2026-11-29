@@ -4,7 +4,7 @@ use crate::source_map::SourceMap;
 use crate::span::Span;
 use serde::{Deserialize, Serialize};
 
-/// A compiled RookLang program: what rookrt runs and rook-gdb debugs.
+/// A compiled Runa program: what rookrt runs and rook-gdb debugs.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Rookbin {
     /// Always `rookbin`.

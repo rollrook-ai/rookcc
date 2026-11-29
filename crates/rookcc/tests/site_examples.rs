@@ -1,4 +1,4 @@
-//! One test per construct page of the RookLang docs: each page's example, copied into
+//! One test per construct page of the Runa docs: each page's example, copied into
 //! tests/fixtures/site, checks clean and builds to a rookbin that holds together. Whether the
 //! fixtures still match the site is checked only when ROOKCC_SITE_DIR names a rollrook-site
 //! checkout, so the result never depends on another repository's state unasked.
@@ -14,9 +14,9 @@ use std::path::Path;
 fn build_example(name: &str) -> Rookbin {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/fixtures/site")
-        .join(format!("{name}.rook"));
+        .join(format!("{name}.runa"));
     let text = std::fs::read_to_string(&path).unwrap();
-    let build = Compiler::build(&SourceFile::new(Some(format!("{name}.rook")), text));
+    let build = Compiler::build(&SourceFile::new(Some(format!("{name}.runa")), text));
     assert!(
         build.analysis.list_diagnostics.is_empty(),
         "{name}: {:#?}",
@@ -77,14 +77,23 @@ fn the_fixtures_match_the_site_when_asked() {
         );
         return;
     };
-    let site = Path::new(&site_dir).join("web/content/rooklang");
+    let site = ["web/content/runa", "web/content/rooklang"]
+        .iter()
+        .map(|directory| Path::new(&site_dir).join(directory))
+        .find(|directory| directory.is_dir())
+        .unwrap_or_else(|| Path::new(&site_dir).join("web/content/runa"));
     let list_pages = std::fs::read_dir(&site)
         .unwrap_or_else(|error| panic!("ROOKCC_SITE_DIR has no {}: {error}", site.display()));
     for page in list_pages {
         let path = page.unwrap().path();
         let text = std::fs::read_to_string(&path).unwrap();
+        let fence = if text.contains("```runa\n") {
+            "```runa\n"
+        } else {
+            "```rook\n"
+        };
         let list_blocks: Vec<&str> = text
-            .split("```rook\n")
+            .split(fence)
             .skip(1)
             .filter_map(|rest| rest.split("```").next())
             .collect();
@@ -97,7 +106,7 @@ fn the_fixtures_match_the_site_when_asked() {
             };
             let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
                 .join("tests/fixtures/site")
-                .join(format!("{name}.rook"));
+                .join(format!("{name}.runa"));
             let fixture_text = std::fs::read_to_string(&fixture).unwrap_or_else(|error| {
                 panic!("{name} has no fixture, {}: {error}", fixture.display())
             });
