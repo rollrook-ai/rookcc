@@ -1,7 +1,8 @@
 //! runa-cc as a WebAssembly module for the site and VS Code, with a plain C-style ABI and no
-//! JavaScript glue: the host copies UTF-8 source into memory it got from `runa_cc_alloc`, calls
-//! `runa_cc_check` or `runa_cc_build`, and reads the JSON report from the result, a little-endian
-//! `u32` length followed by that many bytes, which it frees with `runa_cc_result_free`.
+//! JavaScript glue: the host copies UTF-8 source, or a cookbook as JSON, into memory it got from
+//! `runa_cc_alloc`, calls `runa_cc_check`, `runa_cc_build_cookbook` or another entry point, and reads
+//! the JSON report from the result, a little-endian `u32` length followed by that many bytes, which
+//! it frees with `runa_cc_result_free`.
 #![allow(unsafe_code)]
 
 use runa_cc::api::Api;
@@ -31,14 +32,29 @@ impl Wasm {
     ///
     /// `source` points to `length` readable bytes, or is null with `length` zero.
     unsafe fn run(source: *const u8, length: usize, compile: fn(&SourceFile) -> String) -> *mut u8 {
-        let bytes: &[u8] = if source.is_null() {
+        // SAFETY: passed on from the host's promise.
+        unsafe { Self::run_text(source, length, |text| compile(&SourceFile::new(None, text))) }
+    }
+
+    /// Run a compiler entry point on text the host placed in memory, leaking the result buffer to
+    /// the host.
+    ///
+    /// # Safety
+    ///
+    /// `text` points to `length` readable bytes, or is null with `length` zero.
+    unsafe fn run_text(
+        text: *const u8,
+        length: usize,
+        compile: impl Fn(&str) -> String,
+    ) -> *mut u8 {
+        let bytes: &[u8] = if text.is_null() {
             &[]
         } else {
-            // SAFETY: the host promises `length` readable bytes at `source`.
-            unsafe { std::slice::from_raw_parts(source, length) }
+            // SAFETY: the host promises `length` readable bytes at `text`.
+            unsafe { std::slice::from_raw_parts(text, length) }
         };
         let report = match std::str::from_utf8(bytes) {
-            Ok(text) => compile(&SourceFile::new(None, text)),
+            Ok(text) => compile(text),
             Err(_) => Self::WASM_NOT_UTF8.to_string(),
         };
         let buffer = Self::encode(&report).into_boxed_slice();
@@ -99,7 +115,43 @@ pub unsafe extern "C" fn runa_cc_outline(source: *const u8, length: usize) -> *m
     unsafe { Wasm::run(source, length, Api::outline_json) }
 }
 
-/// Free a result buffer from `runa_cc_check`, `runa_cc_build` or `runa_cc_outline`.
+/// Check every module of a cookbook given as JSON, `{"files": {...}, "dependencies": {...}}`: a
+/// result buffer holding the JSON report of their diagnostics.
+///
+/// # Safety
+///
+/// `cookbook` points to `length` readable bytes, or is null with `length` zero.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn runa_cc_check_cookbook(cookbook: *const u8, length: usize) -> *mut u8 {
+    // SAFETY: passed on from the host's promise.
+    unsafe { Wasm::run_text(cookbook, length, Api::check_cookbook_json) }
+}
+
+/// Build a cookbook's program given as JSON: a result buffer holding the JSON report, with its
+/// runa-bin when nothing refused it.
+///
+/// # Safety
+///
+/// As for `runa_cc_check_cookbook`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn runa_cc_build_cookbook(cookbook: *const u8, length: usize) -> *mut u8 {
+    // SAFETY: passed on from the host's promise.
+    unsafe { Wasm::run_text(cookbook, length, Api::build_cookbook_json) }
+}
+
+/// Outline every file of a cookbook given as JSON: a result buffer holding the outline report
+/// `docs/outline.md` describes.
+///
+/// # Safety
+///
+/// As for `runa_cc_check_cookbook`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn runa_cc_outline_cookbook(cookbook: *const u8, length: usize) -> *mut u8 {
+    // SAFETY: passed on from the host's promise.
+    unsafe { Wasm::run_text(cookbook, length, Api::outline_cookbook_json) }
+}
+
+/// Free a result buffer from any entry point above.
 ///
 /// # Safety
 ///
@@ -139,5 +191,13 @@ mod tests {
         assert!(call(runa_cc_check, "task a\n  run b\n").contains("RL0105"));
         assert!(call(runa_cc_build, "task a\n  do \"x\"\nstart a\n").contains("\"runa_bin\""));
         assert!(call(runa_cc_outline, "task a\n  do \"x\"\n").contains("\"runa-cc-outline\""));
+    }
+
+    #[test]
+    fn the_cookbook_entry_points_give_the_report() {
+        let cookbook = "{\"files\": {\"main.runa\": \"import a\\ntask m\\n  run a.t\\n\", \"a.runa\": \"task t\\n  do \\\"t\\\"\\n\"}}";
+        assert!(call(runa_cc_check_cookbook, cookbook).contains("\"ok\": true"));
+        assert!(call(runa_cc_build_cookbook, cookbook).contains("\"a.t\""));
+        assert!(call(runa_cc_outline_cookbook, cookbook).contains("\"version\": 2"));
     }
 }

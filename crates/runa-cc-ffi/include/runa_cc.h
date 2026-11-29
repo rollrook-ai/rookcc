@@ -30,7 +30,30 @@ char *runa_cc_build(const uint8_t *source, size_t length);
  */
 char *runa_cc_outline(const uint8_t *source, size_t length);
 
-/* Free a report returned by runa_cc_check, runa_cc_build or runa_cc_outline; NULL is ignored. */
+/*
+ * Check every module of a cookbook: `length` bytes of UTF-8 JSON at `cookbook`,
+ * {"files": {"cookbook.toml": "...", "main.runa": "...", "optimize/diagnose.runa": "..."},
+ *  "dependencies": {"<name>": {"files": {...}, "dependencies": {...}}}} (docs/modules.md).
+ * Returns the report runa_cc_check does, its "file" the entry's and each diagnostic with the "file"
+ * it is in; a cookbook that is not such JSON gives "ok": false and "internal_error". Freed with
+ * runa_cc_free.
+ */
+char *runa_cc_check_cookbook(const uint8_t *cookbook, size_t length);
+
+/*
+ * Build a cookbook's program, its entry and what it imports: the report runa_cc_build does, with
+ * the runa-bin, version 2, under "runa_bin" when no diagnostic refused it. Freed with runa_cc_free.
+ */
+char *runa_cc_build_cookbook(const uint8_t *cookbook, size_t length);
+
+/*
+ * Outline every file of a cookbook: "format": "runa-cc-outline", "version": 2, "entry", the check
+ * report's counts and "diagnostics", "files" with the outline of each file by its path, each with
+ * its "module" and "imports", and "start" (docs/outline.md). Freed with runa_cc_free.
+ */
+char *runa_cc_outline_cookbook(const uint8_t *cookbook, size_t length);
+
+/* Free a report returned by any function above; NULL is ignored. */
 void runa_cc_free(char *report);
 
 /* The compiler's version, "runa-cc <version>", a static string the caller does not free. */

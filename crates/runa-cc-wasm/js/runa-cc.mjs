@@ -1,4 +1,6 @@
-// Loads runa_cc_wasm.wasm and exposes check(source), build(source) and outline(source), each returning the parsed report.
+// Loads runa_cc_wasm.wasm and exposes check(source), build(source) and outline(source), and
+// check_cookbook(cookbook), build_cookbook(cookbook) and outline_cookbook(cookbook) for a cookbook
+// given as {files, dependencies} or its JSON text, each returning the parsed report.
 export class RunaCc {
   static RUNA_CC_LENGTH_BYTES = 4;
 
@@ -21,6 +23,22 @@ export class RunaCc {
 
   outline(source) {
     return this.call(this.exports.runa_cc_outline, source);
+  }
+
+  check_cookbook(cookbook) {
+    return this.call(this.exports.runa_cc_check_cookbook, RunaCc.cookbook_text(cookbook));
+  }
+
+  build_cookbook(cookbook) {
+    return this.call(this.exports.runa_cc_build_cookbook, RunaCc.cookbook_text(cookbook));
+  }
+
+  outline_cookbook(cookbook) {
+    return this.call(this.exports.runa_cc_outline_cookbook, RunaCc.cookbook_text(cookbook));
+  }
+
+  static cookbook_text(cookbook) {
+    return typeof cookbook === "string" ? cookbook : JSON.stringify(cookbook);
   }
 
   call(entry, source) {
