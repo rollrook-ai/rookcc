@@ -7,7 +7,7 @@ use std::io::{IsTerminal, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-/// runa-cc, the Runa compiler: checks a playbook's program and compiles it to runa-bin.
+/// runa-cc, the Runa compiler: checks a cookbook's program and compiles it to runa-bin.
 #[derive(Debug, Parser)]
 #[command(name = "runa-cc", version, about)]
 struct Cli {
@@ -19,7 +19,7 @@ struct Cli {
 enum Command {
     /// Check a program and report every fault; exit 0 when nothing refuses it, 1 when something does.
     Check {
-        /// The program's source, the bare Runa a playbook keeps as its `source`; `-` for stdin.
+        /// The program's source, the bare Runa a cookbook keeps as its `source`; `-` for stdin.
         file: PathBuf,
         #[command(flatten)]
         output: OutputOptions,

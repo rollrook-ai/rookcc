@@ -4,7 +4,7 @@ What runa-cc decides where the Runa docs (the site's `runa/*.md` and `rook/docs/
 
 ## Input
 
-- **The input is the bare program**, the text a playbook keeps as its `source`: roost stores a playbook's name, description and skills as fields of their own, and `source` holds only Runa (`server/roost/playbooks.py`). runa-cc does not read Markdown. Files conventionally end in `.runa`; older ones end in `.rook`.
+- **The input is the bare program**, the text a cookbook keeps as its `source`: roost stores a cookbook's name, description and skills as fields of their own, and `source` holds only Runa (`server/roost/cookbooks.py`). runa-cc does not read Markdown. Files conventionally end in `.runa`; older ones end in `.rook`.
 - A program is at most 100,000 characters, as cawlang.py counts them (characters, not bytes).
 - Columns are counted in characters, from 1; JSON spans also carry byte offsets.
 

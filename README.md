@@ -1,6 +1,6 @@
 # runa-cc
 
-runa-cc is the compiler for Runa (called RookLang before, and CawLang before that), the language a playbook's procedure is written in. It checks a program, reporting every fault with a stable code, and compiles it to runa-bin, the versioned control-flow graph that runa-rt runs and runa-gdb debugs. It is for roost, the RollRook app, editors and anyone writing playbooks.
+runa-cc is the compiler for Runa (called RookLang before, and CawLang before that), the language a cookbook's procedure is written in. It checks a program, reporting every fault with a stable code, and compiles it to runa-bin, the versioned control-flow graph that runa-rt runs and runa-gdb debugs. It is for roost, the RollRook app, editors and anyone writing cookbooks.
 
 runa-cc was called rookcc before.
 
@@ -11,7 +11,7 @@ runa-cc was called rookcc before.
     target/release/runa-cc build release.runa -o release.runabin
     target/release/runa-cc check release.runa --format json
 
-The input is the bare program a playbook keeps as its `source`. `check` exits 0 when nothing refuses the program and 1 when something does.
+The input is the bare program a cookbook keeps as its `source`. `check` exits 0 when nothing refuses the program and 1 when something does.
 
 `runa-cc outline release.runa` prints the program's outline with its diagnostics as JSON, the contract a UI draws charts from. Native hosts link `crates/runa-cc-ffi` (`include/runa_cc.h`, with `runa_cc_check`, `runa_cc_build` and `runa_cc_outline`); the site and VS Code load the WebAssembly module, built with `cargo build -p runa-cc-wasm --target wasm32-unknown-unknown --release` and driven by `crates/runa-cc-wasm/js/runa-cc.mjs`.
 

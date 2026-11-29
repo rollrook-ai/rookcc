@@ -9,7 +9,7 @@ use common::{analyse, assert_accepted, assert_refused, errors};
 use runa_cc::ast::{Condition, Item, StatementKind, TextPart, Value};
 
 const EXAMPLE: &str = r#"
-# a playbook's body
+# a cookbook's body
 rule "和用户交流用中文；issue 评论用英文"
 rule """
   Before touching the dark library, read
