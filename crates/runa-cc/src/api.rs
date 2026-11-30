@@ -3,6 +3,7 @@ use crate::cookbook::Cookbook;
 use crate::diagnostic::{Diagnostic, Severity};
 use crate::modules::{ModuleId, Reach, Unit};
 use crate::outline::{Outline, OutlineBuilder, OutlineFile, OutlineStart};
+use crate::scope::{BuiltinName, Scopes};
 use crate::source::SourceFile;
 use crate::symbols::Symbols;
 use runa_bin::RunaBin;
@@ -56,6 +57,9 @@ pub struct OutlineReport<'a> {
     pub list_diagnostics: &'a [Diagnostic],
     /// The program's outline.
     pub program: Outline,
+    /// The names every program reads without declaring them, for an editor to complete and explain.
+    #[serde(rename = "builtins")]
+    pub list_builtins: &'static [BuiltinName],
 }
 
 /// The JSON a UI reads from `runa-cc outline` of a cookbook, `runa_cc_outline_cookbook` and the
@@ -82,6 +86,9 @@ pub struct CookbookOutlineReport<'a> {
     pub map_files: BTreeMap<String, OutlineFile>,
     /// The entry module's `start`, as its file's outline has it.
     pub start: Option<OutlineStart>,
+    /// The names every program reads without declaring them, for an editor to complete and explain.
+    #[serde(rename = "builtins")]
+    pub list_builtins: &'static [BuiltinName],
 }
 
 /// The compiler as embedders call it: source text or a cookbook in, JSON out.
@@ -126,6 +133,7 @@ impl Api {
             warning_count: unit.list_diagnostics.len() - error_count,
             list_diagnostics: &unit.list_diagnostics,
             program,
+            list_builtins: &Scopes::<()>::SCOPE_BUILTINS,
         };
         Self::to_json(&report, Outline::OUTLINE_FORMAT, Outline::OUTLINE_VERSION)
     }
@@ -169,6 +177,7 @@ impl Api {
             list_diagnostics: &unit.list_diagnostics,
             map_files,
             start,
+            list_builtins: &Scopes::<()>::SCOPE_BUILTINS,
         };
         Self::to_json(
             &report,

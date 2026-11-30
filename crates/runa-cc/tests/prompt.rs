@@ -1,13 +1,15 @@
 //! The run's prompt, the built-in `prompt`: read anywhere as text, compiled to runa-bin version 3,
-//! and hidden by a global, variable or parameter of its name with a warning.
+//! hidden by a global, variable or parameter of its name with a warning, and listed for editors.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod common;
 
 use common::{analyse, assert_accepted, assert_refused};
 use runa_bin::{Op, Operand, Part, RunaBin, RunaBinError};
+use runa_cc::api::Api;
 use runa_cc::compiler::Compiler;
 use runa_cc::source::SourceFile;
+use serde_json::Value;
 
 fn build(source: &str) -> RunaBin {
     Compiler::build(&SourceFile::new(None, source))
@@ -121,4 +123,32 @@ fn a_slip_near_prompt_is_suggested() {
             .iter()
             .any(|note| note.contains("did you mean prompt?"))
     );
+}
+
+#[test]
+fn the_outline_lists_the_built_in_names() {
+    let report: Value = serde_json::from_str(&Api::outline_json(&SourceFile::new(
+        None,
+        "task main\n  do \"{prompt}\"\n",
+    )))
+    .unwrap();
+    let list_builtins = report["builtins"].as_array().unwrap();
+    let list_names: Vec<&str> = list_builtins
+        .iter()
+        .map(|builtin| builtin["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(list_names, vec!["prompt", "error", "agent", "subject"]);
+    assert_eq!(list_builtins[0]["shadowable"], true);
+    assert_eq!(list_builtins[0]["handler_only"], false);
+    assert_eq!(
+        list_builtins[2]["fields"],
+        serde_json::json!(["model", "harness"])
+    );
+    assert_eq!(list_builtins[3]["handler_only"], true);
+    let reference = &report["program"]["tasks"][0]["body"][0]["text"]["refs"][0];
+    assert_eq!(reference["name"], "prompt");
+    let cookbook = r#"{"files": {"main.runa": "task main\n  do \"{prompt}\"\nstart main\n"}}"#;
+    let report: Value = serde_json::from_str(&Api::outline_cookbook_json(cookbook)).unwrap();
+    assert_eq!(report["builtins"][0]["name"], "prompt");
+    assert_eq!(report["ok"], true);
 }

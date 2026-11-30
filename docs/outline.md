@@ -15,11 +15,14 @@ Version 1, the outline of one program, comes from `runa-cc outline -` (source on
   "error_count": 0,
   "warning_count": 0,
   "diagnostics": [],
-  "program": { "rules": [], "globals": [], "handlers": [], "tasks": [], "start": null }
+  "program": { "rules": [], "globals": [], "handlers": [], "tasks": [], "start": null },
+  "builtins": [ { "name": "prompt", "fields": [], "handler_only": false, "shadowable": true, "summary": "The words the run was started with: …" }, … ]
 }
 ```
 
 `file`, `ok`, the counts and `diagnostics` are those of the check report ([diagnostics.md](diagnostics.md)), each diagnostic with its `file`. A report the compiler could not make has `"ok": false` and `"internal_error"` instead of `program`.
+
+`builtins` lists the names every program reads without declaring them, in this order: `prompt`, `error`, `agent` and `subject`, each with the `fields` it is read by (`agent`'s `model` and `harness`; empty for a name read whole), whether only a handler reads it (`handler_only`), whether a global, variable or parameter may take its name and hide it (`shadowable`, only `prompt`, with warning RL0906), and a sentence on what it holds (`summary`). An editor completes these inside `{` and as values, shows the summary on hover, and treats a reference to one that no global, variable or parameter of its name hides as built in, with nothing to go to. The cookbook outline carries the same list.
 
 ## Spans
 
@@ -35,7 +38,7 @@ Every `span` is `{"start": {"line", "column", "offset"}, "end": {...}}`: lines a
 | `tasks` | `[{name, path, params, rules, tasks, body, span, full_span}]`: `path` is the names from the top level down; `params` is `[{name, span}]`; `tasks` the tasks written inside it, in the same form; `body` leaves out its rules and tasks. |
 | `start` | `{task, target, span}` or `null`: the first `start`, `target` the path of the top-level task it names or `null`. |
 
-A **text** is `{text, refs, span}`: `text` with escapes resolved and references written back as `{name}`, `{name.field}` or `{a.b.name}`, `refs` the references `[{name, field, span}]` in order, `field` `null` for none. A reference of three names or more, `{a.b.name}`, also has `module`, the names before the last joined by `.`, and `name` the last; `{diag.threshold}` is `name` `diag`, `field` `threshold`, whether `diag` is a variable or a module, as the module's `imports` tell. Built-in names (`error`, `subject`, `agent`) appear as references like any other.
+A **text** is `{text, refs, span}`: `text` with escapes resolved and references written back as `{name}`, `{name.field}` or `{a.b.name}`, `refs` the references `[{name, field, span}]` in order, `field` `null` for none. A reference of three names or more, `{a.b.name}`, also has `module`, the names before the last joined by `.`, and `name` the last; `{diag.threshold}` is `name` `diag`, `field` `threshold`, whether `diag` is a variable or a module, as the module's `imports` tell. Built-in names (`prompt`, `error`, `subject`, `agent`) appear as references like any other; `builtins` says which they are.
 
 A **call** is `{task, target, args, span}`: `task` as written, module names included (`diag.check`), `target` the path of the task it resolves to from where it is written (that task's own tasks, then those around it, then the top level, then a task the module imports by name; for `diag.check`, the top-level task of the module bound as `diag`) or `null` when none, `args` the values given. In a cookbook's outline a call also has `target_file`, the path of the file that task is in, or `null`.
 
@@ -102,7 +105,8 @@ Each statement is an object with `kind`, `span` and the fields of its kind. A bo
     },
     "optimize/diagnose.runa": { "module": "optimize.diagnose", "imports": [], … }
   },
-  "start": { "task": "main", "target": ["main"], "span": … }
+  "start": { "task": "main", "target": ["main"], "span": … },
+  "builtins": [ … ]
 }
 ```
 

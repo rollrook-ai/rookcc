@@ -1413,5 +1413,38 @@
         }
       }
     }
-  }
+  },
+  "builtins": [
+    {
+      "name": "prompt",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": true,
+      "summary": "The words the run was started with: the user's first prompt, the spawn's, or the one given at launch; empty when there were none."
+    },
+    {
+      "name": "error",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "summary": "Why the last task this one ran failed, empty when it did not; in a defer, why the task is ending."
+    },
+    {
+      "name": "agent",
+      "fields": [
+        "model",
+        "harness"
+      ],
+      "handler_only": false,
+      "shadowable": false,
+      "summary": "The agent the program runs in: agent.model and agent.harness."
+    },
+    {
+      "name": "subject",
+      "fields": [],
+      "handler_only": true,
+      "shadowable": false,
+      "summary": "What set the handler off: the path edited, the command run, or the prompt."
+    }
+  ]
 }
