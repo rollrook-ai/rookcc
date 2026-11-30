@@ -9,7 +9,8 @@ use serde::{Deserialize, Serialize};
 pub struct RunaBin {
     /// Always `runa-bin`.
     pub format: String,
-    /// The format's version; this crate reads and writes [`RunaBin::RUNA_BIN_VERSION`].
+    /// The format's version: [`RunaBin::RUNA_BIN_VERSION_2`], or [`RunaBin::RUNA_BIN_VERSION`] for a
+    /// program that reads the run's prompt; this crate reads versions 1 to 3.
     pub version: u32,
     /// The compiler that wrote it, as `runa-cc <version>`.
     pub compiler: String,
@@ -190,14 +191,19 @@ pub struct Region {
 impl RunaBin {
     /// The value of `format`.
     pub const RUNA_BIN_FORMAT: &'static str = "runa-bin";
-    /// The version of the format this crate writes, and the newest it reads.
-    pub const RUNA_BIN_VERSION: u32 = 2;
+    /// The newest version of the format, which this crate reads and writes for a program that reads
+    /// the run's prompt: version 2 with the operand `prompt`.
+    pub const RUNA_BIN_VERSION: u32 = 3;
+    /// The version of many sources, which this crate writes for a program that does not read the
+    /// run's prompt, so a reader of version 2 still runs it.
+    pub const RUNA_BIN_VERSION_2: u32 = 2;
     /// The first version, of one source, which this crate still reads.
     pub const RUNA_BIN_VERSION_1: u32 = 1;
 
     /// Read a runa-bin from its JSON, checking its format, its version and that it holds together.
     /// A version-1 runa-bin is read as version 2 of its one source: every file index 0, every
-    /// function of the entry module.
+    /// function of the entry module. Versions 2 and 3 read alike; only version 3 may read the
+    /// run's prompt.
     ///
     /// # Errors
     ///
@@ -214,7 +220,12 @@ impl RunaBin {
         }
         let version = header.get("version").and_then(serde_json::Value::as_u64);
         let header = match version {
-            Some(found) if found == u64::from(RunaBin::RUNA_BIN_VERSION) => header,
+            Some(found)
+                if found == u64::from(RunaBin::RUNA_BIN_VERSION)
+                    || found == u64::from(RunaBin::RUNA_BIN_VERSION_2) =>
+            {
+                header
+            }
             Some(found) if found == u64::from(RunaBin::RUNA_BIN_VERSION_1) => {
                 Self::from_version_1(header)
             }
@@ -245,7 +256,7 @@ impl RunaBin {
         }
         map_fields.insert(
             "version".to_string(),
-            serde_json::Value::from(RunaBin::RUNA_BIN_VERSION),
+            serde_json::Value::from(RunaBin::RUNA_BIN_VERSION_2),
         );
         let in_file = |item: &mut serde_json::Value| {
             if let Some(map_item) = item.as_object_mut() {
@@ -276,6 +287,29 @@ impl RunaBin {
             }
         }
         header
+    }
+
+    /// Whether any rule or instruction of the program reads the run's prompt.
+    pub fn reads_prompt(&self) -> bool {
+        let is_in_rules =
+            |list_rules: &[Rule]| list_rules.iter().any(|rule| rule.text.reads_prompt());
+        is_in_rules(&self.list_rules)
+            || self.list_functions.iter().any(|function| {
+                is_in_rules(&function.list_rules)
+                    || function
+                        .list_instructions
+                        .iter()
+                        .any(|instruction| instruction.op.reads_prompt())
+            })
+    }
+
+    /// The oldest version that holds the program: 3 when it reads the run's prompt, else 2.
+    pub fn lowest_version(&self) -> u32 {
+        if self.reads_prompt() {
+            RunaBin::RUNA_BIN_VERSION
+        } else {
+            RunaBin::RUNA_BIN_VERSION_2
+        }
     }
 
     /// Write the runa-bin as indented JSON.
@@ -337,6 +371,12 @@ impl RunaBin {
     pub fn validate(&self) -> Result<(), RunaBinError> {
         if self.list_sources.is_empty() {
             return Err(RunaBinError::invalid("it has no source".to_string()));
+        }
+        if self.version < RunaBin::RUNA_BIN_VERSION && self.reads_prompt() {
+            return Err(RunaBinError::invalid(format!(
+                "it reads the run's prompt, which version {} cannot hold",
+                self.version
+            )));
         }
         let source_count = self.list_sources.len();
         let list_files = self

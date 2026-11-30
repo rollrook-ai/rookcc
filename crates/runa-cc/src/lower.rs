@@ -227,7 +227,7 @@ impl<'p, 't> Lowerer<'p, 't> {
                 }
             })
             .collect();
-        RunaBin {
+        let mut runa_bin = RunaBin {
             format: RunaBin::RUNA_BIN_FORMAT.to_string(),
             version: RunaBin::RUNA_BIN_VERSION,
             compiler: format!("runa-cc {}", env!("CARGO_PKG_VERSION")),
@@ -240,10 +240,12 @@ impl<'p, 't> Lowerer<'p, 't> {
             source_map: SourceMap {
                 list_functions: list_function_maps,
             },
-        }
+        };
+        runa_bin.version = runa_bin.lowest_version();
+        runa_bin
     }
 
-    /// A rule of a module, its text reading the module's globals and the agent.
+    /// A rule of a module, its text reading the module's globals, the agent and the run's prompt.
     fn rule(&self, module: ModuleId, rule: &crate::ast::Rule) -> Rule {
         Rule {
             text: self.fixed_template(module, &rule.text),

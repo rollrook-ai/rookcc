@@ -1,4 +1,5 @@
-//! runa-bin versions: version 1, of one source, read as version 2, and what a reader refuses.
+//! runa-bin versions: version 1, of one source, read as version 2, version 3 for a program that
+//! reads the run's prompt, and what a reader refuses.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use runa_bin::{RunaBin, RunaBinError};
@@ -24,7 +25,7 @@ fn a_version_1_runa_bin_reads_as_the_version_2_of_its_source() {
             fixture(&format!("{name}.runa")),
         );
         let compiled = Compiler::build(&source).runa_bin.unwrap();
-        assert_eq!(read.version, RunaBin::RUNA_BIN_VERSION);
+        assert_eq!(read.version, RunaBin::RUNA_BIN_VERSION_2);
         assert_eq!(read, compiled, "{name}");
     }
 }

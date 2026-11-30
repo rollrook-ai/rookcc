@@ -223,6 +223,9 @@ pub enum Operand {
     /// What set the handler off: the path edited, relative to the project, the command run, or the
     /// prompt; empty for `start` and `idle`. Read only in a handler's function.
     Subject,
+    /// The run's prompt: the words it was started with, empty when it was started with none.
+    /// Read anywhere; only a runa-bin of version 3 holds it.
+    Prompt,
     /// A fact about the agent the program runs in.
     Agent {
         /// The fact.
@@ -407,9 +410,35 @@ impl Op {
         }
         list_slots
     }
+
+    /// Whether this instruction reads the run's prompt.
+    pub fn reads_prompt(&self) -> bool {
+        match self {
+            Op::Do { text } | Op::Warn { text } | Op::Fail { reason: text } => text.reads_prompt(),
+            Op::Ask { question, .. } => question.reads_prompt(),
+            Op::Sh { command, .. } => command.reads_prompt(),
+            Op::Let { value, .. } | Op::IterStart { list: value, .. } => value.reads_prompt(),
+            Op::Branch { test, .. } => test.reads_prompt(),
+            Op::Call { list_args, .. } | Op::Spawn { list_args, .. } => {
+                list_args.iter().any(Operand::reads_prompt)
+            }
+            Op::Return { value } => value.as_ref().is_some_and(Operand::reads_prompt),
+            _ => false,
+        }
+    }
 }
 
 impl Operand {
+    /// Whether this operand reads the run's prompt, itself or in a template it fills.
+    pub fn reads_prompt(&self) -> bool {
+        match self {
+            Operand::Prompt => true,
+            Operand::Text { text } => text.reads_prompt(),
+            Operand::List { list_items } => list_items.iter().any(Template::reads_prompt),
+            _ => false,
+        }
+    }
+
     /// Add the slots this operand reads to a list.
     pub fn collect_slots(&self, list_slots: &mut Vec<Slot>) {
         match self {
@@ -420,7 +449,11 @@ impl Operand {
                 }
             }
             Operand::Slot { slot, .. } => list_slots.push(*slot),
-            Operand::Global { .. } | Operand::Error | Operand::Subject | Operand::Agent { .. } => {}
+            Operand::Global { .. }
+            | Operand::Error
+            | Operand::Subject
+            | Operand::Prompt
+            | Operand::Agent { .. } => {}
         }
     }
 
@@ -434,12 +467,23 @@ impl Operand {
                 }
             }
             Operand::Global { global } => list_globals.push(*global),
-            Operand::Slot { .. } | Operand::Error | Operand::Subject | Operand::Agent { .. } => {}
+            Operand::Slot { .. }
+            | Operand::Error
+            | Operand::Subject
+            | Operand::Prompt
+            | Operand::Agent { .. } => {}
         }
     }
 }
 
 impl Template {
+    /// Whether one of the template's references reads the run's prompt.
+    pub fn reads_prompt(&self) -> bool {
+        self.list_parts
+            .iter()
+            .any(|part| matches!(part, Part::Ref(operand) if operand.reads_prompt()))
+    }
+
     /// A template of plain text, with no references.
     pub fn plain(text: &str) -> Template {
         Template {
@@ -467,6 +511,16 @@ impl Template {
 }
 
 impl Test {
+    /// Whether the test reads the run's prompt.
+    pub fn reads_prompt(&self) -> bool {
+        match self {
+            Test::Truthy { value } | Test::Empty { value } => value.reads_prompt(),
+            Test::Equals { value, text }
+            | Test::NotEquals { value, text }
+            | Test::Contains { value, text } => value.reads_prompt() || text.reads_prompt(),
+        }
+    }
+
     /// Add the slots the test reads to a list.
     pub fn collect_slots(&self, list_slots: &mut Vec<Slot>) {
         match self {

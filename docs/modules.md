@@ -78,7 +78,7 @@ Version 2 is version 1 with the sources of many files:
 | `functions[i].module` | the module the function was written in, `""` for the entry |
 | `start` | unchanged: a function of the entry |
 
-A reader of version 1 refuses version 2, and runa-rt reads both: `RunaBin::from_json` reads version 1 into the shape of version 2, its `source` the one entry of `sources`, every `file` 0 and every `module` `""`. A lone file compiles to version 2 with one source. Functions are numbered module by module in the order of `sources`, each module's breadth first as before; globals and handlers follow the same order of modules. A non-entry module's rules are the head of each of its functions' `rules`, and carry `file` like every rule.
+A reader of version 1 refuses version 2, and runa-rt reads both: `RunaBin::from_json` reads version 1 into the shape of version 2, its `source` the one entry of `sources`, every `file` 0 and every `module` `""`. A lone file compiles to version 2 with one source, or to version 3 when it reads the run's prompt ([runa-bin.md](runa-bin.md#version-3)), as a cookbook does. Functions are numbered module by module in the order of `sources`, each module's breadth first as before; globals and handlers follow the same order of modules. A non-entry module's rules are the head of each of its functions' `rules`, and carry `file` like every rule.
 
 ## Diagnostics and the outline
 
