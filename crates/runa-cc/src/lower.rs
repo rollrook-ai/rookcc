@@ -352,6 +352,7 @@ impl<'p, 't> Lowerer<'p, 't> {
                 None => Operand::Error,
             },
             Some(Resolution::Subject) => Operand::Subject,
+            Some(Resolution::Prompt) => Operand::Prompt,
             Some(Resolution::Error) | None => Operand::Error,
         }
     }
@@ -370,9 +371,10 @@ impl<'p, 't> Lowerer<'p, 't> {
         let kind = match scopes.resolve(&reference.name.name, self.globals_of(module)) {
             Some(Resolution::Variable(binding)) => binding.kind,
             Some(Resolution::Global(index)) => self.symbols.global_kind(index),
-            Some(Resolution::Error | Resolution::Agent | Resolution::Subject) | None => {
-                ValueKind::Text
-            }
+            Some(
+                Resolution::Error | Resolution::Agent | Resolution::Subject | Resolution::Prompt,
+            )
+            | None => ValueKind::Text,
         };
         field_name
             .and_then(|name| Checker::field_of(kind, name))

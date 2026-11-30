@@ -827,7 +827,7 @@ impl<'p, 'd> Checker<'p, 'd> {
                 );
                 return None;
             }
-            Resolution::Subject => ValueKind::Text,
+            Resolution::Subject | Resolution::Prompt => ValueKind::Text,
             Resolution::Agent => {
                 let Some(field) = &reference.field else {
                     self.report(Diagnostic::new(
@@ -887,7 +887,13 @@ impl<'p, 'd> Checker<'p, 'd> {
         .with_label("not set here");
         let mut list_candidates = self.scopes.names();
         list_candidates.extend(self.map_globals.keys().cloned());
-        list_candidates.push(Scopes::<Binding>::SCOPE_ERROR_NAME.to_string());
+        list_candidates.extend(
+            Scopes::<Binding>::SCOPE_BUILTINS
+                .iter()
+                .filter(|builtin| builtin.list_fields.is_empty())
+                .filter(|builtin| self.place.is_handler || !builtin.is_handler_only)
+                .map(|builtin| builtin.name.to_string()),
+        );
         let list_owners = self.tasks_setting(name);
         if let Some(near) = Self::closest(name, &list_candidates) {
             diagnostic = diagnostic.with_note(format!("did you mean {near}?"));
@@ -949,6 +955,19 @@ impl<'p, 'd> Checker<'p, 'd> {
         let is_builtin = name.name == Scopes::<Binding>::SCOPE_ERROR_NAME
             || name.name == Scopes::<Binding>::SCOPE_AGENT_NAME
             || name.name == Scopes::<Binding>::SCOPE_SUBJECT_NAME;
+        if what != "task" && name.name == Scopes::<Binding>::SCOPE_PROMPT_NAME {
+            self.report(
+                Diagnostic::new(
+                    Code::ShadowsBuiltin,
+                    name.span,
+                    format!("this {what} hides the run's prompt"),
+                )
+                .with_label("named prompt")
+                .with_note(format!(
+                    "where this {what} is seen, prompt reads it, not the words the run was started with; give it another name to read both"
+                )),
+            );
+        }
         if Parser::is_keyword(&name.name) || (is_builtin && what != "task") {
             let reason = if is_builtin {
                 format!("{} is a built-in name", name.name)

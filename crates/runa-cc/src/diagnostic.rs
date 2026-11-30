@@ -142,6 +142,8 @@ pub enum Code {
     ShadowsDependency,
     /// A file of the cookbook whose path no import can name.
     UnimportableFile,
+    /// A global, variable or parameter named as a built-in name it hides, as `prompt`.
+    ShadowsBuiltin,
 }
 
 impl Code {
@@ -209,6 +211,7 @@ impl Code {
             Code::ManifestUnknownKey => "RL0903",
             Code::ShadowsDependency => "RL0904",
             Code::UnimportableFile => "RL0905",
+            Code::ShadowsBuiltin => "RL0906",
         }
     }
 
@@ -219,7 +222,8 @@ impl Code {
             | Code::HandlerReturnValue
             | Code::ManifestUnknownKey
             | Code::ShadowsDependency
-            | Code::UnimportableFile => Severity::Warning,
+            | Code::UnimportableFile
+            | Code::ShadowsBuiltin => Severity::Warning,
             _ => Severity::Error,
         }
     }

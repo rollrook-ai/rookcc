@@ -1,3 +1,4 @@
+use serde::Serialize;
 use std::collections::BTreeMap;
 
 /// The names a statement can read: the variables of the blocks around it in its task or handler,
@@ -20,6 +21,27 @@ pub enum Resolution<B> {
     Agent,
     /// `subject`, what set a handler off.
     Subject,
+    /// `prompt`, the words the run was started with.
+    Prompt,
+}
+
+/// A name every task and handler reads without declaring it, as the outline lists it for editors.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct BuiltinName {
+    /// The name.
+    pub name: &'static str,
+    /// The fields it is read by, as `agent.model`; empty for a name read whole.
+    #[serde(rename = "fields")]
+    pub list_fields: &'static [&'static str],
+    /// Whether only a handler reads it.
+    #[serde(rename = "handler_only")]
+    pub is_handler_only: bool,
+    /// Whether a global, variable or parameter may take its name and hide it, with a warning;
+    /// otherwise the name is refused.
+    #[serde(rename = "shadowable")]
+    pub is_shadowable: bool,
+    /// What it holds, in a sentence.
+    pub summary: &'static str,
 }
 
 impl<B: Clone> Scopes<B> {
@@ -29,6 +51,41 @@ impl<B: Clone> Scopes<B> {
     pub const SCOPE_AGENT_NAME: &'static str = "agent";
     /// The name a handler reads what set it off by.
     pub const SCOPE_SUBJECT_NAME: &'static str = "subject";
+    /// The name every task and handler reads the run's prompt by.
+    pub const SCOPE_PROMPT_NAME: &'static str = "prompt";
+    /// The fields `agent` is read by.
+    pub const SCOPE_AGENT_FIELDS: [&'static str; 2] = ["model", "harness"];
+    /// Every built-in name, in the order the outline lists them.
+    pub const SCOPE_BUILTINS: [BuiltinName; 4] = [
+        BuiltinName {
+            name: Self::SCOPE_PROMPT_NAME,
+            list_fields: &[],
+            is_handler_only: false,
+            is_shadowable: true,
+            summary: "The words the run was started with: the user's first prompt, the spawn's, or the one given at launch; empty when there were none.",
+        },
+        BuiltinName {
+            name: Self::SCOPE_ERROR_NAME,
+            list_fields: &[],
+            is_handler_only: false,
+            is_shadowable: false,
+            summary: "Why the last task this one ran failed, empty when it did not; in a defer, why the task is ending.",
+        },
+        BuiltinName {
+            name: Self::SCOPE_AGENT_NAME,
+            list_fields: &Self::SCOPE_AGENT_FIELDS,
+            is_handler_only: false,
+            is_shadowable: false,
+            summary: "The agent the program runs in: agent.model and agent.harness.",
+        },
+        BuiltinName {
+            name: Self::SCOPE_SUBJECT_NAME,
+            list_fields: &[],
+            is_handler_only: true,
+            is_shadowable: false,
+            summary: "What set the handler off: the path edited, the command run, or the prompt.",
+        },
+    ];
 
     /// The names of a task or a handler as its body begins: none.
     pub fn new() -> Scopes<B> {
@@ -82,6 +139,7 @@ impl<B: Clone> Scopes<B> {
             Self::SCOPE_ERROR_NAME => Some(Resolution::Error),
             Self::SCOPE_AGENT_NAME => Some(Resolution::Agent),
             Self::SCOPE_SUBJECT_NAME => Some(Resolution::Subject),
+            Self::SCOPE_PROMPT_NAME => Some(Resolution::Prompt),
             _ => None,
         }
     }

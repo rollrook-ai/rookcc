@@ -20,18 +20,20 @@ The docs say a defer holds no `defer`, `fail`, `stop`, `break` or `continue`. ca
 
 ## Names and scope
 
-- **References are checked.** A `{name}` or `{name.field}` in any text, a reference value, and every `wait` name must resolve where it is written: to a variable set earlier in the same block or a block around it, in the same task or handler, then to a global of the module or one it imports by name, then to `error` or `agent`. `{module.global}` and `{a.b.global}` read a global of an imported module. cawlang.py left these to fail as the program ran.
+- **References are checked.** A `{name}` or `{name.field}` in any text, a reference value, and every `wait` name must resolve where it is written: to a variable set earlier in the same block or a block around it, in the same task or handler, then to a global of the module or one it imports by name, then to a built-in name: `prompt`, `error`, `agent`, or in a handler `subject`. `{module.global}` and `{a.b.global}` read a global of an imported module. cawlang.py left these to fail as the program ran.
 - **Scope is Go's.** A top-level `let` declares a global of its module, read from every task and handler of the module, and of a module that imports it, and never written. A `let` in a task or handler declares a local, which may shadow a global of its name. A task does not see the locals of the task that runs it: values reach it as parameters.
 - **Parameters**, Go-style: `task build(version)`, `task deploy(env, version)`. A task with none is written `task name` or `task name()`. Parameters are the callee's first locals; their kind is known only as the task runs, so a field read on one (`{version.out}`) is checked only against the fields any value has (`ok`, `out`, `code`, `result`, `error`).
 - **Arguments**: `run build(version)`, `run deploy("prod", v)`, and `async run build(v)`. An argument is any value but a `run` or an `async run`, read before the task starts. A call gives exactly one argument per parameter (RL0119). Handlers take no parameters; a handler reads what set it off as the built-in `subject` (the path edited, the command run, or the prompt), which a task cannot read. `start` may name a task that takes parameters: their values are the run's arguments, given by whoever launches the run, and a run cannot start without a value for each.
+- **The run's prompt**: every run has a prompt, the words it was started with: what the user first said to the session, the prompt a spawn or a launch gave, or what the debugger set before the run began; `""` when there were none. A program reads it as the built-in `prompt`, `{prompt}` in any text (a rule's included) and `prompt` as a value, in every task, handler and defer, of the entry and of every module alike. It is text, with no fields, and read-only: nothing in the language writes it. Where `start` inputs are values the launcher must give one by one, the prompt is free text the run always has, so a program that wants the user's request reads `prompt` rather than declaring a parameter for it. `let words = prompt` keeps it like any text; `if prompt is empty` tests whether the run was given one.
+- **`prompt` may be shadowed**, unlike `error`, `agent` and `subject`: a global, variable, `for` variable or parameter named `prompt` is accepted, as programs written before it existed may have one, and hides the built-in where it is seen, with a warning (RL0906). A task named `prompt` hides nothing, as tasks are not read as values.
 - **Return values**: `let r = run build(v)` keeps the value `build` returns, of whatever kind (a list stays a list, a command result keeps its fields), or empty text when it returns none. `let job = async run build(v)` keeps the job, and `job.result` is the value its task returned.
 - The site's examples (`task.md`, `run.md`, `async.md`, `inspecting.md`, `return-warn-fail.md`) are written in this form, and `tests/site_examples.rs` checks each.
 - A variable lasts from its `let` to the end of its block; a `let` inside an `if` body is gone after it. A second `let` of a name in an inner block shadows the outer one for that block; in the same block it replaces it.
 - **Fields** are checked against the value's kind: a command result has `ok`, `out` and `code`; a job `result` and `error`; text, lists and answers have none. A job read with no field is its result; a value returned through `run` keeps the kind it had.
 - `agent.model` and `agent.harness` are built in (the site's overview tests `agent.model`); the runtime supplies them. `agent` with no field, or another field, is refused. `agent.memory` and `agent.context`, for data to flow between the program and the agent, are planned.
-- **Keywords are reserved**: no task, parameter, variable or global may be named one of the 35 keywords (`warn` among them, and `stop`, kept so its use is refused with a note), and no parameter, variable or global may be named `error`, `agent` or `subject`. cawlang.py accepted `let in = "1"`.
+- **Keywords are reserved**: no task, parameter, variable or global may be named one of the 35 keywords (`warn` among them, and `stop`, kept so its use is refused with a note), and no parameter, variable or global may be named `error`, `agent` or `subject` (one named `prompt` is warned of, above). cawlang.py accepted `let in = "1"`.
 - Globals cannot be set twice, and a global's text names nothing: `{x}` in a global is refused (RL0118), as rook-caw never filled it in. A handler's pattern names nothing either (RL0117).
-- Rules, top-level and task rules, may name globals and `agent`, filled in as the rule is told.
+- Rules, top-level and task rules, may name globals, `agent` and `prompt`, filled in as the rule is told.
 
 ## Ending a task: return, warn and fail
 
@@ -56,7 +58,7 @@ The docs say a defer holds no `defer`, `fail`, `stop`, `break` or `continue`. ca
 
 ## Warnings
 
-runa-cc warns, without refusing, about a statement after `fail`, `return`, `break` or `continue` in the same block (RL0901), and about `return <value>` in a handler, which nothing reads (RL0902).
+runa-cc warns, without refusing, about a statement after `fail`, `return`, `break` or `continue` in the same block (RL0901), about `return <value>` in a handler, which nothing reads (RL0902), and about a global, variable or parameter named `prompt`, which hides the run's prompt (RL0906).
 
 ## Diagnostics
 

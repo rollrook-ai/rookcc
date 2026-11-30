@@ -66,6 +66,7 @@ Every diagnostic carries a stable code: `RL00xx` for what does not parse, `RL01x
 | `RL0903` | warning | A key `cookbook.toml` does not know. |
 | `RL0904` | warning | A module or package of the cookbook named as a dependency, which it hides. |
 | `RL0905` | warning | A file of the cookbook, other than its entry, whose path no import can name. |
+| `RL0906` | warning | A global, variable or parameter named `prompt`, which hides the run's prompt where it is seen. |
 
 ## Formats
 
