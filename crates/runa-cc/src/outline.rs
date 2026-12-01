@@ -38,6 +38,9 @@ pub struct OutlineFile {
     /// The imports, in the order written.
     #[serde(rename = "imports")]
     pub list_imports: Vec<OutlineImport>,
+    /// The skills it references, in the order written.
+    #[serde(rename = "skills")]
+    pub list_skills: Vec<OutlineSkill>,
     /// The program of the file.
     #[serde(flatten)]
     pub program: Outline,
@@ -61,6 +64,31 @@ pub struct OutlineImport {
     /// The path of the file of the module imported, or imported from; `null` for a package or a
     /// module not found.
     pub resolved: Option<String>,
+}
+
+/// A skill a file references, and the folder it resolved to.
+#[derive(Debug, Clone, Serialize)]
+pub struct OutlineSkill {
+    /// The name the file's text knows the skill by.
+    pub alias: String,
+    /// The folder as written, relative to the file.
+    pub path: String,
+    /// Where the path is written.
+    pub span: Span,
+    /// The skill's folder, as the files are named (from the cookbook root, after `@<name>/` for a
+    /// dependency's); `null` when it names no folder holding a `SKILL.md`.
+    pub resolved: Option<String>,
+    /// The skill's name: its `SKILL.md`'s `name`, else its folder's.
+    pub name: String,
+}
+
+/// A skill folder of a cookbook: one that its modules reference.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct OutlineSkillFolder {
+    /// The folder, from the cookbook root.
+    pub path: String,
+    /// The skill's name: its `SKILL.md`'s `name`, else its folder's.
+    pub name: String,
 }
 
 /// A name a `from` import binds.
@@ -541,9 +569,24 @@ impl<'p, 't> OutlineBuilder<'p, 't> {
                 resolved: linked.module.and_then(file_of),
             })
             .collect();
+        let list_skills = module
+            .list_skills
+            .iter()
+            .map(|skill| OutlineSkill {
+                alias: skill.reference.alias.clone(),
+                path: skill.reference.path.clone(),
+                span: skill.reference.span,
+                resolved: skill
+                    .folder
+                    .as_ref()
+                    .map(|folder| folder.shown_folder.clone()),
+                name: skill.name().to_string(),
+            })
+            .collect();
         OutlineFile {
             module: module.name.clone(),
             list_imports,
+            list_skills,
             program: self.build(),
         }
     }

@@ -9,7 +9,7 @@ use crate::symbols::{ReferenceTarget, Symbols};
 use runa_bin::{
     Function, FunctionId, FunctionKind, FunctionSourceMap, Global, GlobalId, GlobalValue,
     Instruction, InstructionId, InstructionSource, Local, Op, Operand, Part, Region, RegionId,
-    RegionSource, Rule, RunaBin, Slot, SourceInfo, SourceMap, Span, Start, StatementId,
+    RegionSource, Rule, RunaBin, SkillLink, Slot, SourceInfo, SourceMap, Span, Start, StatementId,
     StatementInfo, Template, Test, ValueKind,
 };
 use std::collections::BTreeMap;
@@ -224,6 +224,19 @@ impl<'p, 't> Lowerer<'p, 't> {
                     hash: source.hash(),
                     length: source.text().len(),
                     text: source.text().to_string(),
+                    list_skills: unit
+                        .module(*id)
+                        .list_skills
+                        .iter()
+                        .filter_map(|skill| {
+                            let folder = skill.folder.as_ref()?;
+                            Some(SkillLink {
+                                alias: skill.reference.alias.clone(),
+                                path: folder.shown_folder.clone(),
+                                name: folder.name.clone(),
+                            })
+                        })
+                        .collect(),
                 }
             })
             .collect();

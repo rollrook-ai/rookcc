@@ -101,15 +101,19 @@ Each statement is an object with `kind`, `span` and the fields of its kind. A bo
         { "module": "optimize.diagnose", "names": null, "as": "diag", "relative": 0, "span": …, "resolved": "optimize/diagnose.runa" },
         { "module": "", "names": [ { "name": "helpers", "as": null, "span": …, "resolved": "helpers.runa" } ], "as": null, "relative": 1, "span": …, "resolved": null }
       ],
+      "skills": [
+        { "alias": "design", "path": "./skills/frontend-design", "span": …, "resolved": "skills/frontend-design", "name": "frontend-design" }
+      ],
       "rules": [], "globals": [], "handlers": [], "tasks": [ … ], "start": { … }
     },
-    "optimize/diagnose.runa": { "module": "optimize.diagnose", "imports": [], … }
+    "optimize/diagnose.runa": { "module": "optimize.diagnose", "imports": [], "skills": [], … }
   },
   "start": { "task": "main", "target": ["main"], "span": … },
+  "skills": [ { "path": "skills/frontend-design", "name": "frontend-design" } ],
   "builtins": [ … ]
 }
 ```
 
-`files` holds every file checked, by its path (a dependency's as `@<name>/<path>`): each is the version-1 `program` of that file with `module`, the name imports name it by, and `imports`, in the order written. An import is `{module, names, as, relative, span, resolved}`: `module` the names after its dots joined by `.` (empty for `from . import`), `names` the `[{name, as, span, resolved}]` of a `from` import or `null` for `import`, `as` the alias of `import … as` or `null`, `relative` the number of dots (0 for an absolute import), `resolved` the path of the module imported or imported from, `null` for a package or a module not found; a name's `resolved` is the file of the module it is, or of the module whose task or global it is, or `null`. `start` is the entry's.
+`files` holds every file checked, by its path (a dependency's as `@<name>/<path>`): each is the version-1 `program` of that file with `module`, the name imports name it by, and `imports`, in the order written. An import is `{module, names, as, relative, span, resolved}`: `module` the names after its dots joined by `.` (empty for `from . import`), `names` the `[{name, as, span, resolved}]` of a `from` import or `null` for `import`, `as` the alias of `import … as` or `null`, `relative` the number of dots (0 for an absolute import), `resolved` the path of the module imported or imported from, `null` for a package or a module not found; a name's `resolved` is the file of the module it is, or of the module whose task or global it is, or `null`. `skills` are the skills the file references, in the order written: `alias` the name its text knows the skill by, `path` the folder as written, `span` where the path is written, `resolved` the skill's folder named as files are (from the cookbook root, a dependency's after `@<name>/`), `null` when it names no folder holding a `SKILL.md`, and `name` the skill's name, its `SKILL.md`'s `name`, else its folder's. `start` is the entry's. The top-level `skills` lists every folder the cookbook's own modules reference, each once, in the order first referenced: the skills installing the cookbook installs, as `npx cookbooks` does.
 
 `tests/golden/outline/` holds the outline of a program using every construct, and of a refused one.

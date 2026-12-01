@@ -9,8 +9,9 @@ use serde::{Deserialize, Serialize};
 pub struct RunaBin {
     /// Always `runa-bin`.
     pub format: String,
-    /// The format's version: [`RunaBin::RUNA_BIN_VERSION_2`], or [`RunaBin::RUNA_BIN_VERSION`] for a
-    /// program that reads the run's prompt; this crate reads versions 1 to 3.
+    /// The format's version: [`RunaBin::RUNA_BIN_VERSION_2`], [`RunaBin::RUNA_BIN_VERSION_3`] for a
+    /// program that reads the run's prompt, or [`RunaBin::RUNA_BIN_VERSION`] for one whose modules
+    /// reference skills; this crate reads versions 1 to 4.
     pub version: u32,
     /// The compiler that wrote it, as `runa-cc <version>`.
     pub compiler: String,
@@ -48,6 +49,23 @@ pub struct SourceInfo {
     pub length: usize,
     /// The source itself, for a debugger to show.
     pub text: String,
+    /// The skills the file references, by the name its text knows each by, in the order written;
+    /// empty before version 4.
+    #[serde(rename = "skills", default, skip_serializing_if = "Vec::is_empty")]
+    pub list_skills: Vec<SkillLink>,
+}
+
+/// A skill a file references: the name its text knows it by, and its folder.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SkillLink {
+    /// The name the file's text knows the skill by.
+    pub alias: String,
+    /// The skill's folder, a path from the cookbook root, after `@<dependency>/` for a
+    /// dependency's.
+    pub path: String,
+    /// The skill's name, as its `SKILL.md` gives it, else its folder's: the name an agent has it
+    /// installed under.
+    pub name: String,
 }
 
 /// A global of the program.
@@ -191,9 +209,12 @@ pub struct Region {
 impl RunaBin {
     /// The value of `format`.
     pub const RUNA_BIN_FORMAT: &'static str = "runa-bin";
-    /// The newest version of the format, which this crate reads and writes for a program that reads
-    /// the run's prompt: version 2 with the operand `prompt`.
-    pub const RUNA_BIN_VERSION: u32 = 3;
+    /// The newest version of the format, which this crate reads and writes for a program whose
+    /// modules reference skills: version 3 with each source's `skills`.
+    pub const RUNA_BIN_VERSION: u32 = 4;
+    /// The version with the operand `prompt`, which this crate writes for a program that reads the
+    /// run's prompt and references no skill.
+    pub const RUNA_BIN_VERSION_3: u32 = 3;
     /// The version of many sources, which this crate writes for a program that does not read the
     /// run's prompt, so a reader of version 2 still runs it.
     pub const RUNA_BIN_VERSION_2: u32 = 2;
@@ -202,8 +223,8 @@ impl RunaBin {
 
     /// Read a runa-bin from its JSON, checking its format, its version and that it holds together.
     /// A version-1 runa-bin is read as version 2 of its one source: every file index 0, every
-    /// function of the entry module. Versions 2 and 3 read alike; only version 3 may read the
-    /// run's prompt.
+    /// function of the entry module. Versions 2 to 4 read alike; only version 3 and later may read
+    /// the run's prompt, and only version 4 may reference skills.
     ///
     /// # Errors
     ///
@@ -222,6 +243,7 @@ impl RunaBin {
         let header = match version {
             Some(found)
                 if found == u64::from(RunaBin::RUNA_BIN_VERSION)
+                    || found == u64::from(RunaBin::RUNA_BIN_VERSION_3)
                     || found == u64::from(RunaBin::RUNA_BIN_VERSION_2) =>
             {
                 header
@@ -303,10 +325,29 @@ impl RunaBin {
             })
     }
 
-    /// The oldest version that holds the program: 3 when it reads the run's prompt, else 2.
+    /// Whether any file of the program references a skill.
+    pub fn references_skills(&self) -> bool {
+        self.list_sources
+            .iter()
+            .any(|source| !source.list_skills.is_empty())
+    }
+
+    /// The skill a file of the program knows by a name, if it references one by that name.
+    pub fn skill_of(&self, file: usize, alias: &str) -> Option<&SkillLink> {
+        self.list_sources
+            .get(file)?
+            .list_skills
+            .iter()
+            .find(|skill| skill.alias == alias)
+    }
+
+    /// The oldest version that holds the program: 4 when a module references a skill, 3 when it reads
+    /// the run's prompt, else 2.
     pub fn lowest_version(&self) -> u32 {
-        if self.reads_prompt() {
+        if self.references_skills() {
             RunaBin::RUNA_BIN_VERSION
+        } else if self.reads_prompt() {
+            RunaBin::RUNA_BIN_VERSION_3
         } else {
             RunaBin::RUNA_BIN_VERSION_2
         }
@@ -372,7 +413,13 @@ impl RunaBin {
         if self.list_sources.is_empty() {
             return Err(RunaBinError::invalid("it has no source".to_string()));
         }
-        if self.version < RunaBin::RUNA_BIN_VERSION && self.reads_prompt() {
+        if self.version < RunaBin::RUNA_BIN_VERSION && self.references_skills() {
+            return Err(RunaBinError::invalid(format!(
+                "it references skills, which version {} cannot hold",
+                self.version
+            )));
+        }
+        if self.version < RunaBin::RUNA_BIN_VERSION_3 && self.reads_prompt() {
             return Err(RunaBinError::invalid(format!(
                 "it reads the run's prompt, which version {} cannot hold",
                 self.version

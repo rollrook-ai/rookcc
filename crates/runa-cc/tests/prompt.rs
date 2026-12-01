@@ -52,7 +52,7 @@ fn prompt_is_read_in_any_text_and_as_a_value() {
 #[test]
 fn a_program_reading_prompt_is_version_3_and_one_that_does_not_stays_version_2() {
     let reading = build("task main\n  do \"Do {prompt}.\"\nstart main\n");
-    assert_eq!(reading.version, RunaBin::RUNA_BIN_VERSION);
+    assert_eq!(reading.version, RunaBin::RUNA_BIN_VERSION_3);
     assert_eq!(reading.version, 3);
     let plain = build("task main\n  do \"Do it.\"\nstart main\n");
     assert_eq!(plain.version, RunaBin::RUNA_BIN_VERSION_2);

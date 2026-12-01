@@ -214,8 +214,8 @@ fn a_runa_bin_of_another_version_or_broken_is_refused() {
     let runa_bin = build("task t\n  do \"x\"\n");
     let json = runa_bin.to_json().unwrap();
     assert!(matches!(
-        RunaBin::from_json(&json.replacen("\"version\": 2", "\"version\": 4", 1)),
-        Err(RunaBinError::Version { found: 4, .. })
+        RunaBin::from_json(&json.replacen("\"version\": 2", "\"version\": 5", 1)),
+        Err(RunaBinError::Version { found: 5, .. })
     ));
     assert!(matches!(
         RunaBin::from_json(&json.replacen("\"format\": \"runa-bin\"", "\"format\": \"x\"", 1)),

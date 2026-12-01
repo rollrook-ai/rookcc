@@ -224,7 +224,7 @@ pub enum Operand {
     /// prompt; empty for `start` and `idle`. Read only in a handler's function.
     Subject,
     /// The run's prompt: the words it was started with, empty when it was started with none.
-    /// Read anywhere; only a runa-bin of version 3 holds it.
+    /// Read anywhere; only a runa-bin of version 3 or later holds it.
     Prompt,
     /// A fact about the agent the program runs in.
     Agent {

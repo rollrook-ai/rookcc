@@ -61,6 +61,10 @@ Every diagnostic carries a stable code: `RL00xx` for what does not parse, `RL01x
 | `RL0128` | error | A task or a global read through names no import binds as a module here. |
 | `RL0129` | error | A value in `cookbook.toml` of the wrong kind or form, or no `cookbook.name`. |
 | `RL0130` | error | A cookbook whose entry module is not one of its files. |
+| `RL0131` | error | A skill's path naming no folder. |
+| `RL0132` | error | A skill's folder holding no `SKILL.md`. |
+| `RL0133` | error | A skill's path that is absolute or goes above the cookbook's root. |
+| `RL0134` | error | A `[skills]` table in `cookbook.toml`; modules name their skills by folder instead. |
 | `RL0901` | warning | A statement that can never run. |
 | `RL0902` | warning | A `return` with a value in a handler, which nothing reads. |
 | `RL0903` | warning | A key `cookbook.toml` does not know. |

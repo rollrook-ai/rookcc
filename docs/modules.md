@@ -14,10 +14,6 @@ entry = "main.runa"
 [dependencies]
 runa-authoring = { git = "https://github.com/rollrook-ai/runa-authoring", ref = "v0.1.0" }
 local-helper = { path = "../local-helper" }
-
-[skills]
-gwatch-cuda-pc-sampling = { path = "skills/G-Watch/skills/gwatch-cuda-pc-sampling" }
-xplain = { path = "skills/xplain" }
 ```
 
 | Key | Is |
@@ -27,9 +23,8 @@ xplain = { path = "skills/xplain" }
 | `cookbook.description` | one line |
 | `cookbook.entry` | the module whose `start` the cookbook runs, a path from the root; `main.runa` when left out |
 | `dependencies.<name>` | another cookbook this one imports, by `git` and `ref` (a tag, branch or commit) or by `path`; `npx cookbooks` fetches it, and the compiler is handed it already fetched (below) |
-| `skills.<name>` | a skill the cookbook brings, by its folder in the cookbook, usually inside a git submodule under `skills/`, which pins its version; `npx cookbooks` installs it with `npx skills add <that folder>` |
 
-runa-cc reads `[cookbook]` and the names under `[dependencies]`; the rest is `npx cookbooks`'. An unknown key is a warning (RL0903), not an error. `cookbook.name` is required, and a value of the wrong kind or form (a name, version, description or entry not as the table says, a dependency name that cannot name a cookbook) is refused (RL0129); a manifest that does not parse as TOML is refused (RL0027).
+runa-cc reads `[cookbook]` and the names under `[dependencies]`; the rest is `npx cookbooks`'. An unknown key is a warning (RL0903), not an error. The manifest names no skills: a cookbook's skills are the folders its modules reference ([below](#skills)), and a `[skills]` table, which listed them before, is refused (RL0134). `cookbook.name` is required, and a value of the wrong kind or form (a name, version, description or entry not as the table says, a dependency name that cannot name a cookbook) is refused (RL0129); a manifest that does not parse as TOML is refused (RL0027).
 
 ## Modules
 
@@ -58,6 +53,15 @@ import runa_authoring.edit
 - In `{name.field}`, a first segment that is a module binding reads a global of that module (`{diag.threshold}`); a variable or parameter named as the first name of a module binding is refused (RL0123), so the reading is never in doubt. With more names, `{a.b.g}`, everything before the last name must be exactly a module binding (`a.b`); a name through no module binding is refused (RL0128), as is a task or global the module does not have (RL0105, RL0110).
 - Only tasks and globals are imported. Handlers are not names.
 - An inner task named as a task the module imports by name would hide it, and is refused (RL0102), as an inner task hiding a top-level one is.
+
+## Skills
+
+A module references a skill by its folder: a path relative to the module's file, and the name the module's text knows the skill by. How a module writes the reference belongs to the language's syntax; what runa-cc does with one does not:
+
+- The path is followed from the directory of the module's file (`./` may begin it, `..` goes up one). It stays inside the cookbook: an absolute path or one above the root is refused (RL0133). The folder must be there (RL0131) and hold a `SKILL.md` (RL0132); a git submodule not checked out is an empty folder. `SkillFolder::resolve` in `crates/runa-cc/src/skills.rs` does all of it, and gives the diagnostic at the path.
+- Where a skill comes from and at which version is git's: it is usually a git submodule under `skills/`, pinned at a commit by `.gitmodules` and the cookbook's tree. The manifest says nothing of it.
+- A skill's **name** is its `SKILL.md` front matter's `name`, else its folder's last name: the name `npx skills` installs it under, and so the name the agent has it by.
+- Each module keeps its linked skills (`Module::list_skills`). The outline lists them per file, and every folder the cookbook's own modules reference once, for `npx cookbooks` to install ([outline.md](outline.md)); runa-bin records each file's ([runa-bin.md](runa-bin.md#version-4)).
 
 ## What each module brings to the program
 

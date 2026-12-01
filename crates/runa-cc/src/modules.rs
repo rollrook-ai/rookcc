@@ -3,6 +3,7 @@ use crate::compiler::Compiler;
 use crate::cookbook::Cookbook;
 use crate::diagnostic::{Code, Diagnostic};
 use crate::parser::Parser;
+use crate::skills::LinkedSkill;
 use crate::source::SourceFile;
 use runa_bin::{Position, Span};
 use std::collections::{BTreeMap, BTreeSet};
@@ -66,6 +67,11 @@ pub struct Module {
     pub set_unresolved: BTreeSet<String>,
     /// The modules it imports, or imports from, in the order written.
     pub list_imported: Vec<ModuleId>,
+    /// The skills it references, each linked to its folder with [`SkillFolder::resolve`], in the
+    /// order written; the outline and runa-bin record them.
+    ///
+    /// [`SkillFolder::resolve`]: crate::skills::SkillFolder::resolve
+    pub list_skills: Vec<LinkedSkill>,
 }
 
 /// Every module read for a program, linked: the modules, their sources and what checking them
@@ -252,6 +258,7 @@ impl<'c> Linker<'c> {
             map_bindings: BTreeMap::new(),
             set_unresolved: BTreeSet::new(),
             list_imported: Vec::new(),
+            list_skills: Vec::new(),
         });
         self.list_module_diagnostics.push(list_diagnostics);
         id

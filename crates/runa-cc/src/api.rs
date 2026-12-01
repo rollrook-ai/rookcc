@@ -2,7 +2,7 @@ use crate::compiler::{Analysis, Compiler};
 use crate::cookbook::Cookbook;
 use crate::diagnostic::{Diagnostic, Severity};
 use crate::modules::{ModuleId, Reach, Unit};
-use crate::outline::{Outline, OutlineBuilder, OutlineFile, OutlineStart};
+use crate::outline::{Outline, OutlineBuilder, OutlineFile, OutlineSkillFolder, OutlineStart};
 use crate::scope::{BuiltinName, Scopes};
 use crate::source::SourceFile;
 use crate::symbols::Symbols;
@@ -86,6 +86,10 @@ pub struct CookbookOutlineReport<'a> {
     pub map_files: BTreeMap<String, OutlineFile>,
     /// The entry module's `start`, as its file's outline has it.
     pub start: Option<OutlineStart>,
+    /// Every skill folder the cookbook's own modules reference, each once, in the order first
+    /// referenced: the skills installing the cookbook installs.
+    #[serde(rename = "skills")]
+    pub list_skills: Vec<OutlineSkillFolder>,
     /// The names every program reads without declaring them, for an editor to complete and explain.
     #[serde(rename = "builtins")]
     pub list_builtins: &'static [BuiltinName],
@@ -166,6 +170,25 @@ impl Api {
             }
             map_files.insert(unit.source(*id).name().to_string(), file);
         }
+        let mut list_skills: Vec<OutlineSkillFolder> = Vec::new();
+        for id in &unit.list_checked {
+            let module = unit.module(*id);
+            if module.cookbook != 0 {
+                continue;
+            }
+            for folder in module
+                .list_skills
+                .iter()
+                .filter_map(|skill| skill.folder.as_ref())
+            {
+                if list_skills.iter().all(|known| known.path != folder.folder) {
+                    list_skills.push(OutlineSkillFolder {
+                        path: folder.folder.clone(),
+                        name: folder.name.clone(),
+                    });
+                }
+            }
+        }
         let error_count = Self::error_count(&unit.list_diagnostics);
         let report = CookbookOutlineReport {
             format: Outline::OUTLINE_FORMAT,
@@ -177,6 +200,7 @@ impl Api {
             list_diagnostics: &unit.list_diagnostics,
             map_files,
             start,
+            list_skills,
             list_builtins: &Scopes::<()>::SCOPE_BUILTINS,
         };
         Self::to_json(

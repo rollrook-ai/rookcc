@@ -100,7 +100,9 @@ impl Cookbook {
     pub const COOKBOOK_NAME_MAX_LENGTH: usize = 64;
     /// How deep dependencies of dependencies are followed, which a cycle of paths would make endless.
     pub const COOKBOOK_DEPENDENCY_MAX_DEPTH: usize = 16;
-    const COOKBOOK_KEYS: [&'static str; 3] = ["cookbook", "dependencies", "skills"];
+    const COOKBOOK_KEYS: [&'static str; 2] = ["cookbook", "dependencies"];
+    /// The table that named a cookbook's skills before its modules referenced them by folder.
+    const COOKBOOK_SKILLS_TABLE: &'static str = "skills";
     const COOKBOOK_FIELDS: [&'static str; 4] = ["name", "version", "description", "entry"];
 
     /// A program of one source, as `runa_cc_check` takes it: its imports find nothing.
@@ -623,6 +625,14 @@ impl Cookbook {
                         fields.list_dependencies.push(name.get_ref().to_string());
                     }
                 }
+                Self::COOKBOOK_SKILLS_TABLE => list_diagnostics.push(
+                    fault(
+                        Code::ManifestSkills,
+                        key.span(),
+                        "cookbook.toml no longer lists skills: each module names the skills it uses by their folders".to_string(),
+                    )
+                    .with_note("delete [skills]; a skill's version is the commit of the git submodule that holds it"),
+                ),
                 other if Self::COOKBOOK_KEYS.contains(&other) => {}
                 other => list_diagnostics.push(
                     fault(
@@ -630,7 +640,7 @@ impl Cookbook {
                         key.span(),
                         format!("cookbook.toml has no key {other}"),
                     )
-                    .with_note("its tables are [cookbook], [dependencies] and [skills]"),
+                    .with_note("its tables are [cookbook] and [dependencies]"),
                 ),
             }
         }

@@ -144,6 +144,14 @@ pub enum Code {
     UnimportableFile,
     /// A global, variable or parameter named as a built-in name it hides, as `prompt`.
     ShadowsBuiltin,
+    /// A skill's path naming no folder.
+    SkillNotFound,
+    /// A skill's folder holding no `SKILL.md`.
+    SkillWithoutFile,
+    /// A skill's path that is absolute or goes above the cookbook's root.
+    SkillOutsideCookbook,
+    /// A `[skills]` table in `cookbook.toml`, which modules naming their skills by folder replaced.
+    ManifestSkills,
 }
 
 impl Code {
@@ -206,6 +214,10 @@ impl Code {
             Code::UnboundModule => "RL0128",
             Code::ManifestInvalid => "RL0129",
             Code::MissingEntry => "RL0130",
+            Code::SkillNotFound => "RL0131",
+            Code::SkillWithoutFile => "RL0132",
+            Code::SkillOutsideCookbook => "RL0133",
+            Code::ManifestSkills => "RL0134",
             Code::Unreachable => "RL0901",
             Code::HandlerReturnValue => "RL0902",
             Code::ManifestUnknownKey => "RL0903",

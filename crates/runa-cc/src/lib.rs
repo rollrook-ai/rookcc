@@ -15,6 +15,7 @@ pub mod modules;
 pub mod outline;
 pub mod parser;
 pub mod scope;
+pub mod skills;
 pub mod source;
 pub mod symbols;
 pub mod tasks;

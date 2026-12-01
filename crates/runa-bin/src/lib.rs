@@ -14,8 +14,8 @@ pub use instruction::{
     Part, RegionId, Slot, StatementId, Template, Test,
 };
 pub use program::{
-    Event, Function, FunctionKind, Global, GlobalValue, Handler, Region, Rule, RunaBin, SourceInfo,
-    Start,
+    Event, Function, FunctionKind, Global, GlobalValue, Handler, Region, Rule, RunaBin, SkillLink,
+    SourceInfo, Start,
 };
 pub use source_map::{
     FunctionSourceMap, InstructionSource, Local, RegionSource, SourceMap, StatementInfo,

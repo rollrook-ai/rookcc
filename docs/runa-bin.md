@@ -1,4 +1,4 @@
-# runa-bin, version 3
+# runa-bin, version 4
 
 runa-bin is what runa-cc compiles a Runa program to, what runa-rt runs and what runa-gdb debugs. It is JSON. Where the old runtime walked the parsed program by AST paths, a runa-bin is a control-flow graph: every task and every handler is a *function*, a flat list of *instructions* with stable ids, and a run's place is always a function and an instruction. The Rust types are in `crates/runa-bin`; this page is the contract they implement.
 
@@ -22,9 +22,9 @@ runa-bin is what runa-cc compiles a Runa program to, what runa-rt runs and what 
 | Field | Is |
 |---|---|
 | `format` | always `"runa-bin"` |
-| `version` | `3` for a program that reads the run's prompt, else `2` ([below](#version-3)). A change an older reader would misread bumps it; `RunaBin::from_json` reads versions 1 to 3 and refuses any other |
+| `version` | `4` for a program whose modules reference skills ([below](#version-4)), else `3` for one that reads the run's prompt ([below](#version-3)), else `2`. A change an older reader would misread bumps it; `RunaBin::from_json` reads versions 1 to 4 and refuses any other |
 | `compiler` | the compiler that wrote it |
-| `sources` | the files of the program, the entry first, then each module in the order first imported ([modules.md](modules.md)): each file's path from the cookbook root (the file name of a lone file, `null` for source from a string), `sha256:` and the SHA-256 of its UTF-8 bytes, its length in bytes, and the text itself, so a debugger can show lines without fetching the cookbook. A *file index* is an index here |
+| `sources` | the files of the program, the entry first, then each module in the order first imported ([modules.md](modules.md)): each file's path from the cookbook root (the file name of a lone file, `null` for source from a string), `sha256:` and the SHA-256 of its UTF-8 bytes, its length in bytes, and the text itself, so a debugger can show lines without fetching the cookbook, and, from version 4, the skills it references (`skills`, left out when none). A *file index* is an index here |
 | `globals` | the top-level `let`s of every module, the entry's first, then each module's in the order of `sources`; a `GlobalId` is an index here |
 | `rules` | the entry module's top-level `rule`s, in order |
 | `start` | the task `start` names, a task of the entry, or `null`; its parameters are the run's arguments, given at launch and put in slots `0..param_count` of its frame, in order |
@@ -103,7 +103,7 @@ An **operand** is a value an instruction reads:
 | `{"kind": "error"}` | the frame's error |
 | `{"kind": "subject"}` | in a handler, what set it off: the path edited (relative to the project), the command run, or the prompt; empty for `start` and `idle` |
 | `{"kind": "agent", "field": "model" \| "harness"}` | a fact about the agent the run is in, from the harness |
-| `{"kind": "prompt"}` | the run's prompt: the words it was started with, `""` when none; read anywhere, in a version-3 runa-bin only |
+| `{"kind": "prompt"}` | the run's prompt: the words it was started with, `""` when none; read anywhere, in a version-3 or later runa-bin only |
 
 A **template** is an array of parts, each `{"text": "…"}`, kept as written (escapes already resolved), or `{"ref": <operand>}`, shown as text by the table above. Filling a template never needs the agent.
 
@@ -227,10 +227,14 @@ with `pc` the next instruction (or, while yielding, the one it yields at), `endi
 * **`finish`**: run until the current frame is popped.
 * **`print`, `set`, `backtrace`**: frames give `(function, pc)`; `span_of(pc)` and `statement_of(pc)` give the line, in the function's `file`, `locals_at(pc)` the names.
 
+## Version 4
+
+Version 4 is version 3 with each source's `skills`, the skills the file references ([modules.md](modules.md#skills)), in the order written: `[{"alias": "design", "path": "skills/anthropic/skills/frontend-design", "name": "frontend-design"}]`. `alias` is the name the file's text knows the skill by, `path` the skill's folder from the cookbook root (a dependency's after `@<dependency>/`), and `name` the skill's name, its `SKILL.md`'s `name` else its folder's, which the agent has it installed under. runa-cc writes version 4 only for a program that references a skill, so a reader of version 3 still runs every other one; a version-3 or older runa-bin holding `skills` is refused as not holding together. `RunaBin::skill_of(file, alias)` finds a file's skill.
+
 ## Version 3
 
 Version 3 is version 2 with one more operand, `{"kind": "prompt"}`, the run's prompt. runa-cc writes the oldest version that holds the program: 3 when a rule or an instruction reads `prompt`, else 2, so a runtime that reads version 2 still runs every program that does not read it, and refuses one that does with a version error rather than misreading it. A version-2 runa-bin holding the operand is refused as not holding together. `RunaBin::reads_prompt` tells whether a program reads it, which a runtime uses to tell the agent the prompt itself when the program does not.
 
 ## Version 1
 
-Version 1 is a program of one file: `source`, one `{"name", "hash", "length", "text"}`, in place of `sources`, and no `file` or `module` anywhere. `RunaBin::from_json` reads it as version 2: `source` as the one entry of `sources`, `file` 0 on every global, rule, handler and function, and `module` `""` on every function, so a runtime holds one shape. runa-cc writes version 2 or 3 only, a lone file with one source.
+Version 1 is a program of one file: `source`, one `{"name", "hash", "length", "text"}`, in place of `sources`, and no `file` or `module` anywhere. `RunaBin::from_json` reads it as version 2: `source` as the one entry of `sources`, `file` 0 on every global, rule, handler and function, and `module` `""` on every function, so a runtime holds one shape. runa-cc writes version 2, 3 or 4 only, a lone file with one source.

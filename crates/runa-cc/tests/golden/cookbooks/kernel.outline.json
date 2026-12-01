@@ -10,6 +10,7 @@
     "@runa-authoring/edit.runa": {
       "module": "runa_authoring.edit",
       "imports": [],
+      "skills": [],
       "rules": [],
       "globals": [],
       "handlers": [],
@@ -180,6 +181,7 @@
           "resolved": "@runa-authoring/edit.runa"
         }
       ],
+      "skills": [],
       "rules": [
         {
           "text": {
@@ -639,6 +641,7 @@
     "optimize/diagnose.runa": {
       "module": "optimize.diagnose",
       "imports": [],
+      "skills": [],
       "rules": [
         {
           "text": {
@@ -1049,6 +1052,7 @@
           "resolved": "main.runa"
         }
       ],
+      "skills": [],
       "rules": [],
       "globals": [],
       "handlers": [
@@ -1504,6 +1508,7 @@
       }
     }
   },
+  "skills": [],
   "builtins": [
     {
       "name": "prompt",
