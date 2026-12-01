@@ -1,15 +1,17 @@
-# runa-bin, version 4
+# runa-bin, version 5
 
-runa-bin is what runa-cc compiles a Runa program to, what runa-rt runs and what runa-gdb debugs. It is JSON. Where the old runtime walked the parsed program by AST paths, a runa-bin is a control-flow graph: every task and every handler is a *function*, a flat list of *instructions* with stable ids, and a run's place is always a function and an instruction. The Rust types are in `crates/runa-bin`; this page is the contract they implement.
+runa-bin is what runa-cc compiles a Runa program to, what runa-rt runs and what runa-gdb debugs. It is JSON. Every task and every handler is a *function*: a flat list of *instructions* with stable ids, so a run's place is always a function and an instruction. Values are typed (Python's `None`, `bool`, `int`, `float`, `str`, `list`, `dict`, `tuple`, and Runa's own `ShResult`, `Job`, `Window`, `Skill`, `Failure`); instructions read *expressions*, trees runa-rt evaluates at once with the evaluator of `crates/runa-eval`, which runa-cc also uses to compute globals. The Rust types are in `crates/runa-bin`; this page is the contract they implement. [python-syntax.md](python-syntax.md) is the language this compiles.
+
+Version 5 replaces versions 1 to 4 outright: `RunaBin::from_json` reads version 5 only, and no reader reads both shapes.
 
 ## The file
 
 ```json
 {
   "format": "runa-bin",
-  "version": 2,
-  "compiler": "runa-cc 0.1.0",
-  "sources": [ { "name": "main.runa", "hash": "sha256:…", "length": 412, "text": "…" }, … ],
+  "version": 5,
+  "compiler": "runa-cc 0.2.0",
+  "sources": [ { "name": "main.runa", "hash": "sha256:…", "length": 412, "text": "…", "skills": [ … ] }, … ],
   "globals": [ … ],
   "rules": [ … ],
   "start": { "function": 0, "span": … },
@@ -22,35 +24,66 @@ runa-bin is what runa-cc compiles a Runa program to, what runa-rt runs and what 
 | Field | Is |
 |---|---|
 | `format` | always `"runa-bin"` |
-| `version` | `4` for a program whose modules reference skills ([below](#version-4)), else `3` for one that reads the run's prompt ([below](#version-3)), else `2`. A change an older reader would misread bumps it; `RunaBin::from_json` reads versions 1 to 4 and refuses any other |
+| `version` | `5` |
 | `compiler` | the compiler that wrote it |
-| `sources` | the files of the program, the entry first, then each module in the order first imported ([modules.md](modules.md)): each file's path from the cookbook root (the file name of a lone file, `null` for source from a string), `sha256:` and the SHA-256 of its UTF-8 bytes, its length in bytes, and the text itself, so a debugger can show lines without fetching the cookbook, and, from version 4, the skills it references (`skills`, left out when none). A *file index* is an index here |
-| `globals` | the top-level `let`s of every module, the entry's first, then each module's in the order of `sources`; a `GlobalId` is an index here |
-| `rules` | the entry module's top-level `rule`s, in order |
-| `start` | the task `start` names, a task of the entry, or `null`; its parameters are the run's arguments, given at launch and put in slots `0..param_count` of its frame, in order |
-| `handlers` | the `on` handlers of every module, the entry's first, then each module's in the order of `sources`, each module's in the order written |
-| `functions` | every task and handler; a `FunctionId` is an index here |
+| `sources` | the files of the program, the entry first, then each module in the order first imported ([modules.md](modules.md)): the path from the cookbook root (the file name of a lone file, `null` for source from a string), `sha256:` and the SHA-256 of the UTF-8 bytes, the length in bytes, the text, and `skills`, the skills the file declares (left out when none): `[{"alias": "design", "path": "skills/frontend-design", "name": "frontend-design"}]`, `alias` the global that holds it, `path` its folder from the cookbook root (a dependency's after `@<dependency>/`), `name` its `SKILL.md`'s `name`, else its folder's. A *file index* is an index here |
+| `globals` | the globals of every module, the entry's first, then each module's in the order of `sources`; a `GlobalId` is an index here |
+| `rules` | the entry module's top-level `Rule`s, in order |
+| `start` | the task `Start` names, a top-level task of the entry, or `null` |
+| `handlers` | the handlers of every module, the entry's first, then each module's in the order of `sources`, each module's in the order written |
+| `functions` | every task, then every handler; a `FunctionId` is an index here |
 | `source_map` | debug information, one entry per function, in the same order; a runtime that only runs the program may ignore it |
 
-A **span** everywhere is `{"start": {"line", "column", "offset"}, "end": {…}}`: lines and columns from 1, columns counted in characters (Unicode scalar values), byte offsets from 0, `end` just past the last character. A span is in the file of what holds it: a global's, a rule's or a handler's `file`, and for everything in a function and its source map, the function's `file`.
+A **span** everywhere is `{"start": {"line", "column", "offset"}, "end": {…}}`: lines and columns from 1, columns in characters (Unicode scalar values), byte offsets from 0, `end` just past the last character. A span is in the file of what holds it: a global's, a rule's or a handler's `file`, and for everything in a function and its source map, the function's `file`.
+
+## Constants and types
+
+A **constant** is a value fixed in the file: a global, a literal, a parameter's default. It is also the form a value takes whenever it crosses frames (an argument, a return value, a job's result, an inline defer's captured argument) and the natural form for a trace to log values in. It is tagged by `type`:
+
+| `type` | Fields | Python |
+|---|---|---|
+| `none` | | `None` |
+| `bool` | `value` | `True`, `False` |
+| `int` | `value`, a 64-bit integer | `int` |
+| `float` | `value`, a number, or the string `"inf"`, `"-inf"` or `"nan"` | `float` |
+| `str` | `value` | `str` |
+| `list` | `items`: constants | `list` |
+| `tuple` | `items`: constants | `tuple` |
+| `dict` | `entries`: `[[key, value], …]` in insertion order; keys `str`, `int` or `bool` | `dict` |
+| `range` | `start`, `stop`, `step` (never 0) | `range(…)` |
+| `skill` | `name`, `path` | a `Skill` |
+| `sh_result` | `ok`, `out`, `code` (`-1` when the command did not exit on its own) | a `ShResult` |
+| `job` | `id`, the run's id for the job | a `Job` |
+| `window` | `id` (the window host's), `app`, `title` | a `Window` |
+| `failure` | `failure` (the kind), `message`, `cause` (a failure constant, left out for none) | a `Failure` |
+
+The failure kinds are `Failure`, `ValueError`, `TypeError`, `KeyError`, `IndexError` and `ZeroDivisionError`. `Failure` is the base: an `except Failure` catches every kind.
+
+A **type** (`TypeSpec`), tagged by `type`, is what an annotation spells: `any`, `none`, `bool`, `int`, `float`, `str`, `list {item}`, `dict {key, value}`, `tuple {items}` (exactly these), `tuple_of {item}` (`tuple[T, ...]`), `union {options}`, `literal {values}` (constants), `range`, `sh_result`, `job {result}`, `window`, `skill`, `failure {failure}`. A `bool` is an `int` and an `int` a `float`; `list` checks every item; `literal` compares values with `==`.
 
 ## Globals, rules, start and handlers
 
-A global is `{"name", "value", "file", "span"}` with `value` either `{"kind": "text", "text": "…"}` or `{"kind": "list", "items": ["…"]}`. A global's text is fixed: it names no variable.
+A global is `{"name", "value", "file", "span"}`, `value` a constant the compiler computed. A global never changes: reading it (`global` below) gives a fresh copy.
 
-A rule is `{"text": <template>, "file", "span"}`. Its template reads only globals of its module, `agent` and `prompt` (below), and is filled in each time the rule is told.
+A rule is `{"text", "file", "span"}`, `text` an expression reading only globals of its module, `agent` and `prompt`, shown as text (as `do` shows its text) each time the rule is told.
 
-A handler is `{"event", "pattern", "function", "file", "span"}`. `event` is `start`, `edit`, `command`, `prompt` or `idle`. `pattern` is the glob a path (`edit`, `*` within a directory, `**` across them) or a command (`command`, `*` anything) must match, the text a prompt must contain (`prompt`), or `null`. `function` is the handler's function, which begins by testing the handler's `if`, if it has one.
+A handler is `{"name", "event", "pattern", "function", "file", "span"}`. `name` is its `def`'s (after its module's name and a `.` for a module other than the entry), shown in the trace. `event` is `start`, `edit`, `command`, `prompt` or `idle`. `pattern` is the glob a path (`edit`; `*` within a directory, `**` across them) or a command (`command`; `*` anything) must match, the text a prompt must contain (`prompt`), or `null`. `function` is the handler's function, which begins by testing its `when=`, if it has one, and runs `decline` when it does not hold.
 
 ## Functions
 
 ```json
 {
   "id": 1, "kind": "task", "name": "release.check", "module": "", "file": 0,
-  "path": ["release", "check"],
-  "parent": 0, "rules": [ … ], "param_count": 1, "slot_count": 3,
+  "path": ["release", "check"], "parent": 0,
+  "rules": [ … ],
+  "param_count": 1,
+  "params": [ { "name": "version", "type": { "type": "str" }, "default": null } ],
+  "returns": { "type": "literal", "values": [ { "type": "str", "value": "tried" } ] },
+  "doc": "Check the release.",
+  "slot_count": 3,
   "regions": [ { "id": 0, "entry": 12, "end": 14 } ],
-  "instructions": [ { "id": 0, "op": "do", "text": [ … ] }, … ]
+  "try_regions": [ { "start": 2, "end": 5, "clauses": [ { "kinds": ["ValueError"], "dest": 2, "target": 6 } ] } ],
+  "instructions": [ { "id": 0, "op": "do", "text": { … } }, … ]
 }
 ```
 
@@ -58,129 +91,153 @@ A handler is `{"event", "pattern", "function", "file", "span"}`. `event` is `sta
 |---|---|
 | `id` | its index in `functions` |
 | `kind` | `task` or `handler` |
-| `name` | a task's path joined by `.`, after its module's name and a `.` for a module other than the entry (`optimize.diagnose.diagnose`); a handler's `on`, event and quoted pattern |
-| `module` | the module it is written in, as imports name it (`optimize.diagnose`, `runa_authoring.edit`); `""` for the entry |
-| `file` | the index in `sources` of the file it is written in |
+| `name` | a task's path joined by `.`, after its module's name and a `.` for a module other than the entry (`optimize.diagnose.diagnose`); a handler's `def` name, likewise |
+| `module` | the module it is written in, as imports name it; `""` for the entry |
+| `file` | the index in `sources` of its file |
 | `path` | a task's names from the top level of its module down; empty for a handler |
 | `parent` | the task this one is written in; `null` at the top level and for a handler |
-| `rules` | a task's rules, in force from its start to its end, however it ends: for a task of a module other than the entry, that module's top-level rules first, then the task's own |
-| `param_count` | how many parameters the task takes; a call puts its arguments in slots `0..param_count`, in order; 0 for a handler |
+| `rules` | a task's rules, in force from its start to its end, however it ends: for a task of a module other than the entry, that module's top-level rules first, then the task's own `Rule(…)`s |
+| `param_count` | how many parameters it takes, the length of `params` |
+| `params` | each parameter: its `name`, its annotated `type` (`null` when not annotated) and its `default` (a constant, `null` for none) |
+| `returns` | the annotated return type; `null` when not annotated |
+| `doc` | the docstring; `null` for none |
 | `slot_count` | how many slots its frame holds |
 | `regions` | its defer regions, by `RegionId` |
+| `try_regions` | its try regions, innermost first ([Failures](#failures)) |
 | `instructions` | its instructions; a frame begins at instruction 0 |
 
-Tasks come first, module by module in the order of `sources`, each module's numbered breadth first in the order written: its top-level tasks, then the tasks inside them, and so on. Handlers follow, in the order of `handlers`. Every `run` and `async run` was resolved by the compiler (the innermost task around it first, outward, then the top level of its module, then the names its module imports), so instructions name functions by id and the runtime never looks up a task by name.
+Tasks come first, module by module in the order of `sources`, each module's numbered breadth first in the order written (its top-level tasks, then the tasks inside them); handlers follow, in the order of `handlers`. Every call and `Async` was resolved by the compiler, so instructions name functions by id.
 
-The instructions of a function are laid out as: the handler's condition and its `decline` (handlers only), the body, the body's `end`, then each defer region in the order its `defer` is written, each ending in `defer_end`. An instruction's id is its index; ids are stable for given sources, so a stored `(function, instruction)` stays valid as long as every hash in `sources` is unchanged.
+The instructions of a function are laid out as: the handler's `when=` and its `decline` (handlers only), the body, the body's `end`, then each defer region in the order its `defer` instruction is reached in the text, each ending in `defer_end`. An instruction's id is its index; ids are stable for given sources.
 
-### Slots
+### Frames, slots and the heap
 
-A frame is an array of `slot_count` slots. The first `param_count` slots are the task's parameters. The compiler gives every `let`, every `for` variable, and every temporary (the answer of an `ask` or the result of a `sh` inside a condition, a loop's cursor or counter) a slot of its own; names are resolved at compile time and appear only in the source map. A slot holds one of:
+A frame is `slot_count` slots and a **heap** of the lists and dicts its slots refer to. The first `param_count` slots are the parameters. Every local of a task has one slot for the whole task, as Python scopes names; temporaries (a turn's answer inside an expression, a loop's cursor or counter, a comprehension's variables, an inline defer's captured arguments, a failure an `except` keeps) have slots of their own. A slot is unset until written; reading an unset slot raises `Failure`.
 
-| Value | Written by | Shown as text |
+Within a frame, lists and dicts are shared as Python shares them: `a = xs; a.append(1)` changes `xs`. Between frames they are **copied**: a `call` or `spawn` gives the callee copies of its arguments, `return` gives the caller a copy of the value, a job's `result` is a copy, and a `defer` copies its captured slots. runa-eval's `Frame` (slots and heap) is serializable as it is, so a runtime persists frames with their heaps; `Evaluator::to_constant` and `from_constant` make the copies.
+
+### Expressions
+
+An **expression** is tagged by `kind`. runa-rt evaluates it with `runa_eval::Evaluator`, which gives Python 3.12's semantics for each operator, built-in and method listed in [python-syntax.md](python-syntax.md); everything the evaluator does is deterministic, so replaying a run re-evaluates it. Each failure an expression raises (a `KeyError`, a `TypeError`, a limit) is raised at the instruction that evaluates it.
+
+| `kind` | Fields | Is |
 |---|---|---|
-| text | `let`, `ask text`, `iter_next` | itself |
-| list of text | `let`, `ask list` | items joined by `, ` |
-| answer (yes or no) | `ask` | `yes` or `no` |
-| command result `{ok, out, code}` | `sh` | `out` |
-| job | `spawn` | the job's `result` |
-| any of these | a parameter, or `call` with `dest`: the value a task returned | as that value is |
-| cursor, counter | `iter_start`, `round_start` | not shown |
+| `const` | `value` | a constant |
+| `slot` | `slot` | the slot's value |
+| `global` | `global` | a fresh copy of a global |
+| `prompt` | | the run's prompt, a `str`, `""` when none |
+| `subject` | | in a handler's function, what set it off: the path edited (relative to the project), the command run, or the prompt; `""` for `start` and `idle` |
+| `error` | | in a defer region, why the frame is ending: `""` when it ran out or returned, else the failure's message |
+| `agent` | `field`: `model` or `harness` | a fact about the agent the run is in |
+| `list`, `tuple` | `items` | a new list or tuple, items evaluated left to right |
+| `dict` | `entries`: `[{key, value}]` | a new dict, key then value, left to right |
+| `unary` | `op` (`neg`, `pos`, `not`), `operand` | |
+| `binary` | `op` (`add`, `sub`, `mul`, `div`, `floor_div`, `mod`, `pow`), `left`, `right` | both evaluated, left first |
+| `compare` | `left`, `comparisons`: `[{op, right}]`, `op` one of `eq` `ne` `lt` `le` `gt` `ge` `in` `not_in` `is` `is_not` | a chain, `a < b <= c`, stopping at the first that does not hold; `is` and `is_not` only ever against `None` |
+| `and`, `or` | `operands` | the first false (`and`) or true (`or`) operand, else the last, evaluating no more than needed |
+| `if` | `test`, `then`, `else` | only the branch taken is evaluated |
+| `call` | `function`, `args`, `kwargs` (`[{name, value}]`, left out when empty) | a Python built-in (`len` `range` `str` `int` `float` `bool` `list` `dict` `tuple` `enumerate` `zip` `min` `max` `sum` `sorted` `reversed` `any` `all` `abs` `round` `repr`) or a failure kind (`Failure` `ValueError` `TypeError` `KeyError` `IndexError` `ZeroDivisionError`) called to make a failure |
+| `isinstance` | `value`, `types`: type specs | whether the value is of one of the types |
+| `method` | `receiver`, `method`, `args`, `kwargs` | a method of `str`, `list` or `dict` by its Python name, the receiver evaluated first; a method Runa does not list raises `TypeError` |
+| `field` | `value`, `field` | `ok`, `out`, `code` of a `ShResult`; `result`, `error`, `done` of a `Job` (asked of the runtime; reading `result` of a failed job raises its failure); `app`, `title` of a `Window`; `message` of a `Failure` |
+| `index` | `value`, `index` | an item of a `str`, `list` or `tuple` (negative from the end) or a key of a `dict` |
+| `slice` | `value`, `lower`, `upper`, `step` (each left out for none) | |
+| `format` | `parts`: `[{"text": "…"} \| {"field": {value, conversion, spec}}]`, `conversion` `r`, `s` or left out, `spec` parts again, left out for none | an f-string. A field with no spec and no conversion shows a value as `show` does (below) |
+| `list_comp` | `element`, `generators` | a list comprehension, or a generator expression evaluated at once |
+| `dict_comp` | `key`, `value`, `generators` | |
 
-Each frame also keeps an **error**: empty when the frame begins, set to the callee's error after each `call`, and, while the frame ends, why it ended (empty for running out or `return`; the reason for `fail`; the message for a runtime error).
+A **generator** is `{"target", "iterable", "conditions"}`: each item of the iterable goes into `target` (slots the compiler set aside for the comprehension), and the item is kept when every condition is true. Generators nest outermost first.
 
-### Operands and templates
+**Showing a value as text** (the text of `do`, `ask`'s question, `warn`, a rule, `sh`'s command, an f-string field with no spec): Python's `str()`, except `None` shows as `""`, a `Skill` as the runtime's description of it (runa-rt fills in, for example, "the skill frontend-design, at …/SKILL.md"; `Host::skill_text`), a `Job` as its result, and a `Window` as its description, "the window {title} of {app}". This is `Evaluator::show`.
 
-An **operand** is a value an instruction reads:
+A **target** is where a value goes, tagged by `kind`: `slot {slot}`; `index {value, index}`, an item of a list or a key of a dict, `value` and `index` evaluated after the value assigned; `unpack {targets}`, a sequence of exactly as many items, each into its target in order.
 
-| Operand | Reads |
-|---|---|
-| `{"kind": "text", "text": <template>}` | the template, filled in |
-| `{"kind": "list", "items": [<template>, …]}` | a list, each item filled in |
-| `{"kind": "slot", "slot": n}` | the slot's value |
-| `{"kind": "slot", "slot": n, "field": f}` | a field: `ok` (an answer), `out`, `code` of a command result; `result` (the returned value), `error` of a job |
-| `{"kind": "global", "global": n}` | a global |
-| `{"kind": "error"}` | the frame's error |
-| `{"kind": "subject"}` | in a handler, what set it off: the path edited (relative to the project), the command run, or the prompt; empty for `start` and `idle` |
-| `{"kind": "agent", "field": "model" \| "harness"}` | a fact about the agent the run is in, from the harness |
-| `{"kind": "prompt"}` | the run's prompt: the words it was started with, `""` when none; read anywhere, in a version-3 or later runa-bin only |
+### Instructions
 
-A **template** is an array of parts, each `{"text": "…"}`, kept as written (escapes already resolved), or `{"ref": <operand>}`, shown as text by the table above. Filling a template never needs the agent.
+Every instruction is `{"id": n, "op": "<op>", …}`. Unless the table says otherwise it falls through to the next.
 
-### Tests
-
-A `branch` tests one of these, none of which needs the agent:
-
-| Test | Holds when |
-|---|---|
-| `{"test": "truthy", "value"}` | an answer is yes, a command result is `ok`, text or a list is not empty, a job's result is not empty |
-| `{"test": "empty", "value"}` | text or a list is empty |
-| `{"test": "equals", "value", "text"}` | the value shown as text equals the filled template |
-| `{"test": "not_equals", "value", "text"}` | it does not |
-| `{"test": "contains", "value", "text"}` | the value shown as text contains the template's text, or, for a list, one of its items does |
-
-## Instructions
-
-Every instruction is `{"id": n, "op": "<op>", …operands}`. Unless the table says otherwise it falls through to the next.
-
-| `op` | Operands | Does |
+| `op` | Fields | Does |
 |---|---|---|
-| `do` | `text` | **yields**: hands the agent the filled text as its next step; the run resumes at the next instruction when the agent ends its turn |
-| `ask` | `form` (`yes`, `list`, `text`), `question`, `dest` | **yields**: asks the agent; the answer, with its reason kept in the trace, goes to `dest` and the run resumes at the next instruction. Unanswered after three more turns, the frame ends with an error |
-| `sh` | `command`, `dest` | runs the filled command in the project without the agent (ten minutes at most) and keeps `{ok, out, code}` in `dest` |
-| `let` | `dest`, `value` | keeps the operand's value in `dest` |
+| `do` | `text`, `on` | **yields**: hands the agent the text, shown as text, as its next step; with `on` (a `Window` or a `list[Window]`), gives the agent computer use on exactly those windows for the turn. Resumes at the next instruction when the agent ends its turn |
+| `ask` | `form`, `question`, `options`, `among`, `on`, `dest` | **yields**: asks the agent; the typed answer goes to `dest`. `form` `yes` gives a `bool` (the reason kept in the trace), `text` a `str`, `list` a `list[str]`, `choice` a `str` that is one of `options` (a `list` or `tuple` of `str`; an answer that is none of them is asked again), `window` a `Window \| None` picked among `among` (a `list[Window]`; `null` for every window on screen), `windows` a `list[Window]`. Unanswered after three more turns, raises `Failure` |
+| `sh` | `command`, `dest` | runs the command, shown as text, in the project without the agent (ten minutes at most) and keeps its `ShResult` in `dest`; a non-zero exit raises nothing |
+| `windows` | `query`, `app`, `title`, `dest` | asks the window host, without the agent: `app` the app's windows front to back (`list[Window]`, `[]` when none), `window` the frontmost window of the app whose title contains `title` case-insensitively, or the frontmost with `title` `null` (`Window \| None`), `stage` the windows RollRook's stage manages in stage order (`list[Window]`). Where no window host is, raises `Failure("no window host here")` |
+| `assign` | `target`, `value` | evaluates the value, then keeps it in the target |
+| `eval` | `value` | evaluates the value for what it does (`items.append(x)`) and drops it |
+| `print` | `values`, `sep` | writes one line to the run's trace and log: each value as Python's `str()` shows it (`None` as `None`), joined by `sep` (a `str` or `None`, `null` for `" "`), evaluated after the values. Never sent to the agent, and not a warning |
 | `jump` | `target` | goes on at `target` |
-| `branch` | `test`, `then`, `else` | goes on at `then` when the test holds, else at `else` |
-| `iter_start` | `dest`, `list` | keeps a cursor over the list in `dest`; a value that is not a list ends the frame with an error |
-| `iter_next` | `iter`, `item`, `done` | a `for` loop's head: the cursor's next item goes to `item`, or, with none left, the run goes on at `done` |
+| `branch` | `test`, `then`, `else` | goes on at `then` when the value is true by Python's truth, else at `else` |
+| `iter_start` | `dest`, `iterable` | keeps a cursor over the value in `dest`: a `list` walked live by index, as Python does; a `tuple`, `str`, `range` or a `dict`'s keys from a snapshot. A value that is not iterable raises `TypeError` |
+| `iter_next` | `iter`, `item`, `done` | a `for` loop's head: the cursor's next item goes into the target `item`, or, with none left, the run goes on at `done` |
 | `round_start` | `counter` | keeps 0 in `counter` |
-| `round` | `counter`, `max`, `done` | a `while` loop's head, before its condition: with `max` rounds begun, goes on at `done`; else counts one more round |
-| `call` | `function`, `args`, `dest` | reads the argument operands, pushes a frame for the task with them in its first slots; when it has ended, sets this frame's error to its error, keeps the value it returned in `dest` (empty text for none) when `dest` is not `null`, and goes on at the next instruction |
-| `spawn` | `function`, `args`, `dest` | reads the arguments and starts the task with them as a job, beside this frame, in a subagent (in turn, as `call`, where no subagent can be); keeps the job in `dest` when it is not `null`, and records it as one of the frame's jobs |
-| `wait` | `jobs` | **yields** until the jobs in those slots, or with `null` every job the frame started, are done |
-| `return` | `value` | ends the frame as running out would, with the operand's value, of whatever kind, as what the `call` keeps in its `dest` and a job's `result`; `null` for none |
-| `warn` | `text` | records the filled text as a warning in the trace and shows it to the user; the run carries on, with no turn of the agent's |
-| `fail` | `reason` | ends the frame with the filled reason as its error |
+| `round` | `counter`, `max`, `done` | a `while` loop's head, before its condition: with `max` rounds begun, goes on at `done`; else counts one more round. Emitted only for a loop with `MaxRounds(n)` or whose condition or body holds a turn, a task call, `Async`, `Sh` or a window query (then `max` is 100) |
+| `call` | `function`, `args`, `dest` | evaluates the arguments, one per parameter in order (the compiler filled in keywords and defaults), and pushes a frame for the task with copies of them in its first slots. When that frame ends, keeps a copy of what it returned in `dest` (`None` when it returned nothing) unless `dest` is `null`, and goes on; when it ends failed, raises its failure here |
+| `spawn` | `function`, `args`, `dest` | evaluates the arguments and starts the task with copies of them as a job, beside this frame, in a subagent (in turn, as `call`, where no subagent can be); keeps the `Job` in `dest` when it is not `null`, and records it as one of the frame's jobs. A failed job does not fail this frame |
+| `wait` | `jobs` | **yields** until the jobs (each value a `Job`), or with `null` every job the frame started, have ended |
+| `return` | `value` | ends the frame as running out would, with the value (`null` for `None`) as what the caller's `call` keeps and a job's `result` |
+| `warn` | `text` | records the text, shown as text, as a warning in the trace and shows it to the user; the run carries on, with no turn of the agent's |
+| `raise` | `value`, `cause` | raises the failure `value` evaluates to (anything else raises `TypeError`), with `cause` (a `Failure` or `None`; left out for none) kept as its cause, shown in the trace |
 | `end` | | the end of the body: ends the frame as running out |
-| `defer` | `region`, `capture` | keeps the region with the current values of the `capture` slots |
-| `defer_end` | | the end of a defer region: goes on with the frame's ending (below) |
-| `decline` | | a handler whose condition does not hold: pops the frame with no defers, no rules and no trace of a run |
+| `defer` | `region`, `capture` | keeps the region with copies of the current values of the `capture` slots (empty for a block defer, which reads the frame's slots as they are when it runs) |
+| `defer_end` | | the end of a defer region: goes on with the frame's ending |
+| `decline` | | a handler whose `when=` does not hold: pops the frame with no defers, no rules and no trace of a run |
 
-Only `do`, `ask` and `wait` yield to the agent; everything between two of them runs at once. A runtime should bound the instructions it runs without a yield (rook-caw used 1,000) and end the run with an error past it.
+Only `do`, `ask` and `wait` yield to the agent; everything between two of them runs at once.
+
+**Limits.** runa-rt bounds the work done between two yields to 1,000,000 evaluation steps (`Budget::BUDGET_STEPS`; the evaluator counts one per node it evaluates and one per item a built-in, method or comprehension walks, and runa-rt adds one per instruction run), a `str` to 10 MB and a `list`, `dict` or `tuple` to 100,000 items. Past any of them it raises `Failure("the program computed too long without a step")` (or the size's message), which a `try` can catch. `Budget::reset` is called at each yield.
+
+### Failures
+
+A failure is raised at an instruction: by `raise`, by an expression (a `KeyError`, a `TypeError`, a limit), by an unanswered `ask`, by a declined irreversible action (`Failure("the user declined: …")`), by a window closed before its turn, or by a `call` whose callee ended failed. Then:
+
+1. **Try regions.** A try region is `{"start", "end", "clauses"}`: the instructions `[start, end)` it protects. Regions are listed innermost first. The runtime takes each region holding the instruction, in order, and in it the first clause that matches: a clause `{"kinds", "dest", "target"}` matches when `kinds` is `null` (every failure, as a `finally` uses) or names the failure's kind, or `Failure`. It keeps the failure in `dest` (when not `null`) and goes on at `target`. A region holding the instruction with no matching clause passes the failure to the next region.
+2. **The frame ends failed** when no region catches it: its error is the failure's message, and it ends as below. Its caller's `call` then raises the same failure at the `call`, and so on up; the run ends failed when the start task or a handler ends failed. A job that ends failed records its failure, which `job.error` shows and reading `job.result` raises.
+
+How the compiler uses regions: for `try: B except K as e: H else: E finally: F` it emits B, a jump to E, each H, E, then F on the normal path; a region over B with one clause per `except` (`dest` the slot of `e`, or a hidden slot); and, when there is a `finally`, a region over B, the handlers and E with one clause of `kinds` `null` whose target runs F again and then raises the kept failure. A `return`, `break` or `continue` leaving a `try` with a `finally` jumps to a copy of F placed after the statement, outside both regions, that then returns, breaks or continues. A bare `raise` in an `except` raises the slot that `except` kept.
 
 ### How a frame ends
 
-A frame ends at `return`, `fail`, `end` or a runtime error. Then, in order:
+A frame ends at `return`, `end`, or a failure no region catches. Then, in order:
 
-1. Its error is set (empty for running out and `return`; the reason for `fail`; the message for a runtime error), and its result for `return`.
-2. It waits, yielding, for every job it started that is not done.
-3. It runs its kept defers, the one kept last first. For each: the `capture` slots are given back the values kept with it, and the run goes on at the region's `entry` until its `defer_end`. A region that errs is left for the next one; its jobs are waited for at its `defer_end`.
-4. The task's own rules are lifted, and the frame is popped. A `call` that pushed it reads its error; a job it ran is done, with its result and error.
+1. Its result is kept for `return`, and its error is set: `""` for running out and `return`, the failure's message for a failure.
+2. It waits, yielding, for every job it started that has not ended.
+3. It runs its kept defers, the one kept last first. For each: the `capture` slots are given back the copies kept with it, and the run goes on at the region's `entry` until its `defer_end`. The region reads `error` as the frame's error. A failure escaping a region is recorded in the trace and the next region runs; a region's jobs are waited for at its `defer_end`. Try regions inside a defer region catch as anywhere else.
+4. The task's rules are lifted and the frame is popped. A `call` that pushed it keeps its result, or raises its failure; a job it ran has ended, with its result or its failure.
 
-`fail` never appears inside a region, and every jump in a region stays inside it: the compiler compiles a bare `return` in a defer to a `jump` to the region's `defer_end`.
+Nothing in a region leaves it: the compiler refuses `raise` and `Fail` in a block defer outside a `try` inside it, and compiles a bare `return` in a block defer to a `jump` to the region's `defer_end`.
+
+### Run arguments
+
+`start`'s task takes its parameters from the launch, which gives text. A parameter with a `type` is parsed from that text (`int`, `float`, `bool` from `true`/`false`, JSON for `list`, `dict` and `tuple`, a union tried in order, a literal matched; `Evaluator::parse_argument`), a parse failure refusing the launch; one with no `type` stays `str`. A parameter with a `default` may be left out.
+
+**Type checks.** A task's parameters with a `type` are checked as it begins (`Evaluator::check_type`), and its value against `returns` as it returns, each raising `TypeError` on a mismatch.
 
 ## How each construct lowers
 
 | Runa | Instructions |
 |---|---|
-| `do "…"` | `do` |
-| `let x = "…"`, `[…]`, `y`, `y.f` | `let` into a new slot |
-| `let x = ask …` / `sh …` | `ask` / `sh` straight into x's slot |
-| `let j = async run t(a)` | `spawn` with `args` and `dest` |
-| `async run t(a)` | `spawn` with `dest: null` |
-| `run t(a, b)` | the arguments' `ask` or `sh` if any, `call` with `args` and `dest: null` |
-| `let r = run t(a)` | `call` with `dest` |
-| `wait a b` / `wait` | `wait` with those slots / `null` |
-| `if c` … `elif d` … `else` … | c's branches, its body, `jump` to the end; d's branches, its body, `jump`; the else body |
-| `for x in v` | v's `ask` if it is one, `iter_start`, head: `iter_next`, body, `jump` head |
-| `while c max n` | `round_start`, head: `round`, c's branches, body, `jump` head |
-| `break` / `continue` | `jump` to the loop's exit / head |
-| `warn "…"`, `fail "…"`, `return [v]` | `warn`, `fail`, `return` |
-| `defer …` | `defer`, and a region after the body's `end` |
-| task end | `end` |
-| `on e "p" if c` | c's branches, `decline`, body, `end` |
+| `Do(t, on=w)` | `do` |
+| `x = Ask(q)`, `AskText`, `AskList`, `AskChoice(q, options)`, `AskWindow(q, among=…)`, `AskWindows` | `ask` into a temporary, then `assign` (`yes`, `text`, `list`, `choice`, `window`, `windows`) |
+| `x = Sh(c)` | `sh`, then `assign` |
+| `GetWindows(a)`, `GetWindow(a, title=…)`, `StageWindows()` | `windows` (`app`, `window`, `stage`) |
+| `x = expr`, `x += v`, `a, b = …`, `d[k] = v` | `assign` |
+| `items.append(x)` and other expression statements | `eval` |
+| `print(…)` | `print` |
+| `t(a, b=1)` / `x = t(a)` | `call` with `dest` `null` / a temporary |
+| `Async(t, a)` / `j = Async(t, a)` | `spawn` |
+| `Wait(j)` / `Wait()` | `wait` with those jobs / `null` |
+| `if` … `elif` … `else` | each condition's branches, its body, `jump` to the end |
+| `for x in v` | `iter_start`, head: `iter_next`, body, `jump` head |
+| `while MaxRounds(n) and c` | `round_start`, head: `round`, c's branches, body, `jump` head |
+| `while c` | as above with `max` 100 when the loop holds a step, else no counter: head: c's branches, body, `jump` head |
+| `break` / `continue` | `jump` to the loop's exit / head, through any `finally` |
+| `return v`, `Warn(t)`, `Fail(t)`, `raise e from c` | `return`, `warn`, `raise Failure(t)`, `raise` |
+| `try` | the body, handlers, `else` and `finally` with try regions ([Failures](#failures)) |
+| `Defer(f, *args)` | `assign` of each argument to a slot, `defer` capturing them, and a region calling `f` on them (`do`, `warn`, `print`, `sh` or `call`) |
+| `@Defer def …` | `defer` capturing nothing, and a region holding the block's body |
+| a handler's `when=` | its branches, `decline`, the body |
 
-Conditions lower to branches, left to right, testing no more than needed: `a and b` asks `b` only when `a` holds, `a or b` only when it does not, `not a` swaps the targets, `true` and `false` are `jump`s. An `ask` or a `sh` in a condition is an `ask` or a `sh` into a temporary slot, followed by the `branch` that tests it.
+A condition holding no step is one `branch` on the whole expression. One holding a step lowers to branches, left to right, evaluating no more than needed (`a and b` takes `b`'s step only when `a` holds); each step goes into a temporary slot that the `branch` tests. In any other expression, each step (a turn, a task call, `Async`, `Sh`, a window query), and each `and`, `or`, conditional or comprehension holding one, becomes its instructions into a temporary slot, in the order written, and the rest of the expression reads those slots. A comprehension holding `Async` lowers to loops of `iter_start`, `iter_next`, `spawn` and `assign`.
 
 ## The source map
 
@@ -190,9 +247,9 @@ Conditions lower to branches, left to right, testing no more than needed: `a and
 {
   "function": 0,
   "span": …,
-  "statements": [ { "id": 0, "kind": "let", "span": …, "entries": [0] }, … ],
+  "statements": [ { "id": 0, "kind": "assign", "span": …, "entries": [0] }, … ],
   "instructions": [ { "span": …, "statement": 0 }, … ],
-  "locals": [ { "name": "version", "slot": 0, "kind": "text", "from": 1, "to": 9 } ],
+  "locals": [ { "name": "version", "slot": 0, "type": "str", "from": 0, "to": 9 } ],
   "regions": [ { "region": 0, "span": … } ]
 }
 ```
@@ -200,41 +257,20 @@ Conditions lower to branches, left to right, testing no more than needed: `a and
 | Field | Is |
 |---|---|
 | `span` | the task or handler as written, body included |
-| `statements` | every statement, by `StatementId`: its keyword (`do`, `let`, `if`, `elif`, `for`, `while`, `run`, `async`, `wait`, `break`, `continue`, `warn`, `fail`, `return`, `defer`, `condition` for a handler's `if`, `end` for the end of a body or of a defer region), its span (a block opener's first line only), and the instructions it begins at: its first, and for a loop its head too |
-| `instructions` | one per instruction: its span (an `ask` or a `sh` inside a statement has its own; others their statement's) and its statement |
-| `locals` | each named slot and the instructions `[from, to)` where its name reads it, parameters first, of kind `any`; a name set twice is two entries, and the later `from` wins |
-| `regions` | the `defer` each region came from |
+| `statements` | every statement, by `StatementId`: its kind (`do`, `assign`, `if`, `elif`, `for`, `while`, `call`, `async`, `wait`, `break`, `continue`, `warn`, `fail`, `return`, `defer`, `condition` for a handler's `when=`, `end` for the end of a body or of a defer region, `print`, `raise`, `sh`, `expr`, `try`, `except`, `else`, `finally`), its span (a block opener's first line only), and the instructions it begins at: its first, and for a loop its head too |
+| `instructions` | one per instruction: its span (a turn, a call or a command inside a statement has its own; others their statement's) and its statement |
+| `locals` | each named slot, with the type the compiler infers for it (`list[str]`, `Any` when it does not know) and the instructions `[from, to)` where its name reads it: the whole function, as Python scopes names |
+| `regions` | the `Defer` each region came from |
 
 ## What runtime state refers to
 
-A run's state needs no AST: it is a stack of frames, each
-
-```json
-{ "function": 1, "pc": 7, "slots": [ … ], "error": "", "result": null,
-  "defers": [ { "region": 0, "values": { "1": "api" } } ], "jobs": ["j1"], "ending": null }
-```
-
-with `pc` the next instruction (or, while yielding, the one it yields at), `ending` set once the frame is ending (and to which defer it has got), plus the run's pending yield, its handler queue and its jobs, and the hashes of the `sources` of the runa-bin it runs. A state saved against one set of hashes is not resumed against another.
+A run's state needs no syntax tree: a stack of frames, each its function, `pc` (the next instruction, or the one it yields at), its `runa_eval::Frame` (slots and heap), its error and result, its kept defers with their captured copies, its jobs and its ending, plus the run's pending yield, handler queue and jobs, and the hashes of `sources`. A state saved against one set of hashes is not resumed against another.
 
 ## How the debugger maps a run back
 
-* **Line breakpoint** on line L of file F: `RunaBin::statements_on_file_line(F, L)` gives the statements beginning there in the functions of that file (or, inside a multi-line text, covering it); the run stops when a frame's `pc` reaches one of their `entries`. `SourceMap::statements_on_line(L)` looks in every file, as for a program of one.
+* **Line breakpoint** on line L of file F: `RunaBin::statements_on_file_line(F, L)` gives the statements beginning there (or, inside a multi-line text, covering it); the run stops when a frame's `pc` reaches one of their `entries`.
 * **`ask` breakpoint**: stop before any `ask` instruction.
-* **Event breakpoint** (`on edit "…"`): stop at instruction 0 of the handler's function when a matching event queues it.
-* **Watch**: `locals_at(pc)` maps a name to its slot; stop after an instruction that writes it.
-* **`step`**: run until any frame's `pc` is a statement entry (`is_statement_entry`), entering calls.
-* **`next`**: the same, but only in the current frame or one below it in the stack.
-* **`finish`**: run until the current frame is popped.
-* **`print`, `set`, `backtrace`**: frames give `(function, pc)`; `span_of(pc)` and `statement_of(pc)` give the line, in the function's `file`, `locals_at(pc)` the names.
-
-## Version 4
-
-Version 4 is version 3 with each source's `skills`, the skills the file references ([modules.md](modules.md#skills)), in the order written: `[{"alias": "design", "path": "skills/anthropic/skills/frontend-design", "name": "frontend-design"}]`. `alias` is the name the file's text knows the skill by, `path` the skill's folder from the cookbook root (a dependency's after `@<dependency>/`), and `name` the skill's name, its `SKILL.md`'s `name` else its folder's, which the agent has it installed under. runa-cc writes version 4 only for a program that references a skill, so a reader of version 3 still runs every other one; a version-3 or older runa-bin holding `skills` is refused as not holding together. `RunaBin::skill_of(file, alias)` finds a file's skill.
-
-## Version 3
-
-Version 3 is version 2 with one more operand, `{"kind": "prompt"}`, the run's prompt. runa-cc writes the oldest version that holds the program: 3 when a rule or an instruction reads `prompt`, else 2, so a runtime that reads version 2 still runs every program that does not read it, and refuses one that does with a version error rather than misreading it. A version-2 runa-bin holding the operand is refused as not holding together. `RunaBin::reads_prompt` tells whether a program reads it, which a runtime uses to tell the agent the prompt itself when the program does not.
-
-## Version 1
-
-Version 1 is a program of one file: `source`, one `{"name", "hash", "length", "text"}`, in place of `sources`, and no `file` or `module` anywhere. `RunaBin::from_json` reads it as version 2: `source` as the one entry of `sources`, `file` 0 on every global, rule, handler and function, and `module` `""` on every function, so a runtime holds one shape. runa-cc writes version 2, 3 or 4 only, a lone file with one source.
+* **Event breakpoint**: stop at instruction 0 of the handler's function when a matching event queues it.
+* **Watch**: `locals_at(pc)` maps a name to its slot; stop after an instruction that writes it. A watch expression is evaluated with runa-eval against the frame.
+* **`step`**, **`next`**, **`finish`**: as before, by `is_statement_entry`.
+* **`print`, `set`, `backtrace`**: `span_of(pc)` and `statement_of(pc)` give the line; `set` parses a Python literal into a constant and puts it in the slot with `from_constant`.
