@@ -1,6 +1,6 @@
-# Runa in Python's syntax: a draft
+# Runa in Python's syntax
 
-Status: draft for review, nothing implemented. It maps every construct of today's Runa (the site's `runa/*.md`, runa-cc's grammar, checker and [language-notes.md](language-notes.md)) onto a Python-shaped surface. It defines the subset of everyday Python that Runa supports and what each part means in Runa, adds skills and windows, lists what stays refused, says what this needs from runa-bin and runa-rt, and ends with bye-world rewritten and the decisions still open.
+Status: the language's design, approved and implemented in runa-cc (version 1 of the Python syntax, runa-bin 5); runa-rt implements the runtime side from [runa-bin.md](runa-bin.md). It maps every construct of Runa's earlier syntax onto a Python-shaped surface, defines the subset of everyday Python that Runa supports and what each part means in Runa, adds skills and windows, lists what stays refused, says what this needs from runa-bin and runa-rt, and ends with bye-world rewritten (`crates/runa-cc/tests/fixtures/bye-world`, which compiles clean) and the decisions taken on the questions it left open. [grammar.md](grammar.md) is the grammar, [diagnostics.md](diagnostics.md) the codes (where a code this page proposed was taken, it gives the number used), and [language-notes.md](language-notes.md) what runa-cc decides where this page is silent.
 
 ## What stays and what changes
 
@@ -27,7 +27,7 @@ A Runa name used without being imported is refused: `Do is not imported here; ad
 
 | From | Names | Agent turn? |
 |---|---|---|
-| `runa`: agent turns | `Do`, `Ask`, `AskText`, `AskList`, `AskWindow`, `AskWindows` | **yes**, one turn each |
+| `runa`: agent turns | `Do`, `Ask`, `AskText`, `AskList`, `AskChoice`, `AskWindow`, `AskWindows` | **yes**, one turn each |
 | `runa`: jobs | `Async` (starts a subagent), `Wait` (yields until jobs end) | `Wait` yields; the job's own turns are its subagent's |
 | `runa`: outside the program, no agent | `Sh`, `GetWindows`, `GetWindow`, `StageWindows` | no |
 | `runa`: notes and failure | `Warn`, `Fail`, `Failure` | no |
@@ -60,7 +60,7 @@ Do(f"Tag release {version} and push the tag.")
 ```
 
 - **Only f-strings interpolate.** In a plain string, braces are literal and need no escape, so shell, JSON and Python snippets in `Sh("…")` stay as written. A plain string holding `{name}` where `name` is a variable in scope gets a warning (proposed RL0907, "this text is not an f-string; {version} is not filled in").
-- **Inside an f-string's braces**, any deterministic expression is allowed: `{len(files)}`, `{job.result}`, `{diag.threshold}`, `{", ".join(ids)}`, plus `!r`/`!s` and the format-spec mini-language for `str`, `int` and `float` (`{ratio:.1%}`). An agent turn, a task call, `Sh` or a window query inside braces is refused (proposed RL0031, "this would be a hidden step; keep it in a variable first"). Values are shown as Python's `str()` shows them, except: `None` shows as `""`, a window as its description, a skill as its reference ([Skills](#skills)), and a job as its result.
+- **Inside an f-string's braces**, any deterministic expression is allowed (as before Python 3.12, it cannot hold the f-string's own quote character; use the other one): `{len(files)}`, `{job.result}`, `{diag.threshold}`, `{", ".join(ids)}`, plus `!r`/`!s` and the format-spec mini-language for `str`, `int` and `float` (`{ratio:.1%}`). An agent turn, a task call, `Sh` or a window query inside braces is refused (proposed RL0031, "this would be a hidden step; keep it in a variable first"). Values are shown as Python's `str()` shows them, except: `None` shows as `""`, a window as its description, a skill as its reference ([Skills](#skills)), and a job as its result.
 - **Literal braces in an f-string** are `{{` and `}}`. The escapes `\{` and `\}` are gone. Other escapes are Python's.
 - **Triple-quoted text is dedented**, as today: first line trimmed, shared indentation removed, blank lines at either end dropped. *Python reads it as* text with its indentation kept. bye-world's heredoc relies on the dedent to put its `EOF` at column 0. A text that must keep its indentation goes in a plain one-line string with `\n`, or open question 6 adds a way.
 - `"a" "b"` concatenation, `+` and `str.format` all work as in Python. `%`-formatting of text is refused (proposed RL0048, "use an f-string").
@@ -151,6 +151,7 @@ def pick(chats: list[Window]) -> Optional[Window]:
 | `Ask(…)` | `bool` |
 | `AskText(…)` | `str` |
 | `AskList(…)` | `list[str]` |
+| `AskChoice(question, options)` | `Literal[…]` of the options when they are known before the run, else `str` |
 | `AskWindow(…)`, `GetWindow(…)` | `Window \| None` |
 | `AskWindows(…)`, `GetWindows(…)`, `StageWindows()` | `list[Window]` |
 | `Sh(…)` | `ShResult` |
@@ -195,7 +196,7 @@ banner = f"bye-world, {len(lanes)} lanes"
 design = Skill("./skills/frontend-design")
 ```
 
-A top-level assignment declares a **global constant**. runa-cc evaluates it at compile time from literals, operators, Python built-ins, f-strings and other globals, its module's or imported. It emits the value into runa-bin, refusing a cycle between globals (proposed RL0132) and anything that needs the run (an agent turn, `Sh`, a window, `prompt`). Today's ban on `{x}` in a global (RL0118) is lifted, because the compiler now orders globals. A global is frozen: assigning it twice (RL0114), `global` statements, and mutating it (`lanes.append(…)`, `retries["x"] = 1`) are refused. *Python reads it as* a mutable module variable.
+A top-level assignment declares a **global constant**. runa-cc evaluates it at compile time from literals, operators, Python built-ins, f-strings and other globals, its module's or imported. It emits the value into runa-bin, refusing a cycle between globals (RL0135) and anything that needs the run (an agent turn, `Sh`, a window, `prompt`; RL0136). Today's ban on `{x}` in a global (RL0118) is lifted, because the compiler now orders globals. A global is frozen: assigning it twice (RL0114), `global` statements, and mutating it (`lanes.append(…)`, `retries["x"] = 1`; RL0137) are refused. *Python reads it as* a mutable module variable.
 
 ### Rules
 
@@ -492,10 +493,10 @@ def build():
     Do(f"Read {design}, then write site/index.html.")
 ```
 
-- `Skill(path)` is a global's value only, so every skill is known at compile time. Its path is a plain string relative to the module's file.
-- **runa-cc checks it.** After `..` and symlinks are resolved, the path must be a directory inside the cookbook (or inside the dependency, for a dependency's module) holding a `SKILL.md`. Otherwise it is refused (proposed RL0131). The skill's name is its front matter's `name:`. A `SKILL.md` without a name gives a warning (proposed RL0908), and the folder's name is used.
+- `Skill(path)` is a global's value only (RL0138), so every skill is known at compile time. Its path is a plain string relative to the module's file.
+- **runa-cc checks it.** After `..` and symlinks are resolved, the path must be a directory inside the cookbook (or inside the dependency, for a dependency's module) holding a `SKILL.md`. Otherwise it is refused (RL0131 no such folder, RL0132 no `SKILL.md`, RL0133 outside the cookbook). The skill's name is its front matter's `name:`. A `SKILL.md` without a name gives a warning (proposed RL0908), and the folder's name is used.
 - **A skill is a value.** `{design}` in an f-string names it to the agent (runa-rt fills in, for example, "the skill frontend-design, at …/SKILL.md"). It can be imported from another module (`from build import design`), shared by a dependency, passed to a task and kept in a list.
-- **`cookbook.toml` has no `[skills]`.** A `[skills]` table is refused (RL0129, "declare skills in a module: name = Skill(\"./path\")"). `[cookbook]` and `[dependencies]` are unchanged.
+- **`cookbook.toml` has no `[skills]`.** A `[skills]` table is refused (RL0134, "declare skills in a module: name = Skill(\"./path\")"). `[cookbook]` and `[dependencies]` are unchanged.
 - **`@name` in text is plain text.** The draft does not keep it, for four reasons. Only `{design}` is checked, so a missing or renamed skill fails at compile time instead of mid-run. With `[skills]` gone, nothing resolves `@frontend-design` to a folder. `@` is common in ordinary text (`@types/node`, emails, handles, `HEAD@{1}`), and keeping it special would need escaping. And there should be one spelling. An `@word` matching a skill declared in the module, or a `SKILL.md` folder of the cookbook, gets a warning (proposed RL0909, "@frontend-design is plain text; write {design} in an f-string").
 
 ## Windows
@@ -592,9 +593,9 @@ Earlier the surface could change alone. With this subset it cannot. The changes:
 | **runa-gdb** | shows and sets text values | shows typed values, evaluates watch expressions with the same evaluator, and sets a variable from a Python literal |
 | **runa-cc** | parser, scope checker, lowering | a Python-subset parser with Python's tokenizer rules; a type checker with inference and narrowing; constant evaluation of globals; lowering of expressions, exception regions and comprehensions |
 | **outline** | tasks, rules, handlers, calls | add skills, handler names, docstrings, annotated signatures and inferred types for editors |
-| **runa-bin version** | 3 | 4; nothing reads both shapes, given no backward compatibility |
+| **runa-bin version** | 3 (4 with skills) | 5; nothing reads both shapes, given no backward compatibility |
 
-runa-cc and runa-rt must evaluate globals identically, so the evaluator lives in one Rust crate both link (`runa-bin` or a new `runa-eval`).
+runa-cc and runa-rt must evaluate globals identically, so the evaluator lives in one Rust crate both link: `crates/runa-eval`, beside `runa-bin` in the runa-cc workspace.
 
 ## bye-world, rewritten
 
@@ -850,14 +851,16 @@ def keep_a_page() -> None:
         Do("Write a plain site/index.html titled bye-world from whatever data/events.json holds, and say on it that the run did not finish.")
 ```
 
-## Open questions
+## Decisions on the open questions
 
-1. **Failure propagation** (needed for `try`/`except`) changes what existing cookbooks do: a failed step now stops its callers. Confirm, given no backward compatibility.
-2. **Values across tasks are copied.** That keeps jobs, the trace and replay simple, but *Python reads* calls as sharing lists and dicts. Keep copies, or share within one agent's thread and copy only into jobs.
-3. **Handler condition.** `when=` evaluated lazily, as drafted, or a guard as the handler's first statement (`if not …: return`), lowered to a decline.
-4. **Typed asks.** Should an annotation steer the agent, as in `count: int = AskText(…)` or `AskChoice(question, KINDS) -> Literal[…]`, with runa-rt checking the answer and asking again? Or should conversion stay explicit (`int(AskText(…))`, which can raise)?
-5. **What a comprehension may hold.** Deterministic only, as drafted, or also `Async`, which starts jobs without a turn of this agent (used in the research rewrite).
-6. **Dedent of triple-quoted text** stays Runa's, against Python's reading. Keep it, or follow Python and offer `textwrap.dedent`-like behaviour only when asked.
-7. **Who makes skills available**, now that `[skills]` is gone. Either `npx cookbooks` installs what the outline lists, or runa-rt attaches the program's skills per run.
-8. **Built-in values** `prompt`, `error`, `agent`, `subject`: implicit lowercase names, as drafted, or imported from `runa` so that every name is visibly defined.
-9. **Loop limits.** `while MaxRounds(5) and …` for loops with turns, and the step budget for pure ones. Confirm the spelling and the numbers: 1,000,000 steps, 10 MB, 100,000 items.
+The questions this draft left open were answered as it was approved:
+
+1. **Failure propagation**: yes, as in Python, `try`/`except`/`finally`/`raise` included.
+2. **Values across tasks are copied**: yes, arguments, returns, job results and inline `Defer` arguments.
+3. **Handler condition**: `when=` on the decorator.
+4. **Typed asks**: `AskChoice(question, options) -> Literal[…]` is added; the agent must answer one of the options, and runa-rt asks again otherwise. Conversion of `AskText` stays explicit. An agent's answer enters as a typed value: `runa-rt answer --item … / --text … / yes|no` gives `list[str]`, `str` or `bool`; the checker relies on these types.
+5. **`Async` is allowed in comprehensions**, as it takes no turn of this agent; other turns, task calls, `Sh` and window queries are not.
+6. **Triple-quoted text keeps Runa's dedent.**
+7. **Skills are installed by the cookbooks CLI** from runa-cc's outline.
+8. **`prompt`, `error`, `agent`, `subject` are implicit lowercase built-ins.**
+9. **Loop limits as drafted**: `while MaxRounds(n) and …` for loops with turns, calls or `Sh` (default 100), pure loops bounded by 1,000,000 evaluation steps, 10 MB values and 100,000 items.

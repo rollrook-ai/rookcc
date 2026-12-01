@@ -1,69 +1,57 @@
 # Language notes
 
-What runa-cc decides where the Runa docs (the site's `runa/*.md` and `rook/docs/cawlang.md`) and today's parser (`server/roost/cawlang.py`, named for CawLang, as Runa was called before it was RookLang) are silent or disagree. Where they disagree, runa-cc follows the docs. `tests/fixtures/parity/differences.txt` lists every fixture on which runa-cc and cawlang.py decide differently because of a note here.
+What runa-cc decides where [python-syntax.md](python-syntax.md), the language's design, is silent or leaves a choice, and where it differs from Python on purpose. [grammar.md](grammar.md) is what parses; [diagnostics.md](diagnostics.md) lists the codes.
+
+## The answers to the design's open questions
+
+1. **Failure propagates**, as in Python: a failed task fails its caller unless a `try` catches it ([runa-bin.md](runa-bin.md#failures)).
+2. **Values cross tasks as copies**: arguments, return values, a job's result and an inline `Defer`'s arguments. Within a task, lists and dicts are shared as Python shares them.
+3. **A handler's condition is `when=`** on its decorator, tested each time the event happens.
+4. **`AskChoice(question, options)`** answers with one of the options; runa-rt asks again until it does. Its type is `Literal[…]` of the options when they are known before the run (a list or tuple of string literals, or a global holding one), else `str`. Conversion of `AskText` stays explicit: `int(AskText(…))` raises `ValueError` on "three".
+5. **`Async` may stand in a comprehension**, which then lowers to a loop of `spawn`s. Other steps may not (RL0051), except in the first clause's iterable, which Python evaluates once, before the loop, in the enclosing scope: `[item.strip() for item in AskList("…")]` asks once.
+6. **Triple-quoted text keeps Runa's dedent** ([grammar.md](grammar.md#tokens)).
+7. **Skills are installed by the cookbooks CLI** from the outline's top-level `skills`; runa-bin records each file's skills for runa-rt to describe them.
+8. **`prompt`, `error`, `agent` and `subject` are implicit lowercase names**, never imported.
+9. **Loop limits**: `while MaxRounds(n) and …` (1 ≤ n ≤ 10,000; `n` an int literal or a global int), a default of 100 rounds for a `while` holding a turn, a task call, `Async`, `Sh` or a window query, and for one that only computes, runa-rt's budget of 1,000,000 evaluation steps between two yields, 10 MB for a `str` and 100,000 items for a `list`, `dict` or `tuple`.
 
 ## Input
 
-- **The input is Runa modules**: a cookbook, a directory of `.runa` files with a `cookbook.toml` that names it and its entry, or a lone `.runa` file, each file a module that imports others ([modules.md](modules.md)). A lone file with no imports is the bare program roost has kept as a cookbook's `source`, and compiles as before. runa-cc does not read Markdown. Files end in `.runa`; older lone programs end in `.rook`.
-- A file is at most 100,000 characters, as cawlang.py counts them (characters, not bytes).
-- `import` and `from` begin a statement only at the top level, and are not reserved: a variable may still be named `from`. cawlang.py knows neither.
-- Columns are counted in characters, from 1; JSON spans also carry byte offsets.
-
-## Defer
-
-The docs say a defer holds no `defer`, `fail`, `stop`, `break` or `continue`. cawlang.py also refused `async`, `wait` and `return`. runa-cc follows the docs, read as "nothing in a defer leaves it":
-
-- `async run` and `wait` are allowed in a defer. A job a defer starts is waited for as the defer region ends.
-- A bare `return` is allowed and ends the defer, going on to the next one. `return <value>` is refused (RL0109): a defer cannot change its task's result.
-- `break` and `continue` of a loop inside the defer are allowed; one that would leave the defer is refused (RL0108). `fail` and `defer` are refused anywhere in a defer; `warn` is allowed.
-- A defer reads the variables in scope where it is written, with the values they had when the `defer` statement ran, as Go evaluates a deferred call's arguments. In `for b in list` / `defer do "Delete {b}."`, each defer deletes its own `b`. `error` is read as the defer runs: why the task ended.
+- **The input is Runa modules**: a cookbook, a directory of `.runa` files with a `cookbook.toml`, or a lone `.runa` file ([modules.md](modules.md)). A file is at most 100,000 characters.
+- **No module is named `runa` or `typing`**: an import of either name means Runa's own and Python's typing, never a file of the cookbook, and a file so named cannot be imported (RL0905).
+- **As before Python 3.12, an f-string field cannot hold the quote that encloses the f-string**, nor a backslash: PEP 701's nesting is not read. Use the other quote inside.
+- **An unknown escape is refused** (RL0004), where Python 3.12 only warns of it: `Sh("grep '\d'")` is written `Sh(r"grep '\d'")` or with `\\`.
+- A tab in the indentation is refused (RL0002) and counts as eight columns.
 
 ## Names and scope
 
-- **References are checked.** A `{name}` or `{name.field}` in any text, a reference value, and every `wait` name must resolve where it is written: to a variable set earlier in the same block or a block around it, in the same task or handler, then to a global of the module or one it imports by name, then to a built-in name: `prompt`, `error`, `agent`, or in a handler `subject`. `{module.global}` and `{a.b.global}` read a global of an imported module. cawlang.py left these to fail as the program ran.
-- **Scope is Go's.** A top-level `let` declares a global of its module, read from every task and handler of the module, and of a module that imports it, and never written. A `let` in a task or handler declares a local, which may shadow a global of its name. A task does not see the locals of the task that runs it: values reach it as parameters.
-- **Parameters**, Go-style: `task build(version)`, `task deploy(env, version)`. A task with none is written `task name` or `task name()`. Parameters are the callee's first locals; their kind is known only as the task runs, so a field read on one (`{version.out}`) is checked only against the fields any value has (`ok`, `out`, `code`, `result`, `error`).
-- **Arguments**: `run build(version)`, `run deploy("prod", v)`, and `async run build(v)`. An argument is any value but a `run` or an `async run`, read before the task starts. A call gives exactly one argument per parameter (RL0119). Handlers take no parameters; a handler reads what set it off as the built-in `subject` (the path edited, the command run, or the prompt), which a task cannot read. `start` may name a task that takes parameters: their values are the run's arguments, given by whoever launches the run, and a run cannot start without a value for each.
-- **The run's prompt**: every run has a prompt, the words it was started with: what the user first said to the session, the prompt a spawn or a launch gave, or what the debugger set before the run began; `""` when there were none. A program reads it as the built-in `prompt`, `{prompt}` in any text (a rule's included) and `prompt` as a value, in every task, handler and defer, of the entry and of every module alike. It is text, with no fields, and read-only: nothing in the language writes it. Where `start` inputs are values the launcher must give one by one, the prompt is free text the run always has, so a program that wants the user's request reads `prompt` rather than declaring a parameter for it. `let words = prompt` keeps it like any text; `if prompt is empty` tests whether the run was given one.
-- **`prompt` may be shadowed**, unlike `error`, `agent` and `subject`: a global, variable, `for` variable or parameter named `prompt` is accepted, as programs written before it existed may have one, and hides the built-in where it is seen, with a warning (RL0906). A task named `prompt` hides nothing, as tasks are not read as values.
-- **Return values**: `let r = run build(v)` keeps the value `build` returns, of whatever kind (a list stays a list, a command result keeps its fields), or empty text when it returns none. `let job = async run build(v)` keeps the job, and `job.result` is the value its task returned.
-- The site's examples (`task.md`, `run.md`, `async.md`, `inspecting.md`, `return-warn-fail.md`) are written in this form, and `tests/site_examples.rs` checks each.
-- A variable lasts from its `let` to the end of its block; a `let` inside an `if` body is gone after it. A second `let` of a name in an inner block shadows the outer one for that block; in the same block it replaces it.
-- **Fields** are checked against the value's kind: a command result has `ok`, `out` and `code`; a job `result` and `error`; text, lists and answers have none. A job read with no field is its result; a value returned through `run` keeps the kind it had.
-- `agent.model` and `agent.harness` are built in (the site's overview tests `agent.model`); the runtime supplies them. `agent` with no field, or another field, is refused. `agent.memory` and `agent.context`, for data to flow between the program and the agent, are planned.
-- **Keywords are reserved**: no task, parameter, variable or global may be named one of the 35 keywords (`warn` among them, and `stop`, kept so its use is refused with a note), and no parameter, variable or global may be named `error`, `agent` or `subject` (one named `prompt` is warned of, above). cawlang.py accepted `let in = "1"`.
-- Globals cannot be set twice, and a global's text names nothing: `{x}` in a global is refused (RL0118), as rook-caw never filled it in. A handler's pattern names nothing either (RL0117).
-- Rules, top-level and task rules, may name globals, `agent` and `prompt`, filled in as the rule is told.
+- **Scope is Python's.** A name assigned anywhere in a task (a plain, augmented, annotated or unpacking assignment, a `for` target, an `except … as` name) is local to the whole task, and hides a global or an imported name of its spelling there. Reading it where it may be unset is RL0038; reading a `for` variable after its loop is RL0039.
+- **Every local has one slot for the whole task**, so a debugger shows each name across the task, typed by what the checker infers.
+- **A name nothing defines** is RL0110, with a note when it is a Runa name not imported (`from runa import Do`), a name of `typing`, a variable of an enclosing task (an inner task is not a closure), or near a known name. A Python built-in Runa does not have is RL0049 (`exec` and `eval` are RL0047, `set` and `frozenset` RL0048), with what to write instead.
+- **Binding a name Runa or Python keeps** is refused: a Python built-in (`list = …`, RL0115), a name the module imports from `runa` (`Do = …`, RL0122), `error`, `agent` or `subject` (RL0115), a module the module imports (RL0123). `prompt` may be bound, with RL0906, as a `for` variable too.
+- **A block `@Defer` is a closure** over its task: it reads and writes the task's variables as they are when it runs, and names it assigns that the task does not have are its own. A variable unset when the defer runs (the task failed before setting it) raises `Failure` as the defer reads it; the checker does not follow when a defer runs.
+- **Inner tasks** stand at the first level of a task, before its first other statement, with its `Rule`s (RL0032); deeper is RL0020. An inner task named as a task the module imports by name is RL0102.
+- **Handlers are named** by their `def`, and a module's tasks, handlers and globals share one namespace (RL0101, RL0114). A handler cannot be called, imported or started by `Async` (RL0105), and takes no parameters (RL0033).
+- **`error`** is read only in a block `@Defer` (RL0045); in an inline `Defer`'s arguments it would be read when the `Defer` line runs, before the task ends, and is refused too.
 
-## Ending a task: return, warn and fail
+## Types
 
-- **`stop` is gone**, folded into `return`: a bare `return` ends the task or handler as running out does, and `return <value>` also gives a value. `stop` is refused (RL0024) with a note to use `return`.
-- **`warn <text>`** records a warning in the trace and shows it to the user; the run carries on, with no turn of the agent's. It lowers to a `warn` instruction.
-- **`fail <text>`** ends the task as failed; the text is its `error`, which the task that ran it reads.
+- **A variable keeps the type of what it is given.** A literal given to an unannotated variable is widened to its type (`kind = "x"` is a `str`), while a value whose type is a `Literal` keeps it (`pick = AskChoice("…", KINDS)` is `Literal[…]`), so `pick == "z"` is warned of (RL0910) and `return pick` fits a `Literal` return.
+- **An annotated global has its annotation's type**; an unannotated one the type of the value the compiler computed.
+- **Narrowing** follows `x is None`, `x is not None`, `x == None`, a bare `x` (truth rules `None` out), `not`, `and` (each operand is checked with the ones before it holding), `or`, `isinstance(x, T)` and a branch that never falls through (`if x is None: Fail(…)`), for a task's locals and parameters.
+- **What is not known is `Any`**, checked as the program runs: an unannotated parameter, a task's return with no annotation that returns a value, an empty list's items. A name nothing defines has no type, and reads of it report nothing more.
+- **`bool` is an `int` and an `int` a `float`**, as Python's numeric tower has it. Containers are read covariantly: a `list[Literal["a"]]` fits a `list[str]`.
+- **A task annotated to return a type that excludes `None`** must return on every path (RL0053); `Fail` and `raise` count as leaving.
 
-## Values and conditions
+## Where Runa differs from Python on purpose
 
-- `for` over a value known not to be a list (text, a command result, an answer, a job) is refused (RL0112); cawlang.py left it to fail at run time.
-- `is empty` tests text or a list; on a command result, an answer or a job it is refused (RL0116), with a hint to test `.out` or `.result`.
-- `run` and `async run` are values only as the whole of a `let`; anywhere else (a `for`, a `return`, a condition, an argument) they are refused (RL0023).
-- `ask list` and `ask text` in a condition are refused, as in cawlang.py.
-- `while … max n` takes 1 to 10,000; the default is 100.
-
-## Text
-
-- The escapes are `\"`, `\\`, `\n`, `\t`, `\{` and `\}`, in one-line and triple-quoted text alike.
-- A literal brace is written `\{` or `\}`. cawlang.py also took a raw `{{` or `}}` as one; runa-cc refuses it as a stray brace, as the docs mention only the escapes.
-- `"""…"""` may open and close on one line; cawlang.py misread it. A triple-quoted text's first line is trimmed, its later lines lose the indentation they share, and blank lines at either end are dropped. Tokens may follow the closing quotes, as `while ask """…""" max 3`.
-- A tab between tokens is whitespace; a tab in the indentation is refused (RL0002), and counts as two spaces for the rest of the line, so one tab does not set off a run of indentation faults.
-
-## Warnings
-
-runa-cc warns, without refusing, about a statement after `fail`, `return`, `break` or `continue` in the same block (RL0901), about `return <value>` in a handler, which nothing reads (RL0902), and about a global, variable or parameter named `prompt`, which hides the run's prompt (RL0906).
-
-## Diagnostics
-
-Every fault is reported, not only the first: a line that does not parse is reported and the next line is parsed; an `if`, `elif` or `while` whose condition does not parse still has its body checked; a `let` whose value does not parse still sets its name, so later reads of it are not reported too. Codes are listed in [diagnostics.md](diagnostics.md).
+- **An int is 64 bits**; past it the evaluator raises `ValueError("integer overflow")`.
+- **`enumerate`, `zip`, `reversed`, `sorted`, `range` turned to a list, and a dict's `keys`, `values` and `items`** give new lists, not lazy iterators or views; `range(…)` itself stays a range.
+- **`x += y` rebinds `x`** to `x + y` for every type: on a list it makes a new list instead of extending the one `x` holds, so another name for that list does not see the items. Write `x.extend(y)` to change the list in place.
+- **The parts of an expression holding a step are computed after its steps.** In `xs.pop() + str(len(AskList("…")))` the ask runs first. Steps run in the order written, and an `and`, `or`, conditional or comparison chain holding one evaluates no more than Python would.
+- **An f-string shows `None` as `""`**, a skill as runa-rt's description of it, a job as its result and a window as its description; `str(None)` and `print(None)` are still `None`.
+- **A global is frozen**: changing one by a method (`LANES.append(…)`) or an item (`RETRIES["x"] = 1`) through its name is RL0137, and reading one gives a copy, so a task changing a list it read from a global changes only its copy.
+- **`when=` is evaluated lazily**, each time the event happens; it may hold an agent turn but no task call or `Async` (RL0031).
 
 ## Calling runa-cc from roost
 
-Until there are Python bindings, roost can run `runa-cc build - --format json -o -` with a lone program's source on stdin (or `runa-cc build <dir> --format json -o -` for a cookbook it has written out), reading the runa-bin from stdout and the diagnostics report from stderr (or `runa-cc check - --format json` to check only), and map the first error's `span.start` onto `CawSyntaxError(line, column, message)` for its API, or return every diagnostic.
+Until there are Python bindings, roost can run `runa-cc build - --format json -o -` with a lone program's source on stdin (or `runa-cc build <dir> --format json -o -` for a cookbook it has written out), reading the runa-bin from stdout and the diagnostics report from stderr (or `runa-cc check - --format json` to check only), and map the first error's `span.start` onto its own error type, or return every diagnostic.
