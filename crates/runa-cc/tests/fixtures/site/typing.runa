@@ -1,0 +1,13 @@
+from typing import Literal
+from runa import AskChoice, Do, Start
+
+KINDS = ["bug", "feature", "question"]
+
+
+def triage(issue: int) -> Literal["bug", "feature", "question"]:
+    kind = AskChoice(f"Is issue {issue} a bug, a feature or a question?", KINDS)
+    Do(f"Label issue {issue} as {kind}.")
+    return kind
+
+
+Start(triage)

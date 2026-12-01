@@ -1,0 +1,9 @@
+from runa import Do, Start
+
+
+def release(version: str):
+    Do("Run every test.")
+    Do(f"Tag the release as {version}.")
+
+
+Start(release)

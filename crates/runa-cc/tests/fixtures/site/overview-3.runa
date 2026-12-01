@@ -1,0 +1,12 @@
+from runa import AskText, Async, Do, Wait
+
+
+def ship():
+    job = Async(tests)
+    Do("Write the release notes.")
+    Wait(job)
+    Do(f"Post {job.result}.")
+
+
+def tests() -> str:
+    return AskText("How did the tests go?")

@@ -1,0 +1,11 @@
+from runa import Do, OnEdit, OnIdle
+
+
+@OnEdit("**", when=not subject.startswith(("src/", "tests/")))
+def stay_in_lane():
+    Do(f"You changed {subject}; put it back as it was.")
+
+
+@OnIdle
+def wrap_up():
+    Do("Tell the user what is left to do.")

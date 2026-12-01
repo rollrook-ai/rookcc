@@ -1,0 +1,9 @@
+from runa import Do, Start
+
+
+def fix():
+    Do(f"Reproduce this bug with a failing test: {prompt}")
+    Do("Fix the bug until the test passes.")
+
+
+Start(fix)

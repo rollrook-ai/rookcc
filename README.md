@@ -17,4 +17,8 @@ A directory is a cookbook, its `cookbook.toml` naming it and its entry module, i
 
 `cargo test` runs the tests. `crates/runa-cc/tests/fixtures/bye-world` is a whole cookbook in the language, which compiles clean. `crates/runa-eval` is the deterministic evaluator runa-cc computes globals with and runa-rt runs expressions with.
 
+To check that the fixtures under `crates/runa-cc/tests/fixtures/site` still match the examples of the site's Runa pages, point it at a rollrook-site checkout:
+
+    RUNA_CC_SITE_DIR=../rollrook-site cargo test -p runa-cc --test site_examples
+
 See [docs/python-syntax.md](docs/python-syntax.md) for the language, [docs/grammar.md](docs/grammar.md) for its grammar, [docs/modules.md](docs/modules.md) for cookbooks and imports, [docs/runa-bin.md](docs/runa-bin.md) for the format, [docs/outline.md](docs/outline.md) for the outline, [docs/diagnostics.md](docs/diagnostics.md) for the codes, and [docs/language-notes.md](docs/language-notes.md) for what the compiler decides where the language's design is silent.

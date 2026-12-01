@@ -1,7 +1,10 @@
-from runa import Ask, Do
+from runa import Ask, Do, Start
 
 
 def release():
     version = "2.4"
     if Ask("Do the tests pass?"):
         Do(f"Tag version {version}.")
+
+
+Start(release)

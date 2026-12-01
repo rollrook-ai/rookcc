@@ -1,4 +1,4 @@
-from runa import Do
+from runa import Do, Start
 
 
 def release():
@@ -13,3 +13,6 @@ def build():
 
 def test():
     Do("Run the tests.")
+
+
+Start(release)

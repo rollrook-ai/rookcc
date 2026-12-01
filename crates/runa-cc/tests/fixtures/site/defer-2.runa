@@ -1,0 +1,13 @@
+from runa import Defer, Do, Sh
+
+
+def release():
+    @Defer
+    def report():
+        if error:
+            Do(f"Tell the user the release stopped: {error}")
+        else:
+            Do("Tell the user the release is out.")
+
+    Sh("git switch -c tmp-release")
+    Do("Build tmp-release and tag it.")

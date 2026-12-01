@@ -1,0 +1,12 @@
+from runa import Do, Sh
+
+
+def check_docs():
+    files = Sh("git ls-files").out.splitlines()
+    pages = sorted(name for name in files if name.endswith(".md"))
+    if not pages:
+        return
+    longest = max(len(name) for name in pages)
+    print(f"{len(pages)} pages, the longest name {longest} characters")
+    for index, name in enumerate(pages, start=1):
+        Do(f"Check the links in {name} ({index} of {len(pages)}).")

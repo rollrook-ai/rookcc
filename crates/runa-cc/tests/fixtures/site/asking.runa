@@ -1,0 +1,10 @@
+from runa import AskText, Do, Start
+
+
+def reply(contact: str):
+    Do(f"Read the latest messages from {contact}.")
+    gist = AskText(f"In a sentence, what does {contact} want?")
+    Do(f"Type a short reply to {contact}, who wants this: {gist}")
+
+
+Start(reply)

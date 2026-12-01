@@ -1,0 +1,9 @@
+from runa import Ask, AskText, Do
+
+
+def release():
+    version = AskText("Which version is this?")
+    if Ask("Do the tests pass?"):
+        Do(f"Tag version {version}.")
+    else:
+        Do(f"Fix the tests before {version} ships.")

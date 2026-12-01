@@ -1,0 +1,9 @@
+from runa import Ask, Do, Start
+
+
+def release():
+    if Ask("Do the tests pass?"):
+        Do("Tag the release.")
+
+
+Start(release)

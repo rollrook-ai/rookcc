@@ -1,4 +1,4 @@
-from runa import Ask, Do
+from runa import Ask, Do, Start
 
 
 def release():
@@ -6,3 +6,6 @@ def release():
     Do("Cut tmp-release and build it.")
     if Ask("Do the tests pass?"):
         Do(f"Tag the release {version}.")
+
+
+Start(release)

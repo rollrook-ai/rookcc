@@ -1,0 +1,21 @@
+from runa import AskList, AskText, Do, Failure, Warn
+
+
+def verify_all():
+    for lead in AskList("Which leads in leads.json are not checked yet?"):
+        try:
+            source = check(lead)
+        except Failure as failure:
+            Warn(f"could not check {lead}: {failure}")
+            continue
+        else:
+            Do(f"Mark {lead} as checked against {source}.")
+        finally:
+            print(f"looked at {lead}")
+
+
+def check(lead: str) -> str:
+    source = AskText(f"Open the primary source for {lead}. What is its URL?")
+    if not source.startswith("https://"):
+        raise ValueError(f"{lead} has no source to open")
+    return source

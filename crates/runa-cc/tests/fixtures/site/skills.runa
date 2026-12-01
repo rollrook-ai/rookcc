@@ -1,0 +1,7 @@
+from runa import Do, Skill
+
+design = Skill("./skills/frontend-design")
+
+
+def build():
+    Do(f"Read {design}, then write site/index.html.")

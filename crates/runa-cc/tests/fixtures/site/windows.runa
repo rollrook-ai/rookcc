@@ -1,0 +1,13 @@
+from runa import Ask, AskWindow, Do, Fail, GetWindows
+
+
+def reply_to_alice() -> None:
+    chats = GetWindows("WeChat")
+    if not chats:
+        Fail("WeChat has no window open")
+    alice = AskWindow("Which is the chat with Alice?", among=chats)
+    if alice is None:
+        Fail("no chat with Alice is open")
+    Do("Read the latest messages and type a short reply, but do not send it.", on=alice)
+    if Ask("Does the reply answer what she asked?", on=alice):
+        Do("Send the reply.", on=alice)

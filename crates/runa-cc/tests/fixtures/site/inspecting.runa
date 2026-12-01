@@ -1,4 +1,4 @@
-from runa import AskText, Do
+from runa import AskText, Do, Start
 
 
 def release():
@@ -8,3 +8,6 @@ def release():
 
 def build(version: str):
     Do(f"Build version {version}.")
+
+
+Start(release)
