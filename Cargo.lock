@@ -230,7 +230,7 @@ dependencies = [
 
 [[package]]
 name = "runa-bin"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -239,7 +239,7 @@ dependencies = [
 
 [[package]]
 name = "runa-cc"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "clap",
  "runa-bin",
@@ -254,7 +254,7 @@ dependencies = [
 
 [[package]]
 name = "runa-cc-ffi"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "runa-cc",
  "serde_json",
@@ -262,14 +262,14 @@ dependencies = [
 
 [[package]]
 name = "runa-cc-wasm"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "runa-cc",
 ]
 
 [[package]]
 name = "runa-eval"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "runa-bin",
  "serde",

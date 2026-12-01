@@ -1,7 +1,7 @@
 {
   "format": "runa-bin",
   "version": 5,
-  "compiler": "runa-cc 0.2.0",
+  "compiler": "runa-cc 0.3.0",
   "sources": [
     {
       "name": "main.runa",
