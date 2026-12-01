@@ -2826,13 +2826,14 @@ impl<'s, 'u> Checker<'s, 'u> {
             return;
         }
         if let Some(note) = Symbols::refused_builtin(name) {
+            let code = match name {
+                "exec" | "eval" => Code::NotSupported,
+                "set" | "frozenset" => Code::NotYetSupported,
+                _ => Code::NotBuiltin,
+            };
             self.report(
-                Diagnostic::new(
-                    Code::NotBuiltin,
-                    span,
-                    format!("{name} is not a Runa built-in"),
-                )
-                .with_note(note),
+                Diagnostic::new(code, span, format!("{name} is not a Runa built-in"))
+                    .with_note(note),
             );
             return;
         }
@@ -4182,14 +4183,18 @@ impl<'s, 'u> Checker<'s, 'u> {
             if list_allowed.contains(&"*") || list_allowed.contains(&name) {
                 continue;
             }
-            let note = if name == "key" {
-                "Runa has no function values; sort a list of tuples to sort by a field".to_string()
+            let (code, note) = if name == "key" {
+                (
+                    Code::NotSupported,
+                    "Runa has no function values; sort a list of tuples to sort by a field"
+                        .to_string(),
+                )
             } else {
-                Self::takes_note(list_allowed)
+                (Code::NotBuiltin, Self::takes_note(list_allowed))
             };
             self.report(
                 Diagnostic::new(
-                    Code::NotBuiltin,
+                    code,
                     keyword.name.span,
                     format!("{} takes no {name}= in Runa", builtin.as_str()),
                 )
@@ -4470,7 +4475,7 @@ impl<'s, 'u> Checker<'s, 'u> {
                 .any(|keyword| keyword.name.name == "key")
         {
             self.report(
-                Diagnostic::new(Code::NotBuiltin, expr.span, "sort takes no key= in Runa")
+                Diagnostic::new(Code::NotSupported, expr.span, "sort takes no key= in Runa")
                     .with_note(
                         "Runa has no function values; sort a list of tuples to sort by a field",
                     ),

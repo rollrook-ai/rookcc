@@ -136,9 +136,17 @@ fn python_outside_the_subset_is_refused_by_name() {
     );
     refused(
         "def t():\n    m = [3, 1]\n    m.sort(key=1)\n",
-        "RL0049",
+        "RL0047",
         3,
         "no key=",
+    );
+    refused("def t():\n    x = eval(\"1\")\n", "RL0047", 2, "eval");
+    refused("def t():\n    x = set()\n", "RL0048", 2, "set");
+    refused(
+        "def t():\n    x = sorted([1], key=1)\n",
+        "RL0047",
+        2,
+        "key=",
     );
     refused(
         "def t():\n    print(\"x\", end=\"\")\n",
