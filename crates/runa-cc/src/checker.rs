@@ -2221,7 +2221,7 @@ impl<'s, 'u> Checker<'s, 'u> {
         match &expr.kind {
             ExprKind::Name { name } => self.name(name, expr.span, context, flow, pure),
             ExprKind::None => Ty::None,
-            ExprKind::Bool { value } => Ty::Literal(vec![Lit::Bool(*value)]).pipe_bool(),
+            ExprKind::Bool { .. } => Ty::Bool,
             ExprKind::Int { .. } => Ty::Int,
             ExprKind::Float { .. } => Ty::Float,
             ExprKind::Str { value, .. } => {
@@ -4826,15 +4826,5 @@ impl<'s, 'u> Checker<'s, 'u> {
                 Ty::Literal(list_lits)
             }
         }
-    }
-}
-
-trait BoolLiteral {
-    fn pipe_bool(self) -> Ty;
-}
-
-impl BoolLiteral for Ty {
-    fn pipe_bool(self) -> Ty {
-        Ty::Bool
     }
 }
