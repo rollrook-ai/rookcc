@@ -158,8 +158,6 @@ pub enum Code {
     UnknownModule,
     /// A `from` import naming what its module, package, `runa` or `typing` does not have.
     UnknownImportName,
-    /// A task or a global read through names no import binds as a module here.
-    UnboundModule,
     /// A value in `cookbook.toml` of the wrong kind or form, or no `cookbook.name`.
     ManifestInvalid,
     /// A cookbook whose entry module is not one of its files.
@@ -279,7 +277,6 @@ impl Code {
             Code::ImportAboveRoot => "RL0125",
             Code::UnknownModule => "RL0126",
             Code::UnknownImportName => "RL0127",
-            Code::UnboundModule => "RL0128",
             Code::ManifestInvalid => "RL0129",
             Code::MissingEntry => "RL0130",
             Code::SkillNotFound => "RL0131",
