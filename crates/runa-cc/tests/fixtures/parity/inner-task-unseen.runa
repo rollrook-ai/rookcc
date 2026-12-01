@@ -1,6 +1,0 @@
-task release
-  task check
-    do "x"
-  run check
-task other
-  run check

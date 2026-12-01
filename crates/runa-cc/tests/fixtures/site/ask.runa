@@ -1,3 +1,6 @@
-task review
-  if ask "Is the pull request ready?"
-    do "Merge the pull request."
+from runa import Ask, Do
+
+
+def review():
+    if Ask("Is the pull request ready?"):
+        Do("Merge the pull request.")

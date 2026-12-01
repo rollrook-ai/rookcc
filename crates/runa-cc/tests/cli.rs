@@ -45,10 +45,16 @@ const COOKBOOK: [(&str, &str); 4] = [
     ),
     (
         "cb/main.runa",
-        "import optimize.diagnose as diag\nfrom help_er.tools import tidy\ntask main\n  run diag.check\n  run tidy\nstart main\n",
+        "from runa import Start\nimport optimize.diagnose as diag\nfrom help_er.tools import tidy\n\ndef main():\n    diag.check()\n    tidy()\n\nStart(main)\n",
     ),
-    ("cb/optimize/diagnose.runa", "task check\n  do \"{nope}\"\n"),
-    ("dep/tools.runa", "task tidy\n  do \"t\"\n"),
+    (
+        "cb/optimize/diagnose.runa",
+        "from runa import Do\ndef check():\n    Do(f\"{nope}\")\n",
+    ),
+    (
+        "dep/tools.runa",
+        "from runa import Do\ndef tidy():\n    Do(\"t\")\n",
+    ),
 ];
 
 #[test]
@@ -62,7 +68,7 @@ fn check_shows_each_fault_in_its_file_under_the_directory_given() {
     let stderr = String::from_utf8(output.stderr).unwrap();
     assert!(stderr.contains("error[RL0110]"), "{stderr}");
     assert!(
-        stderr.contains("--> cb/optimize/diagnose.runa:2:7"),
+        stderr.contains("--> cb/optimize/diagnose.runa:3:11"),
         "{stderr}"
     );
     assert!(
@@ -83,7 +89,10 @@ fn check_shows_each_fault_in_its_file_under_the_directory_given() {
 #[test]
 fn build_writes_the_runa_bin_beside_the_entry() {
     let mut list_files = COOKBOOK.to_vec();
-    list_files[2] = ("cb/optimize/diagnose.runa", "task check\n  do \"ok\"\n");
+    list_files[2] = (
+        "cb/optimize/diagnose.runa",
+        "from runa import Do\ndef check():\n    Do(\"ok\")\n",
+    );
     let scratch = Scratch::new("build", &list_files);
     let output = runa_cc(&scratch.root, &["build", "cb", "--dep", "help-er=dep"]);
     assert!(
@@ -115,8 +124,14 @@ fn build_writes_the_runa_bin_beside_the_entry() {
 #[test]
 fn a_dependency_is_found_under_the_home_directory_of_cookbooks() {
     let mut list_files = COOKBOOK.to_vec();
-    list_files[2] = ("cb/optimize/diagnose.runa", "task check\n  do \"ok\"\n");
-    list_files[3] = (".cookbooks/help-er/tools.runa", "task tidy\n  do \"t\"\n");
+    list_files[2] = (
+        "cb/optimize/diagnose.runa",
+        "from runa import Do\ndef check():\n    Do(\"ok\")\n",
+    );
+    list_files[3] = (
+        ".cookbooks/help-er/tools.runa",
+        "from runa import Do\ndef tidy():\n    Do(\"t\")\n",
+    );
     let scratch = Scratch::new("home", &list_files);
     let output = runa_cc(&scratch.root, &["check", "cb"]);
     assert!(
@@ -127,12 +142,12 @@ fn a_dependency_is_found_under_the_home_directory_of_cookbooks() {
 }
 
 #[test]
-fn outline_of_a_cookbook_is_version_2_and_of_stdin_version_1() {
+fn outline_of_a_cookbook_is_version_4_and_of_stdin_version_3() {
     let scratch = Scratch::new("outline", &COOKBOOK);
     let output = runa_cc(&scratch.root, &["outline", "cb", "--dep", "help-er=dep"]);
     let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(report["version"], 2);
-    assert_eq!(report["files"]["main.runa"]["imports"][0]["as"], "diag");
+    assert_eq!(report["version"], 4);
+    assert_eq!(report["files"]["main.runa"]["imports"][1]["as"], "diag");
     let mut child = Command::new(env!("CARGO_BIN_EXE_runa-cc"))
         .args(["outline", "-"])
         .stdin(std::process::Stdio::piped())
@@ -144,11 +159,11 @@ fn outline_of_a_cookbook_is_version_2_and_of_stdin_version_1() {
         .stdin
         .take()
         .unwrap()
-        .write_all(b"task t\n  do \"x\"\n")
+        .write_all(b"from runa import Do\ndef t():\n    Do(\"x\")\n")
         .unwrap();
     let output = child.wait_with_output().unwrap();
     let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(report["version"], 1);
+    assert_eq!(report["version"], 3);
     assert_eq!(report["ok"], true);
 }
 

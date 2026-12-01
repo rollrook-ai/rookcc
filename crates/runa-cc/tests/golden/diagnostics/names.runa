@@ -1,16 +1,21 @@
-let repo = "web-app"
+from runa import AskText, Do, Sh, Start, Wait
 
-task release
-  let version = ask text "Which version is this release?"
-  let tests = sh "make test"
-  do "Tag {repo} as {vrsion}."
-  do "The tests printed {tests.output}."
-  for file in tests
-    do "Review {file}."
-  wait tests
-  run chek
+REPO = "web-app"
 
-task check
-  do "Run every test."
 
-start releas
+def release() -> None:
+    version = AskText("Which version is this release?")
+    tests = Sh("make test")
+    Do(f"Tag {REPO} as {vrsion}.")
+    Do(f"The tests printed {tests.output}.")
+    for file in tests:
+        Do(f"Review {file}.")
+    Wait(tests)
+    chek()
+
+
+def check() -> None:
+    Do("Run every test.")
+
+
+Start(releas)

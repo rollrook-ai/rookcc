@@ -1,8 +1,13 @@
-task release
-  run tag("2.4")
+from runa import Do, Start
 
-task tag(version)
-  do "Run every test."
-  do "Tag the release as {version}."
 
-start release
+def release():
+    tag("2.4")
+
+
+def tag(version: str) -> None:
+    Do("Run every test.")
+    Do(f"Tag the release as {version}.")
+
+
+Start(release)

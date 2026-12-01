@@ -1,6 +1,6 @@
 {
   "format": "runa-cc-outline",
-  "version": 2,
+  "version": 4,
   "entry": "main.runa",
   "ok": true,
   "error_count": 0,
@@ -9,8 +9,47 @@
   "files": {
     "@runa-authoring/edit.runa": {
       "module": "runa_authoring.edit",
-      "imports": [],
+      "imports": [
+        {
+          "module": "runa",
+          "names": [
+            {
+              "name": "Do",
+              "as": null,
+              "span": {
+                "start": {
+                  "line": 1,
+                  "column": 18,
+                  "offset": 17
+                },
+                "end": {
+                  "line": 1,
+                  "column": 20,
+                  "offset": 19
+                }
+              },
+              "resolved": null
+            }
+          ],
+          "as": null,
+          "relative": 0,
+          "span": {
+            "start": {
+              "line": 1,
+              "column": 1,
+              "offset": 0
+            },
+            "end": {
+              "line": 1,
+              "column": 20,
+              "offset": 19
+            }
+          },
+          "resolved": null
+        }
+      ],
       "skills": [],
+      "doc": null,
       "rules": [],
       "globals": [],
       "handlers": [],
@@ -20,64 +59,72 @@
           "path": [
             "tidy"
           ],
+          "doc": null,
           "params": [],
+          "returns": null,
+          "return_type": "Any",
+          "signature": "def tidy()",
           "rules": [],
           "tasks": [],
+          "locals": [],
           "body": [
             {
               "kind": "do",
               "text": {
+                "kind": "text",
                 "text": "Tidy the edits.",
+                "is_fstring": false,
                 "refs": [],
                 "span": {
                   "start": {
-                    "line": 2,
-                    "column": 6,
-                    "offset": 15
+                    "line": 5,
+                    "column": 8,
+                    "offset": 41
                   },
                   "end": {
-                    "line": 2,
-                    "column": 23,
-                    "offset": 32
+                    "line": 5,
+                    "column": 25,
+                    "offset": 58
                   }
                 }
               },
+              "on": null,
               "span": {
                 "start": {
-                  "line": 2,
-                  "column": 3,
-                  "offset": 12
+                  "line": 5,
+                  "column": 5,
+                  "offset": 38
                 },
                 "end": {
-                  "line": 2,
-                  "column": 23,
-                  "offset": 32
+                  "line": 5,
+                  "column": 26,
+                  "offset": 59
                 }
               }
             }
           ],
           "span": {
             "start": {
-              "line": 1,
+              "line": 4,
               "column": 1,
-              "offset": 0
+              "offset": 22
             },
             "end": {
-              "line": 1,
-              "column": 10,
-              "offset": 9
+              "line": 4,
+              "column": 12,
+              "offset": 33
             }
           },
           "full_span": {
             "start": {
-              "line": 1,
+              "line": 4,
               "column": 1,
-              "offset": 0
+              "offset": 22
             },
             "end": {
-              "line": 2,
-              "column": 23,
-              "offset": 32
+              "line": 5,
+              "column": 26,
+              "offset": 59
             }
           }
         }
@@ -94,14 +141,14 @@
           "relative": 0,
           "span": {
             "start": {
-              "line": 1,
+              "line": 3,
               "column": 1,
-              "offset": 0
+              "offset": 51
             },
             "end": {
-              "line": 1,
+              "line": 3,
               "column": 33,
-              "offset": 32
+              "offset": 83
             }
           },
           "resolved": "optimize/diagnose.runa"
@@ -114,14 +161,14 @@
               "as": null,
               "span": {
                 "start": {
-                  "line": 2,
+                  "line": 4,
                   "column": 27,
-                  "offset": 59
+                  "offset": 110
                 },
                 "end": {
-                  "line": 2,
+                  "line": 4,
                   "column": 34,
-                  "offset": 66
+                  "offset": 117
                 }
               },
               "resolved": "optimize/loop.runa"
@@ -131,17 +178,105 @@
           "relative": 0,
           "span": {
             "start": {
-              "line": 2,
+              "line": 4,
               "column": 1,
-              "offset": 33
+              "offset": 84
             },
             "end": {
-              "line": 2,
+              "line": 4,
               "column": 34,
-              "offset": 66
+              "offset": 117
             }
           },
           "resolved": "optimize/loop.runa"
+        },
+        {
+          "module": "runa",
+          "names": [
+            {
+              "name": "Do",
+              "as": null,
+              "span": {
+                "start": {
+                  "line": 5,
+                  "column": 18,
+                  "offset": 135
+                },
+                "end": {
+                  "line": 5,
+                  "column": 20,
+                  "offset": 137
+                }
+              },
+              "resolved": null
+            },
+            {
+              "name": "OnIdle",
+              "as": null,
+              "span": {
+                "start": {
+                  "line": 5,
+                  "column": 22,
+                  "offset": 139
+                },
+                "end": {
+                  "line": 5,
+                  "column": 28,
+                  "offset": 145
+                }
+              },
+              "resolved": null
+            },
+            {
+              "name": "Rule",
+              "as": null,
+              "span": {
+                "start": {
+                  "line": 5,
+                  "column": 30,
+                  "offset": 147
+                },
+                "end": {
+                  "line": 5,
+                  "column": 34,
+                  "offset": 151
+                }
+              },
+              "resolved": null
+            },
+            {
+              "name": "Start",
+              "as": null,
+              "span": {
+                "start": {
+                  "line": 5,
+                  "column": 36,
+                  "offset": 153
+                },
+                "end": {
+                  "line": 5,
+                  "column": 41,
+                  "offset": 158
+                }
+              },
+              "resolved": null
+            }
+          ],
+          "as": null,
+          "relative": 0,
+          "span": {
+            "start": {
+              "line": 5,
+              "column": 1,
+              "offset": 118
+            },
+            "end": {
+              "line": 5,
+              "column": 41,
+              "offset": 158
+            }
+          },
+          "resolved": null
         },
         {
           "module": "runa_authoring.edit",
@@ -151,14 +286,14 @@
               "as": null,
               "span": {
                 "start": {
-                  "line": 3,
+                  "line": 6,
                   "column": 33,
-                  "offset": 99
+                  "offset": 191
                 },
                 "end": {
-                  "line": 3,
+                  "line": 6,
                   "column": 37,
-                  "offset": 103
+                  "offset": 195
                 }
               },
               "resolved": "@runa-authoring/edit.runa"
@@ -168,163 +303,190 @@
           "relative": 0,
           "span": {
             "start": {
-              "line": 3,
+              "line": 6,
               "column": 1,
-              "offset": 67
+              "offset": 159
             },
             "end": {
-              "line": 3,
+              "line": 6,
               "column": 37,
-              "offset": 103
+              "offset": 195
             }
           },
           "resolved": "@runa-authoring/edit.runa"
         }
       ],
       "skills": [],
+      "doc": "Optimize a GPU kernel within a time budget.",
       "rules": [
         {
           "text": {
-            "text": "Stay within {budget}.",
+            "kind": "text",
+            "text": "Stay within {BUDGET}.",
+            "is_fstring": true,
             "refs": [
               {
-                "name": "budget",
+                "name": "BUDGET",
                 "field": null,
                 "span": {
                   "start": {
-                    "line": 6,
-                    "column": 19,
-                    "offset": 149
+                    "line": 9,
+                    "column": 21,
+                    "offset": 239
                   },
                   "end": {
-                    "line": 6,
+                    "line": 9,
                     "column": 27,
-                    "offset": 157
+                    "offset": 245
                   }
                 }
               }
             ],
             "span": {
               "start": {
-                "line": 6,
+                "line": 9,
                 "column": 6,
-                "offset": 136
+                "offset": 224
               },
               "end": {
-                "line": 6,
-                "column": 29,
-                "offset": 159
+                "line": 9,
+                "column": 30,
+                "offset": 248
               }
             }
           },
           "span": {
             "start": {
-              "line": 6,
+              "line": 9,
               "column": 1,
-              "offset": 131
+              "offset": 219
             },
             "end": {
-              "line": 6,
-              "column": 29,
-              "offset": 159
+              "line": 9,
+              "column": 31,
+              "offset": 249
             }
           }
         }
       ],
       "globals": [
         {
-          "name": "budget",
+          "name": "BUDGET",
+          "annotation": null,
+          "type": "str",
           "value": {
             "kind": "text",
             "text": "30 minutes",
+            "is_fstring": false,
             "refs": [],
             "span": {
               "start": {
-                "line": 5,
-                "column": 14,
-                "offset": 118
+                "line": 8,
+                "column": 10,
+                "offset": 206
               },
               "end": {
-                "line": 5,
-                "column": 26,
-                "offset": 130
+                "line": 8,
+                "column": 22,
+                "offset": 218
               }
             }
           },
+          "constant": {
+            "type": "str",
+            "value": "30 minutes"
+          },
           "span": {
             "start": {
-              "line": 5,
+              "line": 8,
               "column": 1,
-              "offset": 105
+              "offset": 197
             },
             "end": {
-              "line": 5,
-              "column": 26,
-              "offset": 130
+              "line": 8,
+              "column": 22,
+              "offset": 218
             }
           }
         }
       ],
       "handlers": [
         {
+          "name": "report",
           "event": "idle",
           "pattern": null,
           "condition": null,
+          "doc": null,
           "body": [
             {
               "kind": "do",
               "text": {
+                "kind": "text",
                 "text": "Report where the kernel stands.",
+                "is_fstring": false,
                 "refs": [],
                 "span": {
                   "start": {
-                    "line": 9,
-                    "column": 6,
-                    "offset": 174
+                    "line": 14,
+                    "column": 8,
+                    "offset": 281
                   },
                   "end": {
-                    "line": 9,
-                    "column": 39,
-                    "offset": 207
+                    "line": 14,
+                    "column": 41,
+                    "offset": 314
                   }
                 }
               },
+              "on": null,
               "span": {
                 "start": {
-                  "line": 9,
-                  "column": 3,
-                  "offset": 171
+                  "line": 14,
+                  "column": 5,
+                  "offset": 278
                 },
                 "end": {
-                  "line": 9,
-                  "column": 39,
-                  "offset": 207
+                  "line": 14,
+                  "column": 42,
+                  "offset": 315
                 }
               }
             }
           ],
-          "span": {
+          "decorator_span": {
             "start": {
-              "line": 8,
-              "column": 1,
-              "offset": 161
+              "line": 12,
+              "column": 2,
+              "offset": 253
             },
             "end": {
-              "line": 8,
+              "line": 12,
               "column": 8,
-              "offset": 168
+              "offset": 259
+            }
+          },
+          "span": {
+            "start": {
+              "line": 13,
+              "column": 1,
+              "offset": 260
+            },
+            "end": {
+              "line": 13,
+              "column": 14,
+              "offset": 273
             }
           },
           "full_span": {
             "start": {
-              "line": 8,
+              "line": 12,
               "column": 1,
-              "offset": 161
+              "offset": 252
             },
             "end": {
-              "line": 9,
-              "column": 39,
-              "offset": 207
+              "line": 14,
+              "column": 42,
+              "offset": 315
             }
           }
         }
@@ -335,201 +497,258 @@
           "path": [
             "main"
           ],
+          "doc": null,
           "params": [
             {
               "name": "kernel",
+              "annotation": "str",
+              "type": "str",
+              "default": null,
               "span": {
                 "start": {
-                  "line": 11,
-                  "column": 11,
-                  "offset": 219
+                  "line": 17,
+                  "column": 10,
+                  "offset": 327
                 },
                 "end": {
-                  "line": 11,
-                  "column": 17,
-                  "offset": 225
+                  "line": 17,
+                  "column": 16,
+                  "offset": 333
                 }
               }
             }
           ],
+          "returns": "None",
+          "return_type": "None",
+          "signature": "def main(kernel: str) -> None",
           "rules": [],
           "tasks": [],
+          "locals": [
+            {
+              "name": "result",
+              "type": "str"
+            }
+          ],
           "body": [
             {
-              "kind": "run",
+              "kind": "call",
               "call": {
                 "task": "diag.check",
                 "target": [
                   "check"
                 ],
-                "target_file": "optimize/diagnose.runa",
                 "args": [
                   {
-                    "kind": "ref",
-                    "name": "kernel",
-                    "field": null,
+                    "kind": "expr",
+                    "source": "kernel",
+                    "refs": [
+                      {
+                        "name": "kernel",
+                        "field": null,
+                        "span": {
+                          "start": {
+                            "line": 18,
+                            "column": 16,
+                            "offset": 364
+                          },
+                          "end": {
+                            "line": 18,
+                            "column": 22,
+                            "offset": 370
+                          }
+                        }
+                      }
+                    ],
                     "span": {
                       "start": {
-                        "line": 12,
-                        "column": 18,
-                        "offset": 244
+                        "line": 18,
+                        "column": 16,
+                        "offset": 364
                       },
                       "end": {
-                        "line": 12,
-                        "column": 24,
-                        "offset": 250
+                        "line": 18,
+                        "column": 22,
+                        "offset": 370
                       }
                     }
                   }
                 ],
+                "keywords": [],
                 "span": {
                   "start": {
-                    "line": 12,
-                    "column": 7,
-                    "offset": 233
+                    "line": 18,
+                    "column": 5,
+                    "offset": 353
                   },
                   "end": {
-                    "line": 12,
-                    "column": 25,
-                    "offset": 251
+                    "line": 18,
+                    "column": 23,
+                    "offset": 371
                   }
-                }
+                },
+                "target_file": "optimize/diagnose.runa"
               },
               "span": {
                 "start": {
-                  "line": 12,
-                  "column": 3,
-                  "offset": 229
+                  "line": 18,
+                  "column": 5,
+                  "offset": 353
                 },
                 "end": {
-                  "line": 12,
-                  "column": 25,
-                  "offset": 251
+                  "line": 18,
+                  "column": 23,
+                  "offset": 371
                 }
               }
             },
             {
-              "kind": "let",
-              "name": "result",
+              "kind": "assign",
+              "target": "result",
+              "names": [
+                "result"
+              ],
+              "annotation": null,
+              "op": null,
               "value": {
-                "kind": "run",
+                "kind": "call",
                 "call": {
                   "task": "iterate",
                   "target": [
                     "iterate"
                   ],
-                  "target_file": "optimize/loop.runa",
                   "args": [
                     {
-                      "kind": "ref",
-                      "name": "kernel",
-                      "field": null,
+                      "kind": "expr",
+                      "source": "kernel",
+                      "refs": [
+                        {
+                          "name": "kernel",
+                          "field": null,
+                          "span": {
+                            "start": {
+                              "line": 19,
+                              "column": 22,
+                              "offset": 393
+                            },
+                            "end": {
+                              "line": 19,
+                              "column": 28,
+                              "offset": 399
+                            }
+                          }
+                        }
+                      ],
                       "span": {
                         "start": {
-                          "line": 13,
-                          "column": 28,
-                          "offset": 279
+                          "line": 19,
+                          "column": 22,
+                          "offset": 393
                         },
                         "end": {
-                          "line": 13,
-                          "column": 34,
-                          "offset": 285
+                          "line": 19,
+                          "column": 28,
+                          "offset": 399
                         }
                       }
                     }
                   ],
+                  "keywords": [],
                   "span": {
                     "start": {
-                      "line": 13,
-                      "column": 20,
-                      "offset": 271
+                      "line": 19,
+                      "column": 14,
+                      "offset": 385
                     },
                     "end": {
-                      "line": 13,
-                      "column": 35,
-                      "offset": 286
+                      "line": 19,
+                      "column": 29,
+                      "offset": 400
                     }
-                  }
+                  },
+                  "target_file": "optimize/loop.runa"
                 },
                 "span": {
                   "start": {
-                    "line": 13,
-                    "column": 20,
-                    "offset": 271
+                    "line": 19,
+                    "column": 14,
+                    "offset": 385
                   },
                   "end": {
-                    "line": 13,
-                    "column": 35,
-                    "offset": 286
+                    "line": 19,
+                    "column": 29,
+                    "offset": 400
                   }
                 }
               },
               "span": {
                 "start": {
-                  "line": 13,
-                  "column": 3,
-                  "offset": 254
+                  "line": 19,
+                  "column": 5,
+                  "offset": 376
                 },
                 "end": {
-                  "line": 13,
-                  "column": 35,
-                  "offset": 286
+                  "line": 19,
+                  "column": 29,
+                  "offset": 400
                 }
               }
             },
             {
-              "kind": "run",
+              "kind": "call",
               "call": {
                 "task": "tidy",
                 "target": [
                   "tidy"
                 ],
-                "target_file": "@runa-authoring/edit.runa",
                 "args": [],
+                "keywords": [],
                 "span": {
                   "start": {
-                    "line": 14,
-                    "column": 7,
-                    "offset": 293
+                    "line": 20,
+                    "column": 5,
+                    "offset": 405
                   },
                   "end": {
-                    "line": 14,
+                    "line": 20,
                     "column": 11,
-                    "offset": 297
+                    "offset": 411
                   }
-                }
+                },
+                "target_file": "@runa-authoring/edit.runa"
               },
               "span": {
                 "start": {
-                  "line": 14,
-                  "column": 3,
-                  "offset": 289
+                  "line": 20,
+                  "column": 5,
+                  "offset": 405
                 },
                 "end": {
-                  "line": 14,
+                  "line": 20,
                   "column": 11,
-                  "offset": 297
+                  "offset": 411
                 }
               }
             },
             {
               "kind": "do",
               "text": {
-                "text": "Done within {budget}: {result}, over {diag.threshold}.",
+                "kind": "text",
+                "text": "Done within {BUDGET}: {result}, over {diag.THRESHOLD:.0%}.",
+                "is_fstring": true,
                 "refs": [
                   {
-                    "name": "budget",
+                    "name": "BUDGET",
                     "field": null,
                     "span": {
                       "start": {
-                        "line": 15,
-                        "column": 19,
-                        "offset": 316
+                        "line": 21,
+                        "column": 23,
+                        "offset": 434
                       },
                       "end": {
-                        "line": 15,
-                        "column": 27,
-                        "offset": 324
+                        "line": 21,
+                        "column": 29,
+                        "offset": 440
                       }
                     }
                   },
@@ -538,83 +757,84 @@
                     "field": null,
                     "span": {
                       "start": {
-                        "line": 15,
-                        "column": 29,
-                        "offset": 326
+                        "line": 21,
+                        "column": 33,
+                        "offset": 444
                       },
                       "end": {
-                        "line": 15,
-                        "column": 37,
-                        "offset": 334
+                        "line": 21,
+                        "column": 39,
+                        "offset": 450
                       }
                     }
                   },
                   {
                     "name": "diag",
-                    "field": "threshold",
+                    "field": "THRESHOLD",
                     "span": {
                       "start": {
-                        "line": 15,
-                        "column": 44,
-                        "offset": 341
+                        "line": 21,
+                        "column": 48,
+                        "offset": 459
                       },
                       "end": {
-                        "line": 15,
-                        "column": 60,
-                        "offset": 357
+                        "line": 21,
+                        "column": 62,
+                        "offset": 473
                       }
                     }
                   }
                 ],
                 "span": {
                   "start": {
-                    "line": 15,
-                    "column": 6,
-                    "offset": 303
+                    "line": 21,
+                    "column": 8,
+                    "offset": 419
                   },
                   "end": {
-                    "line": 15,
-                    "column": 62,
-                    "offset": 359
+                    "line": 21,
+                    "column": 69,
+                    "offset": 480
                   }
                 }
               },
+              "on": null,
               "span": {
                 "start": {
-                  "line": 15,
-                  "column": 3,
-                  "offset": 300
+                  "line": 21,
+                  "column": 5,
+                  "offset": 416
                 },
                 "end": {
-                  "line": 15,
-                  "column": 62,
-                  "offset": 359
+                  "line": 21,
+                  "column": 70,
+                  "offset": 481
                 }
               }
             }
           ],
           "span": {
             "start": {
-              "line": 11,
+              "line": 17,
               "column": 1,
-              "offset": 209
+              "offset": 318
             },
             "end": {
-              "line": 11,
-              "column": 18,
-              "offset": 226
+              "line": 17,
+              "column": 31,
+              "offset": 348
             }
           },
           "full_span": {
             "start": {
-              "line": 11,
+              "line": 17,
               "column": 1,
-              "offset": 209
+              "offset": 318
             },
             "end": {
-              "line": 15,
-              "column": 62,
-              "offset": 359
+              "line": 21,
+              "column": 70,
+              "offset": 481
             }
           }
         }
@@ -626,91 +846,78 @@
         ],
         "span": {
           "start": {
-            "line": 17,
+            "line": 24,
             "column": 1,
-            "offset": 361
+            "offset": 484
           },
           "end": {
-            "line": 17,
-            "column": 11,
-            "offset": 371
+            "line": 24,
+            "column": 12,
+            "offset": 495
           }
         }
       }
     },
     "optimize/diagnose.runa": {
       "module": "optimize.diagnose",
-      "imports": [],
-      "skills": [],
-      "rules": [
+      "imports": [
         {
-          "text": {
-            "text": "Profile with {threshold} as the bar.",
-            "refs": [
-              {
-                "name": "threshold",
-                "field": null,
-                "span": {
-                  "start": {
-                    "line": 2,
-                    "column": 20,
-                    "offset": 41
-                  },
-                  "end": {
-                    "line": 2,
-                    "column": 31,
-                    "offset": 52
-                  }
+          "module": "runa",
+          "names": [
+            {
+              "name": "Fail",
+              "as": null,
+              "span": {
+                "start": {
+                  "line": 1,
+                  "column": 18,
+                  "offset": 17
+                },
+                "end": {
+                  "line": 1,
+                  "column": 22,
+                  "offset": 21
                 }
-              }
-            ],
-            "span": {
-              "start": {
-                "line": 2,
-                "column": 6,
-                "offset": 27
               },
-              "end": {
-                "line": 2,
-                "column": 44,
-                "offset": 65
-              }
-            }
-          },
-          "span": {
-            "start": {
-              "line": 2,
-              "column": 1,
-              "offset": 22
+              "resolved": null
             },
-            "end": {
-              "line": 2,
-              "column": 44,
-              "offset": 65
-            }
-          }
-        }
-      ],
-      "globals": [
-        {
-          "name": "threshold",
-          "value": {
-            "kind": "text",
-            "text": "0.8",
-            "refs": [],
-            "span": {
-              "start": {
-                "line": 1,
-                "column": 17,
-                "offset": 16
+            {
+              "name": "Rule",
+              "as": null,
+              "span": {
+                "start": {
+                  "line": 1,
+                  "column": 24,
+                  "offset": 23
+                },
+                "end": {
+                  "line": 1,
+                  "column": 28,
+                  "offset": 27
+                }
               },
-              "end": {
-                "line": 1,
-                "column": 22,
-                "offset": 21
-              }
+              "resolved": null
+            },
+            {
+              "name": "Sh",
+              "as": null,
+              "span": {
+                "start": {
+                  "line": 1,
+                  "column": 30,
+                  "offset": 29
+                },
+                "end": {
+                  "line": 1,
+                  "column": 32,
+                  "offset": 31
+                }
+              },
+              "resolved": null
             }
-          },
+          ],
+          "as": null,
+          "relative": 0,
           "span": {
             "start": {
               "line": 1,
@@ -719,8 +926,102 @@
             },
             "end": {
               "line": 1,
-              "column": 22,
-              "offset": 21
+              "column": 32,
+              "offset": 31
+            }
+          },
+          "resolved": null
+        }
+      ],
+      "skills": [],
+      "doc": null,
+      "rules": [
+        {
+          "text": {
+            "kind": "text",
+            "text": "Profile with {THRESHOLD} as the bar.",
+            "is_fstring": true,
+            "refs": [
+              {
+                "name": "THRESHOLD",
+                "field": null,
+                "span": {
+                  "start": {
+                    "line": 4,
+                    "column": 22,
+                    "offset": 70
+                  },
+                  "end": {
+                    "line": 4,
+                    "column": 31,
+                    "offset": 79
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "line": 4,
+                "column": 6,
+                "offset": 54
+              },
+              "end": {
+                "line": 4,
+                "column": 45,
+                "offset": 93
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 4,
+              "column": 1,
+              "offset": 49
+            },
+            "end": {
+              "line": 4,
+              "column": 46,
+              "offset": 94
+            }
+          }
+        }
+      ],
+      "globals": [
+        {
+          "name": "THRESHOLD",
+          "annotation": null,
+          "type": "float",
+          "value": {
+            "kind": "expr",
+            "source": "0.8",
+            "refs": [],
+            "span": {
+              "start": {
+                "line": 3,
+                "column": 13,
+                "offset": 45
+              },
+              "end": {
+                "line": 3,
+                "column": 16,
+                "offset": 48
+              }
+            }
+          },
+          "constant": {
+            "type": "float",
+            "value": 0.8
+          },
+          "span": {
+            "start": {
+              "line": 3,
+              "column": 1,
+              "offset": 33
+            },
+            "end": {
+              "line": 3,
+              "column": 16,
+              "offset": 48
             }
           }
         }
@@ -732,87 +1033,107 @@
           "path": [
             "check"
           ],
+          "doc": null,
           "params": [
             {
               "name": "kernel",
+              "annotation": "str",
+              "type": "str",
+              "default": null,
               "span": {
                 "start": {
-                  "line": 4,
-                  "column": 12,
-                  "offset": 78
+                  "line": 7,
+                  "column": 11,
+                  "offset": 107
                 },
                 "end": {
-                  "line": 4,
-                  "column": 18,
-                  "offset": 84
+                  "line": 7,
+                  "column": 17,
+                  "offset": 113
                 }
               }
             }
           ],
+          "returns": "None",
+          "return_type": "None",
+          "signature": "def check(kernel: str) -> None",
           "rules": [],
           "tasks": [],
+          "locals": [
+            {
+              "name": "profile",
+              "type": "ShResult"
+            }
+          ],
           "body": [
             {
-              "kind": "let",
-              "name": "profile",
+              "kind": "assign",
+              "target": "profile",
+              "names": [
+                "profile"
+              ],
+              "annotation": null,
+              "op": null,
               "value": {
                 "kind": "sh",
                 "command": {
+                  "kind": "text",
                   "text": "gwatch profile {kernel}",
+                  "is_fstring": true,
                   "refs": [
                     {
                       "name": "kernel",
                       "field": null,
                       "span": {
                         "start": {
-                          "line": 5,
+                          "line": 8,
                           "column": 36,
-                          "offset": 121
+                          "offset": 164
                         },
                         "end": {
-                          "line": 5,
-                          "column": 44,
-                          "offset": 129
+                          "line": 8,
+                          "column": 42,
+                          "offset": 170
                         }
                       }
                     }
                   ],
                   "span": {
                     "start": {
-                      "line": 5,
-                      "column": 20,
-                      "offset": 105
+                      "line": 8,
+                      "column": 18,
+                      "offset": 146
                     },
                     "end": {
-                      "line": 5,
-                      "column": 45,
-                      "offset": 130
+                      "line": 8,
+                      "column": 44,
+                      "offset": 172
                     }
                   }
                 },
                 "span": {
                   "start": {
-                    "line": 5,
-                    "column": 17,
-                    "offset": 102
+                    "line": 8,
+                    "column": 15,
+                    "offset": 143
                   },
                   "end": {
-                    "line": 5,
+                    "line": 8,
                     "column": 45,
-                    "offset": 130
+                    "offset": 173
                   }
                 }
               },
               "span": {
                 "start": {
-                  "line": 5,
-                  "column": 3,
-                  "offset": 88
+                  "line": 8,
+                  "column": 5,
+                  "offset": 133
                 },
                 "end": {
-                  "line": 5,
+                  "line": 8,
                   "column": 45,
-                  "offset": 130
+                  "offset": 173
                 }
               }
             },
@@ -821,49 +1142,36 @@
               "branches": [
                 {
                   "condition": {
-                    "kind": "not",
-                    "operand": {
-                      "kind": "value",
-                      "value": {
-                        "kind": "ref",
+                    "kind": "expr",
+                    "source": "not profile.ok",
+                    "refs": [
+                      {
                         "name": "profile",
                         "field": "ok",
                         "span": {
                           "start": {
-                            "line": 6,
-                            "column": 10,
-                            "offset": 140
+                            "line": 9,
+                            "column": 12,
+                            "offset": 185
                           },
                           "end": {
-                            "line": 6,
-                            "column": 20,
-                            "offset": 150
+                            "line": 9,
+                            "column": 22,
+                            "offset": 195
                           }
                         }
-                      },
-                      "span": {
-                        "start": {
-                          "line": 6,
-                          "column": 10,
-                          "offset": 140
-                        },
-                        "end": {
-                          "line": 6,
-                          "column": 20,
-                          "offset": 150
-                        }
                       }
-                    },
+                    ],
                     "span": {
                       "start": {
-                        "line": 6,
-                        "column": 6,
-                        "offset": 136
+                        "line": 9,
+                        "column": 8,
+                        "offset": 181
                       },
                       "end": {
-                        "line": 6,
-                        "column": 20,
-                        "offset": 150
+                        "line": 9,
+                        "column": 22,
+                        "offset": 195
                       }
                     }
                   },
@@ -871,62 +1179,64 @@
                     {
                       "kind": "fail",
                       "text": {
+                        "kind": "text",
                         "text": "the profile failed: {profile.out}",
+                        "is_fstring": true,
                         "refs": [
                           {
                             "name": "profile",
                             "field": "out",
                             "span": {
                               "start": {
-                                "line": 7,
-                                "column": 31,
-                                "offset": 181
+                                "line": 10,
+                                "column": 37,
+                                "offset": 233
                               },
                               "end": {
-                                "line": 7,
-                                "column": 44,
-                                "offset": 194
+                                "line": 10,
+                                "column": 48,
+                                "offset": 244
                               }
                             }
                           }
                         ],
                         "span": {
                           "start": {
-                            "line": 7,
-                            "column": 10,
-                            "offset": 160
+                            "line": 10,
+                            "column": 14,
+                            "offset": 210
                           },
                           "end": {
-                            "line": 7,
-                            "column": 45,
-                            "offset": 195
+                            "line": 10,
+                            "column": 50,
+                            "offset": 246
                           }
                         }
                       },
                       "span": {
                         "start": {
-                          "line": 7,
-                          "column": 5,
-                          "offset": 155
+                          "line": 10,
+                          "column": 9,
+                          "offset": 205
                         },
                         "end": {
-                          "line": 7,
-                          "column": 45,
-                          "offset": 195
+                          "line": 10,
+                          "column": 51,
+                          "offset": 247
                         }
                       }
                     }
                   ],
                   "span": {
                     "start": {
-                      "line": 6,
-                      "column": 3,
-                      "offset": 133
+                      "line": 9,
+                      "column": 5,
+                      "offset": 178
                     },
                     "end": {
-                      "line": 6,
-                      "column": 20,
-                      "offset": 150
+                      "line": 9,
+                      "column": 23,
+                      "offset": 196
                     }
                   }
                 }
@@ -934,40 +1244,40 @@
               "else": null,
               "span": {
                 "start": {
-                  "line": 6,
-                  "column": 3,
-                  "offset": 133
+                  "line": 9,
+                  "column": 5,
+                  "offset": 178
                 },
                 "end": {
-                  "line": 6,
-                  "column": 20,
-                  "offset": 150
+                  "line": 9,
+                  "column": 23,
+                  "offset": 196
                 }
               }
             }
           ],
           "span": {
             "start": {
-              "line": 4,
+              "line": 7,
               "column": 1,
-              "offset": 67
+              "offset": 97
             },
             "end": {
-              "line": 4,
-              "column": 19,
-              "offset": 85
+              "line": 7,
+              "column": 32,
+              "offset": 128
             }
           },
           "full_span": {
             "start": {
-              "line": 4,
+              "line": 7,
               "column": 1,
-              "offset": 67
+              "offset": 97
             },
             "end": {
-              "line": 7,
-              "column": 45,
-              "offset": 195
+              "line": 10,
+              "column": 51,
+              "offset": 247
             }
           }
         }
@@ -978,6 +1288,94 @@
       "module": "optimize.loop",
       "imports": [
         {
+          "module": "runa",
+          "names": [
+            {
+              "name": "Ask",
+              "as": null,
+              "span": {
+                "start": {
+                  "line": 1,
+                  "column": 18,
+                  "offset": 17
+                },
+                "end": {
+                  "line": 1,
+                  "column": 21,
+                  "offset": 20
+                }
+              },
+              "resolved": null
+            },
+            {
+              "name": "Do",
+              "as": null,
+              "span": {
+                "start": {
+                  "line": 1,
+                  "column": 23,
+                  "offset": 22
+                },
+                "end": {
+                  "line": 1,
+                  "column": 25,
+                  "offset": 24
+                }
+              },
+              "resolved": null
+            },
+            {
+              "name": "MaxRounds",
+              "as": null,
+              "span": {
+                "start": {
+                  "line": 1,
+                  "column": 27,
+                  "offset": 26
+                },
+                "end": {
+                  "line": 1,
+                  "column": 36,
+                  "offset": 35
+                }
+              },
+              "resolved": null
+            },
+            {
+              "name": "OnEdit",
+              "as": null,
+              "span": {
+                "start": {
+                  "line": 1,
+                  "column": 38,
+                  "offset": 37
+                },
+                "end": {
+                  "line": 1,
+                  "column": 44,
+                  "offset": 43
+                }
+              },
+              "resolved": null
+            }
+          ],
+          "as": null,
+          "relative": 0,
+          "span": {
+            "start": {
+              "line": 1,
+              "column": 1,
+              "offset": 0
+            },
+            "end": {
+              "line": 1,
+              "column": 44,
+              "offset": 43
+            }
+          },
+          "resolved": null
+        },
+        {
           "module": "",
           "names": [
             {
@@ -985,14 +1383,14 @@
               "as": null,
               "span": {
                 "start": {
-                  "line": 1,
+                  "line": 3,
                   "column": 15,
-                  "offset": 14
+                  "offset": 59
                 },
                 "end": {
-                  "line": 1,
+                  "line": 3,
                   "column": 23,
-                  "offset": 22
+                  "offset": 67
                 }
               },
               "resolved": "optimize/diagnose.runa"
@@ -1002,14 +1400,14 @@
           "relative": 1,
           "span": {
             "start": {
-              "line": 1,
+              "line": 3,
               "column": 1,
-              "offset": 0
+              "offset": 45
             },
             "end": {
-              "line": 1,
+              "line": 3,
               "column": 23,
-              "offset": 22
+              "offset": 67
             }
           },
           "resolved": null
@@ -1018,18 +1416,18 @@
           "module": "main",
           "names": [
             {
-              "name": "budget",
+              "name": "BUDGET",
               "as": null,
               "span": {
                 "start": {
-                  "line": 2,
+                  "line": 4,
                   "column": 20,
-                  "offset": 42
+                  "offset": 87
                 },
                 "end": {
-                  "line": 2,
+                  "line": 4,
                   "column": 26,
-                  "offset": 48
+                  "offset": 93
                 }
               },
               "resolved": "main.runa"
@@ -1039,97 +1437,100 @@
           "relative": 2,
           "span": {
             "start": {
-              "line": 2,
+              "line": 4,
               "column": 1,
-              "offset": 23
+              "offset": 68
             },
             "end": {
-              "line": 2,
+              "line": 4,
               "column": 26,
-              "offset": 48
+              "offset": 93
             }
           },
           "resolved": "main.runa"
         }
       ],
       "skills": [],
+      "doc": null,
       "rules": [],
       "globals": [],
       "handlers": [
         {
+          "name": "reprofile",
           "event": "edit",
-          "pattern": {
-            "text": "kernels/**",
-            "refs": [],
-            "span": {
-              "start": {
-                "line": 4,
-                "column": 9,
-                "offset": 58
-              },
-              "end": {
-                "line": 4,
-                "column": 21,
-                "offset": 70
-              }
-            }
-          },
+          "pattern": "kernels/**",
           "condition": null,
+          "doc": null,
           "body": [
             {
               "kind": "do",
               "text": {
+                "kind": "text",
                 "text": "Re-run the profile.",
+                "is_fstring": false,
                 "refs": [],
                 "span": {
                   "start": {
-                    "line": 5,
-                    "column": 6,
-                    "offset": 76
+                    "line": 9,
+                    "column": 8,
+                    "offset": 142
                   },
                   "end": {
-                    "line": 5,
-                    "column": 27,
-                    "offset": 97
+                    "line": 9,
+                    "column": 29,
+                    "offset": 163
                   }
                 }
               },
+              "on": null,
               "span": {
                 "start": {
-                  "line": 5,
-                  "column": 3,
-                  "offset": 73
+                  "line": 9,
+                  "column": 5,
+                  "offset": 139
                 },
                 "end": {
-                  "line": 5,
-                  "column": 27,
-                  "offset": 97
+                  "line": 9,
+                  "column": 30,
+                  "offset": 164
                 }
               }
             }
           ],
-          "span": {
+          "decorator_span": {
             "start": {
-              "line": 4,
-              "column": 1,
-              "offset": 50
+              "line": 7,
+              "column": 2,
+              "offset": 97
             },
             "end": {
-              "line": 4,
-              "column": 21,
-              "offset": 70
+              "line": 7,
+              "column": 22,
+              "offset": 117
+            }
+          },
+          "span": {
+            "start": {
+              "line": 8,
+              "column": 1,
+              "offset": 118
+            },
+            "end": {
+              "line": 8,
+              "column": 17,
+              "offset": 134
             }
           },
           "full_span": {
             "start": {
-              "line": 4,
+              "line": 7,
               "column": 1,
-              "offset": 50
+              "offset": 96
             },
             "end": {
-              "line": 5,
-              "column": 27,
-              "offset": 97
+              "line": 9,
+              "column": 30,
+              "offset": 164
             }
           }
         }
@@ -1140,23 +1541,30 @@
           "path": [
             "iterate"
           ],
+          "doc": null,
           "params": [
             {
               "name": "kernel",
+              "annotation": "str",
+              "type": "str",
+              "default": null,
               "span": {
                 "start": {
-                  "line": 7,
-                  "column": 14,
-                  "offset": 112
+                  "line": 12,
+                  "column": 13,
+                  "offset": 179
                 },
                 "end": {
-                  "line": 7,
-                  "column": 20,
-                  "offset": 118
+                  "line": 12,
+                  "column": 19,
+                  "offset": 185
                 }
               }
             }
           ],
+          "returns": "str",
+          "return_type": "str",
+          "signature": "def iterate(kernel: str) -> str",
           "rules": [],
           "tasks": [
             {
@@ -1165,249 +1573,267 @@
                 "iterate",
                 "step"
               ],
+              "doc": null,
               "params": [],
+              "returns": null,
+              "return_type": "Any",
+              "signature": "def step()",
               "rules": [],
               "tasks": [],
+              "locals": [],
               "body": [
                 {
                   "kind": "do",
                   "text": {
+                    "kind": "text",
                     "text": "Apply the next optimization.",
+                    "is_fstring": false,
                     "refs": [],
                     "span": {
                       "start": {
-                        "line": 13,
-                        "column": 8,
-                        "offset": 261
+                        "line": 14,
+                        "column": 12,
+                        "offset": 227
                       },
                       "end": {
-                        "line": 13,
-                        "column": 38,
-                        "offset": 291
+                        "line": 14,
+                        "column": 42,
+                        "offset": 257
                       }
                     }
                   },
+                  "on": null,
                   "span": {
                     "start": {
-                      "line": 13,
-                      "column": 5,
-                      "offset": 258
+                      "line": 14,
+                      "column": 9,
+                      "offset": 224
                     },
                     "end": {
-                      "line": 13,
-                      "column": 38,
-                      "offset": 291
+                      "line": 14,
+                      "column": 43,
+                      "offset": 258
                     }
                   }
                 }
               ],
               "span": {
                 "start": {
-                  "line": 12,
-                  "column": 3,
-                  "offset": 244
+                  "line": 13,
+                  "column": 5,
+                  "offset": 204
                 },
                 "end": {
-                  "line": 12,
-                  "column": 12,
-                  "offset": 253
+                  "line": 13,
+                  "column": 16,
+                  "offset": 215
                 }
               },
               "full_span": {
                 "start": {
-                  "line": 12,
-                  "column": 3,
-                  "offset": 244
+                  "line": 13,
+                  "column": 5,
+                  "offset": 204
                 },
                 "end": {
-                  "line": 13,
-                  "column": 38,
-                  "offset": 291
+                  "line": 14,
+                  "column": 43,
+                  "offset": 258
                 }
               }
             }
           ],
+          "locals": [],
           "body": [
             {
               "kind": "while",
               "condition": {
-                "kind": "value",
-                "value": {
-                  "kind": "ask",
-                  "form": "yes",
-                  "question": {
-                    "text": "Is there time left in {budget}?",
-                    "refs": [
-                      {
-                        "name": "budget",
-                        "field": null,
-                        "span": {
-                          "start": {
-                            "line": 8,
-                            "column": 36,
-                            "offset": 155
-                          },
-                          "end": {
-                            "line": 8,
-                            "column": 44,
-                            "offset": 163
-                          }
+                "kind": "ask",
+                "form": "yes",
+                "question": {
+                  "kind": "text",
+                  "text": "Is there time left in {BUDGET}?",
+                  "is_fstring": true,
+                  "refs": [
+                    {
+                      "name": "BUDGET",
+                      "field": null,
+                      "span": {
+                        "start": {
+                          "line": 16,
+                          "column": 57,
+                          "offset": 316
+                        },
+                        "end": {
+                          "line": 16,
+                          "column": 63,
+                          "offset": 322
                         }
                       }
-                    ],
-                    "span": {
-                      "start": {
-                        "line": 8,
-                        "column": 13,
-                        "offset": 132
-                      },
-                      "end": {
-                        "line": 8,
-                        "column": 46,
-                        "offset": 165
-                      }
                     }
-                  },
+                  ],
                   "span": {
                     "start": {
-                      "line": 8,
-                      "column": 9,
-                      "offset": 128
+                      "line": 16,
+                      "column": 32,
+                      "offset": 291
                     },
                     "end": {
-                      "line": 8,
-                      "column": 46,
-                      "offset": 165
+                      "line": 16,
+                      "column": 66,
+                      "offset": 325
                     }
                   }
                 },
+                "options": null,
+                "among": null,
+                "on": null,
                 "span": {
                   "start": {
-                    "line": 8,
-                    "column": 9,
-                    "offset": 128
+                    "line": 16,
+                    "column": 28,
+                    "offset": 287
                   },
                   "end": {
-                    "line": 8,
-                    "column": 46,
-                    "offset": 165
+                    "line": 16,
+                    "column": 67,
+                    "offset": 326
                   }
                 }
               },
               "max": 3,
               "max_span": {
                 "start": {
-                  "line": 8,
-                  "column": 51,
-                  "offset": 170
+                  "line": 16,
+                  "column": 11,
+                  "offset": 270
                 },
                 "end": {
-                  "line": 8,
-                  "column": 52,
-                  "offset": 171
+                  "line": 16,
+                  "column": 23,
+                  "offset": 282
                 }
               },
               "body": [
                 {
-                  "kind": "run",
+                  "kind": "call",
                   "call": {
                     "task": "diagnose.check",
                     "target": [
                       "check"
                     ],
-                    "target_file": "optimize/diagnose.runa",
                     "args": [
                       {
-                        "kind": "ref",
-                        "name": "kernel",
-                        "field": null,
+                        "kind": "expr",
+                        "source": "kernel",
+                        "refs": [
+                          {
+                            "name": "kernel",
+                            "field": null,
+                            "span": {
+                              "start": {
+                                "line": 17,
+                                "column": 24,
+                                "offset": 351
+                              },
+                              "end": {
+                                "line": 17,
+                                "column": 30,
+                                "offset": 357
+                              }
+                            }
+                          }
+                        ],
                         "span": {
                           "start": {
-                            "line": 9,
+                            "line": 17,
                             "column": 24,
-                            "offset": 195
+                            "offset": 351
                           },
                           "end": {
-                            "line": 9,
+                            "line": 17,
                             "column": 30,
-                            "offset": 201
+                            "offset": 357
                           }
                         }
                       }
                     ],
+                    "keywords": [],
                     "span": {
                       "start": {
-                        "line": 9,
+                        "line": 17,
                         "column": 9,
-                        "offset": 180
+                        "offset": 336
                       },
                       "end": {
-                        "line": 9,
+                        "line": 17,
                         "column": 31,
-                        "offset": 202
+                        "offset": 358
                       }
-                    }
+                    },
+                    "target_file": "optimize/diagnose.runa"
                   },
                   "span": {
                     "start": {
-                      "line": 9,
-                      "column": 5,
-                      "offset": 176
+                      "line": 17,
+                      "column": 9,
+                      "offset": 336
                     },
                     "end": {
-                      "line": 9,
+                      "line": 17,
                       "column": 31,
-                      "offset": 202
+                      "offset": 358
                     }
                   }
                 },
                 {
-                  "kind": "run",
+                  "kind": "call",
                   "call": {
                     "task": "step",
                     "target": [
                       "iterate",
                       "step"
                     ],
-                    "target_file": "optimize/loop.runa",
                     "args": [],
+                    "keywords": [],
                     "span": {
                       "start": {
-                        "line": 10,
+                        "line": 18,
                         "column": 9,
-                        "offset": 211
+                        "offset": 367
                       },
                       "end": {
-                        "line": 10,
-                        "column": 13,
-                        "offset": 215
+                        "line": 18,
+                        "column": 15,
+                        "offset": 373
                       }
-                    }
+                    },
+                    "target_file": "optimize/loop.runa"
                   },
                   "span": {
                     "start": {
-                      "line": 10,
-                      "column": 5,
-                      "offset": 207
+                      "line": 18,
+                      "column": 9,
+                      "offset": 367
                     },
                     "end": {
-                      "line": 10,
-                      "column": 13,
-                      "offset": 215
+                      "line": 18,
+                      "column": 15,
+                      "offset": 373
                     }
                   }
                 }
               ],
               "span": {
                 "start": {
-                  "line": 8,
-                  "column": 3,
-                  "offset": 122
+                  "line": 16,
+                  "column": 5,
+                  "offset": 264
                 },
                 "end": {
-                  "line": 8,
-                  "column": 52,
-                  "offset": 171
+                  "line": 16,
+                  "column": 68,
+                  "offset": 327
                 }
               }
             },
@@ -1416,73 +1842,74 @@
               "value": {
                 "kind": "text",
                 "text": "{kernel} tuned",
+                "is_fstring": true,
                 "refs": [
                   {
                     "name": "kernel",
                     "field": null,
                     "span": {
                       "start": {
-                        "line": 11,
-                        "column": 11,
-                        "offset": 226
+                        "line": 19,
+                        "column": 15,
+                        "offset": 388
                       },
                       "end": {
-                        "line": 11,
-                        "column": 19,
-                        "offset": 234
+                        "line": 19,
+                        "column": 21,
+                        "offset": 394
                       }
                     }
                   }
                 ],
                 "span": {
                   "start": {
-                    "line": 11,
-                    "column": 10,
-                    "offset": 225
+                    "line": 19,
+                    "column": 12,
+                    "offset": 385
                   },
                   "end": {
-                    "line": 11,
-                    "column": 26,
-                    "offset": 241
+                    "line": 19,
+                    "column": 29,
+                    "offset": 402
                   }
                 }
               },
               "span": {
                 "start": {
-                  "line": 11,
-                  "column": 3,
-                  "offset": 218
+                  "line": 19,
+                  "column": 5,
+                  "offset": 378
                 },
                 "end": {
-                  "line": 11,
-                  "column": 26,
-                  "offset": 241
+                  "line": 19,
+                  "column": 29,
+                  "offset": 402
                 }
               }
             }
           ],
           "span": {
             "start": {
-              "line": 7,
+              "line": 12,
               "column": 1,
-              "offset": 99
+              "offset": 167
             },
             "end": {
-              "line": 7,
-              "column": 21,
-              "offset": 119
+              "line": 12,
+              "column": 33,
+              "offset": 199
             }
           },
           "full_span": {
             "start": {
-              "line": 7,
+              "line": 12,
               "column": 1,
-              "offset": 99
+              "offset": 167
             },
             "end": {
-              "line": 13,
-              "column": 38,
-              "offset": 291
+              "line": 19,
+              "column": 29,
+              "offset": 402
             }
           }
         }
@@ -1497,14 +1924,14 @@
     ],
     "span": {
       "start": {
-        "line": 17,
+        "line": 24,
         "column": 1,
-        "offset": 361
+        "offset": 484
       },
       "end": {
-        "line": 17,
-        "column": 11,
-        "offset": 371
+        "line": 24,
+        "column": 12,
+        "offset": 495
       }
     }
   },
@@ -1512,34 +1939,618 @@
   "builtins": [
     {
       "name": "prompt",
+      "origin": "implicit",
       "fields": [],
       "handler_only": false,
       "shadowable": true,
+      "signature": "",
       "summary": "The words the run was started with: the user's first prompt, the spawn's, or the one given at launch; empty when there were none."
     },
     {
       "name": "error",
+      "origin": "implicit",
       "fields": [],
       "handler_only": false,
       "shadowable": false,
-      "summary": "Why the last task this one ran failed, empty when it did not; in a defer, why the task is ending."
+      "signature": "",
+      "summary": "In a block defer, why its task is ending: a str, empty when it ran out or returned."
     },
     {
       "name": "agent",
+      "origin": "implicit",
       "fields": [
         "model",
         "harness"
       ],
       "handler_only": false,
       "shadowable": false,
+      "signature": "",
       "summary": "The agent the program runs in: agent.model and agent.harness."
     },
     {
       "name": "subject",
+      "origin": "implicit",
       "fields": [],
       "handler_only": true,
       "shadowable": false,
-      "summary": "What set the handler off: the path edited, the command run, or the prompt."
+      "signature": "",
+      "summary": "In a handler, what set it off: the path edited, the command run, or the prompt."
+    },
+    {
+      "name": "Do",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "Do(text, on=None) -> None",
+      "summary": "One turn of the agent: hand it a step."
+    },
+    {
+      "name": "Ask",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "Ask(question, on=None) -> bool",
+      "summary": "One turn of the agent: a yes or no question; the reason stays in the trace."
+    },
+    {
+      "name": "AskText",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "AskText(question, on=None) -> str",
+      "summary": "One turn of the agent: a question answered in text."
+    },
+    {
+      "name": "AskList",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "AskList(question, on=None) -> list[str]",
+      "summary": "One turn of the agent: a question answered with a list."
+    },
+    {
+      "name": "AskChoice",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "AskChoice(question, options, on=None) -> Literal[...]",
+      "summary": "One turn of the agent: a question answered with one of the options, asked again otherwise."
+    },
+    {
+      "name": "AskWindow",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "AskWindow(question, among=None, on=None) -> Window | None",
+      "summary": "One turn of the agent: pick a window, None when none fits."
+    },
+    {
+      "name": "AskWindows",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "AskWindows(question, among=None, on=None) -> list[Window]",
+      "summary": "One turn of the agent: pick windows."
+    },
+    {
+      "name": "Async",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "Async(task, *args, **kwargs) -> Job[R]",
+      "summary": "Start a task in a subagent, beside this one."
+    },
+    {
+      "name": "Wait",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "Wait(*jobs) -> None",
+      "summary": "Yield until the jobs end; with none, every job this task started."
+    },
+    {
+      "name": "Sh",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "Sh(command) -> ShResult",
+      "summary": "Run a command in the project, without the agent, for ten minutes at most."
+    },
+    {
+      "name": "GetWindows",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "GetWindows(app) -> list[Window]",
+      "summary": "The app's windows, front to back."
+    },
+    {
+      "name": "GetWindow",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "GetWindow(app, title=None) -> Window | None",
+      "summary": "The app's frontmost window whose title contains title."
+    },
+    {
+      "name": "StageWindows",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "StageWindows() -> list[Window]",
+      "summary": "The windows RollRook's stage manages, in stage order."
+    },
+    {
+      "name": "Warn",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "Warn(text) -> None",
+      "summary": "Note a warning shown to the user; the run carries on."
+    },
+    {
+      "name": "Fail",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "Fail(text) -> NoReturn",
+      "summary": "Raise Failure(text)."
+    },
+    {
+      "name": "Failure",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "Failure(message)",
+      "summary": "The base of every failure; caught by except Failure."
+    },
+    {
+      "name": "Rule",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "Rule(text) -> None",
+      "summary": "A rule the agent keeps: session-wide at the top level, while the task runs in a task."
+    },
+    {
+      "name": "Skill",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "Skill(path) -> Skill",
+      "summary": "A skill of the cookbook, by its folder relative to this file; a global's value only."
+    },
+    {
+      "name": "Start",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "Start(task) -> None",
+      "summary": "The entry's task the run starts with."
+    },
+    {
+      "name": "Defer",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "Defer(callable, *args) / @Defer",
+      "summary": "Keep a call, or a block, to run as the task ends, the last kept first."
+    },
+    {
+      "name": "MaxRounds",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "MaxRounds(n)",
+      "summary": "The most rounds a while loop runs, as the first operand of its condition's and."
+    },
+    {
+      "name": "OnStart",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "@OnStart(when=None)",
+      "summary": "A handler run as the program is loaded."
+    },
+    {
+      "name": "OnEdit",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "@OnEdit(glob, when=None)",
+      "summary": "A handler run when the agent edits a file matching the glob."
+    },
+    {
+      "name": "OnCommand",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "@OnCommand(glob, when=None)",
+      "summary": "A handler run when the agent runs a command matching the glob."
+    },
+    {
+      "name": "OnPrompt",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "@OnPrompt(glob=None, when=None)",
+      "summary": "A handler run when the user's prompt arrives."
+    },
+    {
+      "name": "OnIdle",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "@OnIdle(when=None)",
+      "summary": "A handler run when the agent ends a turn with no step waiting."
+    },
+    {
+      "name": "Window",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "",
+      "summary": "A window, with .app and .title."
+    },
+    {
+      "name": "Job",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "",
+      "summary": "A job, Job[R], with .result, .error and .done."
+    },
+    {
+      "name": "ShResult",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "",
+      "summary": "What Sh gives, with .ok, .out and .code; true when ok."
+    },
+    {
+      "name": "range",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "range(stop) / range(start, stop, step=1)",
+      "summary": ""
+    },
+    {
+      "name": "len",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "len(x) -> int",
+      "summary": ""
+    },
+    {
+      "name": "str",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "str(x) -> str",
+      "summary": ""
+    },
+    {
+      "name": "int",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "int(x, base=10) -> int",
+      "summary": ""
+    },
+    {
+      "name": "float",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "float(x) -> float",
+      "summary": ""
+    },
+    {
+      "name": "bool",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "bool(x) -> bool",
+      "summary": ""
+    },
+    {
+      "name": "list",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "list(iterable) -> list",
+      "summary": ""
+    },
+    {
+      "name": "dict",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "dict(pairs, **kwargs) -> dict",
+      "summary": ""
+    },
+    {
+      "name": "tuple",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "tuple(iterable) -> tuple",
+      "summary": ""
+    },
+    {
+      "name": "enumerate",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "enumerate(iterable, start=0)",
+      "summary": ""
+    },
+    {
+      "name": "zip",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "zip(*iterables, strict=False)",
+      "summary": ""
+    },
+    {
+      "name": "min",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "min(iterable, default=…) / min(a, b, …)",
+      "summary": ""
+    },
+    {
+      "name": "max",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "max(iterable, default=…) / max(a, b, …)",
+      "summary": ""
+    },
+    {
+      "name": "sum",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "sum(iterable, start=0)",
+      "summary": ""
+    },
+    {
+      "name": "sorted",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "sorted(iterable, reverse=False) -> list",
+      "summary": ""
+    },
+    {
+      "name": "reversed",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "reversed(sequence)",
+      "summary": ""
+    },
+    {
+      "name": "any",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "any(iterable) -> bool",
+      "summary": ""
+    },
+    {
+      "name": "all",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "all(iterable) -> bool",
+      "summary": ""
+    },
+    {
+      "name": "abs",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "abs(x)",
+      "summary": ""
+    },
+    {
+      "name": "round",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "round(x, ndigits=None)",
+      "summary": ""
+    },
+    {
+      "name": "print",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "print(*values, sep=' ') -> None",
+      "summary": ""
+    },
+    {
+      "name": "isinstance",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "isinstance(x, type) -> bool",
+      "summary": ""
+    },
+    {
+      "name": "repr",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "repr(x) -> str",
+      "summary": ""
+    },
+    {
+      "name": "ValueError",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "ValueError(message)",
+      "summary": ""
+    },
+    {
+      "name": "TypeError",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "TypeError(message)",
+      "summary": ""
+    },
+    {
+      "name": "KeyError",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "KeyError(key)",
+      "summary": ""
+    },
+    {
+      "name": "IndexError",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "IndexError(message)",
+      "summary": ""
+    },
+    {
+      "name": "ZeroDivisionError",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "ZeroDivisionError(message)",
+      "summary": ""
+    },
+    {
+      "name": "List",
+      "origin": "typing",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "",
+      "summary": ""
+    },
+    {
+      "name": "Dict",
+      "origin": "typing",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "",
+      "summary": ""
+    },
+    {
+      "name": "Tuple",
+      "origin": "typing",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "",
+      "summary": ""
+    },
+    {
+      "name": "Optional",
+      "origin": "typing",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "",
+      "summary": ""
+    },
+    {
+      "name": "Union",
+      "origin": "typing",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "",
+      "summary": ""
+    },
+    {
+      "name": "Literal",
+      "origin": "typing",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "",
+      "summary": ""
+    },
+    {
+      "name": "Any",
+      "origin": "typing",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "",
+      "summary": ""
     }
   ]
 }

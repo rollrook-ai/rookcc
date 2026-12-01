@@ -1,6 +1,10 @@
-task review
-  let branch = "fix-login"
-  let files = ask list "Which files does {branch} change?"
-  let ready = ask "Is {branch} ready to merge?"
-  let tests = sh "make test"
-  do "Review {branch}. The tests printed: {tests.out}"
+from runa import Ask, AskList, Do, Sh
+
+
+def review():
+    branch = "fix-login"
+    files = AskList(f"Which files does {branch} change?")
+    ready = Ask(f"Is {branch} ready to merge?")
+    tests = Sh("make test")
+    if ready:
+        Do(f"Review {branch}: {', '.join(files)}. The tests printed: {tests.out}")

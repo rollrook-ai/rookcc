@@ -1,9 +1,13 @@
-task ship
-  let tests = async run tests("web-app")
-  do "Write the changelog while the tests run."
-  wait tests
-  do "Tell the user the tests say: {tests.result}"
+from runa import AskText, Async, Do, Wait
 
-task tests(repo)
-  let found = ask text "Run every test in {repo}. What did they show?"
-  return found
+
+def ship():
+    tests_job = Async(tests, "web-app")
+    Do("Write the changelog while the tests run.")
+    Wait(tests_job)
+    Do(f"Tell the user the tests say: {tests_job.result}")
+
+
+def tests(repo: str) -> str:
+    found = AskText(f"Run every test in {repo}. What did they show?")
+    return found

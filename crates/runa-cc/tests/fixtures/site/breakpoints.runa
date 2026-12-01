@@ -1,5 +1,8 @@
-task release
-  let version = "2.4"
-  do "Cut tmp-release and build it."
-  if ask "Do the tests pass?"
-    do "Tag the release."
+from runa import Ask, Do
+
+
+def release():
+    version = "2.4"
+    Do("Cut tmp-release and build it.")
+    if Ask("Do the tests pass?"):
+        Do(f"Tag the release {version}.")

@@ -1,4 +1,7 @@
-task release
-  let version = "2.4"
-  if ask "Do the tests pass?"
-    do "Tag version {version}."
+from runa import Ask, Do
+
+
+def release():
+    version = "2.4"
+    if Ask("Do the tests pass?"):
+        Do(f"Tag version {version}.")

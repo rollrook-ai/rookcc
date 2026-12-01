@@ -1,4 +1,7 @@
-task release
-  rule "Never tag on a dirty tree."
-  do "Commit the changelog."
-  do "Tag the release."
+from runa import Do, Rule
+
+
+def release():
+    Rule("Never tag on a dirty tree.")
+    Do("Commit the changelog.")
+    Do("Tag the release.")

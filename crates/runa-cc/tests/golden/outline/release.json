@@ -1,254 +1,226 @@
 {
   "format": "runa-cc-outline",
-  "version": 1,
+  "version": 3,
   "file": "release.runa",
   "ok": true,
   "error_count": 0,
   "warning_count": 0,
   "diagnostics": [],
   "program": {
+    "doc": "Release the web app.",
     "rules": [
       {
         "text": {
+          "kind": "text",
           "text": "Keep commits small.",
+          "is_fstring": false,
           "refs": [],
           "span": {
             "start": {
-              "line": 1,
+              "line": 5,
               "column": 6,
-              "offset": 5
+              "offset": 145
             },
             "end": {
-              "line": 1,
+              "line": 5,
               "column": 27,
-              "offset": 26
+              "offset": 166
             }
           }
         },
         "span": {
           "start": {
-            "line": 1,
+            "line": 5,
             "column": 1,
-            "offset": 0
+            "offset": 140
           },
           "end": {
-            "line": 1,
-            "column": 27,
-            "offset": 26
+            "line": 5,
+            "column": 28,
+            "offset": 167
           }
         }
       }
     ],
     "globals": [
       {
-        "name": "repo",
+        "name": "REPO",
+        "annotation": null,
+        "type": "str",
         "value": {
           "kind": "text",
           "text": "web",
+          "is_fstring": false,
           "refs": [],
           "span": {
             "start": {
-              "line": 2,
-              "column": 12,
-              "offset": 38
+              "line": 6,
+              "column": 8,
+              "offset": 175
             },
             "end": {
-              "line": 2,
-              "column": 17,
-              "offset": 43
+              "line": 6,
+              "column": 13,
+              "offset": 180
             }
           }
         },
+        "constant": {
+          "type": "str",
+          "value": "web"
+        },
         "span": {
           "start": {
-            "line": 2,
+            "line": 6,
             "column": 1,
-            "offset": 27
+            "offset": 168
           },
           "end": {
-            "line": 2,
-            "column": 17,
-            "offset": 43
+            "line": 6,
+            "column": 13,
+            "offset": 180
           }
         }
       },
       {
-        "name": "envs",
+        "name": "ENVS",
+        "annotation": null,
+        "type": "list[str]",
         "value": {
-          "kind": "list",
-          "items": [
-            {
-              "text": "staging",
-              "refs": [],
-              "span": {
-                "start": {
-                  "line": 3,
-                  "column": 13,
-                  "offset": 56
-                },
-                "end": {
-                  "line": 3,
-                  "column": 22,
-                  "offset": 65
-                }
-              }
-            },
-            {
-              "text": "prod",
-              "refs": [],
-              "span": {
-                "start": {
-                  "line": 3,
-                  "column": 24,
-                  "offset": 67
-                },
-                "end": {
-                  "line": 3,
-                  "column": 30,
-                  "offset": 73
-                }
-              }
-            }
-          ],
+          "kind": "expr",
+          "source": "[\"staging\", \"prod\"]",
+          "refs": [],
           "span": {
             "start": {
-              "line": 3,
-              "column": 12,
-              "offset": 55
+              "line": 7,
+              "column": 8,
+              "offset": 188
             },
             "end": {
-              "line": 3,
-              "column": 31,
-              "offset": 74
+              "line": 7,
+              "column": 27,
+              "offset": 207
             }
           }
         },
+        "constant": {
+          "type": "list",
+          "items": [
+            {
+              "type": "str",
+              "value": "staging"
+            },
+            {
+              "type": "str",
+              "value": "prod"
+            }
+          ]
+        },
         "span": {
           "start": {
-            "line": 3,
+            "line": 7,
             "column": 1,
-            "offset": 44
+            "offset": 181
           },
           "end": {
-            "line": 3,
-            "column": 31,
-            "offset": 74
+            "line": 7,
+            "column": 27,
+            "offset": 207
           }
         }
       }
     ],
     "handlers": [
       {
+        "name": "migration_touched",
         "event": "edit",
-        "pattern": {
-          "text": "*.sql",
-          "refs": [],
-          "span": {
-            "start": {
-              "line": 5,
-              "column": 9,
-              "offset": 84
-            },
-            "end": {
-              "line": 5,
-              "column": 16,
-              "offset": 91
-            }
-          }
-        },
+        "pattern": "*.sql",
         "condition": {
-          "kind": "value",
-          "value": {
-            "kind": "ask",
-            "form": "yes",
-            "question": {
-              "text": "Is this a migration?",
-              "refs": [],
-              "span": {
-                "start": {
-                  "line": 5,
-                  "column": 24,
-                  "offset": 99
-                },
-                "end": {
-                  "line": 5,
-                  "column": 46,
-                  "offset": 121
-                }
-              }
-            },
+          "kind": "ask",
+          "form": "yes",
+          "question": {
+            "kind": "text",
+            "text": "Is this a migration?",
+            "is_fstring": false,
+            "refs": [],
             "span": {
               "start": {
-                "line": 5,
-                "column": 20,
-                "offset": 95
+                "line": 10,
+                "column": 27,
+                "offset": 236
               },
               "end": {
-                "line": 5,
-                "column": 46,
-                "offset": 121
+                "line": 10,
+                "column": 49,
+                "offset": 258
               }
             }
           },
+          "options": null,
+          "among": null,
+          "on": null,
           "span": {
             "start": {
-              "line": 5,
-              "column": 20,
-              "offset": 95
+              "line": 10,
+              "column": 23,
+              "offset": 232
             },
             "end": {
-              "line": 5,
-              "column": 46,
-              "offset": 121
+              "line": 10,
+              "column": 50,
+              "offset": 259
             }
           }
         },
+        "doc": "Warn of a migration.",
         "body": [
           {
             "kind": "warn",
             "text": {
+              "kind": "text",
               "text": "Migration touched: {subject}",
+              "is_fstring": true,
               "refs": [
                 {
                   "name": "subject",
                   "field": null,
                   "span": {
                     "start": {
-                      "line": 6,
-                      "column": 28,
-                      "offset": 149
+                      "line": 13,
+                      "column": 32,
+                      "offset": 348
                     },
                     "end": {
-                      "line": 6,
-                      "column": 37,
-                      "offset": 158
+                      "line": 13,
+                      "column": 39,
+                      "offset": 355
                     }
                   }
                 }
               ],
               "span": {
                 "start": {
-                  "line": 6,
-                  "column": 8,
-                  "offset": 129
+                  "line": 13,
+                  "column": 10,
+                  "offset": 326
                 },
                 "end": {
-                  "line": 6,
-                  "column": 38,
-                  "offset": 159
+                  "line": 13,
+                  "column": 41,
+                  "offset": 357
                 }
               }
             },
             "span": {
               "start": {
-                "line": 6,
-                "column": 3,
-                "offset": 124
+                "line": 13,
+                "column": 5,
+                "offset": 321
               },
               "end": {
-                "line": 6,
-                "column": 38,
-                "offset": 159
+                "line": 13,
+                "column": 42,
+                "offset": 358
               }
             }
           },
@@ -257,40 +229,52 @@
             "value": null,
             "span": {
               "start": {
-                "line": 7,
-                "column": 3,
-                "offset": 162
+                "line": 14,
+                "column": 5,
+                "offset": 363
               },
               "end": {
-                "line": 7,
-                "column": 9,
-                "offset": 168
+                "line": 14,
+                "column": 11,
+                "offset": 369
               }
             }
           }
         ],
-        "span": {
+        "decorator_span": {
           "start": {
-            "line": 5,
-            "column": 1,
-            "offset": 76
+            "line": 10,
+            "column": 2,
+            "offset": 211
           },
           "end": {
-            "line": 5,
-            "column": 46,
-            "offset": 121
+            "line": 10,
+            "column": 51,
+            "offset": 260
+          }
+        },
+        "span": {
+          "start": {
+            "line": 11,
+            "column": 1,
+            "offset": 261
+          },
+          "end": {
+            "line": 11,
+            "column": 25,
+            "offset": 285
           }
         },
         "full_span": {
           "start": {
-            "line": 5,
+            "line": 10,
             "column": 1,
-            "offset": 76
+            "offset": 210
           },
           "end": {
-            "line": 7,
-            "column": 9,
-            "offset": 168
+            "line": 14,
+            "column": 11,
+            "offset": 369
           }
         }
       }
@@ -301,118 +285,140 @@
         "path": [
           "build"
         ],
+        "doc": "Build one version.",
         "params": [
           {
             "name": "version",
+            "annotation": "str",
+            "type": "str",
+            "default": null,
             "span": {
               "start": {
-                "line": 9,
-                "column": 12,
-                "offset": 181
+                "line": 17,
+                "column": 11,
+                "offset": 382
               },
               "end": {
-                "line": 9,
-                "column": 19,
-                "offset": 188
+                "line": 17,
+                "column": 18,
+                "offset": 389
               }
             }
           }
         ],
+        "returns": "str",
+        "return_type": "str",
+        "signature": "def build(version: str) -> str",
         "rules": [
           {
             "text": {
+              "kind": "text",
               "text": "Build from a clean tree.",
+              "is_fstring": false,
               "refs": [],
               "span": {
                 "start": {
-                  "line": 10,
-                  "column": 8,
-                  "offset": 197
+                  "line": 19,
+                  "column": 10,
+                  "offset": 442
                 },
                 "end": {
-                  "line": 10,
-                  "column": 34,
-                  "offset": 223
+                  "line": 19,
+                  "column": 36,
+                  "offset": 468
                 }
               }
             },
             "span": {
               "start": {
-                "line": 10,
-                "column": 3,
-                "offset": 192
+                "line": 19,
+                "column": 5,
+                "offset": 437
               },
               "end": {
-                "line": 10,
-                "column": 34,
-                "offset": 223
+                "line": 19,
+                "column": 37,
+                "offset": 469
               }
             }
           }
         ],
         "tasks": [],
+        "locals": [
+          {
+            "name": "out",
+            "type": "ShResult"
+          }
+        ],
         "body": [
           {
-            "kind": "let",
-            "name": "out",
+            "kind": "assign",
+            "target": "out",
+            "names": [
+              "out"
+            ],
+            "annotation": null,
+            "op": null,
             "value": {
               "kind": "sh",
               "command": {
+                "kind": "text",
                 "text": "make build VERSION={version}",
+                "is_fstring": true,
                 "refs": [
                   {
                     "name": "version",
                     "field": null,
                     "span": {
                       "start": {
-                        "line": 11,
+                        "line": 20,
                         "column": 36,
-                        "offset": 259
+                        "offset": 505
                       },
                       "end": {
-                        "line": 11,
-                        "column": 45,
-                        "offset": 268
+                        "line": 20,
+                        "column": 43,
+                        "offset": 512
                       }
                     }
                   }
                 ],
                 "span": {
                   "start": {
-                    "line": 11,
-                    "column": 16,
-                    "offset": 239
+                    "line": 20,
+                    "column": 14,
+                    "offset": 483
                   },
                   "end": {
-                    "line": 11,
-                    "column": 46,
-                    "offset": 269
+                    "line": 20,
+                    "column": 45,
+                    "offset": 514
                   }
                 }
               },
               "span": {
                 "start": {
-                  "line": 11,
-                  "column": 13,
-                  "offset": 236
+                  "line": 20,
+                  "column": 11,
+                  "offset": 480
                 },
                 "end": {
-                  "line": 11,
+                  "line": 20,
                   "column": 46,
-                  "offset": 269
+                  "offset": 515
                 }
               }
             },
             "span": {
               "start": {
-                "line": 11,
-                "column": 3,
-                "offset": 226
+                "line": 20,
+                "column": 5,
+                "offset": 474
               },
               "end": {
-                "line": 11,
+                "line": 20,
                 "column": 46,
-                "offset": 269
+                "offset": 515
               }
             }
           },
@@ -421,49 +427,36 @@
             "branches": [
               {
                 "condition": {
-                  "kind": "not",
-                  "operand": {
-                    "kind": "value",
-                    "value": {
-                      "kind": "ref",
+                  "kind": "expr",
+                  "source": "not out.ok",
+                  "refs": [
+                    {
                       "name": "out",
                       "field": "ok",
                       "span": {
                         "start": {
-                          "line": 12,
-                          "column": 10,
-                          "offset": 279
+                          "line": 21,
+                          "column": 12,
+                          "offset": 527
                         },
                         "end": {
-                          "line": 12,
-                          "column": 16,
-                          "offset": 285
+                          "line": 21,
+                          "column": 18,
+                          "offset": 533
                         }
                       }
-                    },
-                    "span": {
-                      "start": {
-                        "line": 12,
-                        "column": 10,
-                        "offset": 279
-                      },
-                      "end": {
-                        "line": 12,
-                        "column": 16,
-                        "offset": 285
-                      }
                     }
-                  },
+                  ],
                   "span": {
                     "start": {
-                      "line": 12,
-                      "column": 6,
-                      "offset": 275
+                      "line": 21,
+                      "column": 8,
+                      "offset": 523
                     },
                     "end": {
-                      "line": 12,
-                      "column": 16,
-                      "offset": 285
+                      "line": 21,
+                      "column": 18,
+                      "offset": 533
                     }
                   }
                 },
@@ -471,62 +464,64 @@
                   {
                     "kind": "fail",
                     "text": {
+                      "kind": "text",
                       "text": "Build failed: {out.out}",
+                      "is_fstring": true,
                       "refs": [
                         {
                           "name": "out",
                           "field": "out",
                           "span": {
                             "start": {
-                              "line": 13,
-                              "column": 25,
-                              "offset": 310
+                              "line": 22,
+                              "column": 31,
+                              "offset": 565
                             },
                             "end": {
-                              "line": 13,
-                              "column": 34,
-                              "offset": 319
+                              "line": 22,
+                              "column": 38,
+                              "offset": 572
                             }
                           }
                         }
                       ],
                       "span": {
                         "start": {
-                          "line": 13,
-                          "column": 10,
-                          "offset": 295
+                          "line": 22,
+                          "column": 14,
+                          "offset": 548
                         },
                         "end": {
-                          "line": 13,
-                          "column": 35,
-                          "offset": 320
+                          "line": 22,
+                          "column": 40,
+                          "offset": 574
                         }
                       }
                     },
                     "span": {
                       "start": {
-                        "line": 13,
-                        "column": 5,
-                        "offset": 290
+                        "line": 22,
+                        "column": 9,
+                        "offset": 543
                       },
                       "end": {
-                        "line": 13,
-                        "column": 35,
-                        "offset": 320
+                        "line": 22,
+                        "column": 41,
+                        "offset": 575
                       }
                     }
                   }
                 ],
                 "span": {
                   "start": {
-                    "line": 12,
-                    "column": 3,
-                    "offset": 272
+                    "line": 21,
+                    "column": 5,
+                    "offset": 520
                   },
                   "end": {
-                    "line": 12,
-                    "column": 16,
-                    "offset": 285
+                    "line": 21,
+                    "column": 19,
+                    "offset": 534
                   }
                 }
               }
@@ -534,72 +529,89 @@
             "else": null,
             "span": {
               "start": {
-                "line": 12,
-                "column": 3,
-                "offset": 272
+                "line": 21,
+                "column": 5,
+                "offset": 520
               },
               "end": {
-                "line": 12,
-                "column": 16,
-                "offset": 285
+                "line": 21,
+                "column": 19,
+                "offset": 534
               }
             }
           },
           {
             "kind": "return",
             "value": {
-              "kind": "ref",
-              "name": "out",
-              "field": "out",
+              "kind": "expr",
+              "source": "out.out",
+              "refs": [
+                {
+                  "name": "out",
+                  "field": "out",
+                  "span": {
+                    "start": {
+                      "line": 23,
+                      "column": 12,
+                      "offset": 587
+                    },
+                    "end": {
+                      "line": 23,
+                      "column": 19,
+                      "offset": 594
+                    }
+                  }
+                }
+              ],
               "span": {
                 "start": {
-                  "line": 14,
-                  "column": 10,
-                  "offset": 330
+                  "line": 23,
+                  "column": 12,
+                  "offset": 587
                 },
                 "end": {
-                  "line": 14,
-                  "column": 17,
-                  "offset": 337
+                  "line": 23,
+                  "column": 19,
+                  "offset": 594
                 }
               }
             },
             "span": {
               "start": {
-                "line": 14,
-                "column": 3,
-                "offset": 323
+                "line": 23,
+                "column": 5,
+                "offset": 580
               },
               "end": {
-                "line": 14,
-                "column": 17,
-                "offset": 337
+                "line": 23,
+                "column": 19,
+                "offset": 594
               }
             }
           }
         ],
         "span": {
           "start": {
-            "line": 9,
+            "line": 17,
             "column": 1,
-            "offset": 170
+            "offset": 372
           },
           "end": {
-            "line": 9,
-            "column": 20,
-            "offset": 189
+            "line": 17,
+            "column": 32,
+            "offset": 403
           }
         },
         "full_span": {
           "start": {
-            "line": 9,
+            "line": 17,
             "column": 1,
-            "offset": 170
+            "offset": 372
           },
           "end": {
-            "line": 14,
-            "column": 17,
-            "offset": 337
+            "line": 23,
+            "column": 19,
+            "offset": 594
           }
         }
       },
@@ -608,7 +620,30 @@
         "path": [
           "release"
         ],
-        "params": [],
+        "doc": null,
+        "params": [
+          {
+            "name": "version",
+            "annotation": "str",
+            "type": "str",
+            "default": "\"1.0\"",
+            "span": {
+              "start": {
+                "line": 26,
+                "column": 13,
+                "offset": 609
+              },
+              "end": {
+                "line": 26,
+                "column": 20,
+                "offset": 616
+              }
+            }
+          }
+        ],
+        "returns": "None",
+        "return_type": "None",
+        "signature": "def release(version: str = \"1.0\") -> None",
         "rules": [],
         "tasks": [
           {
@@ -617,59 +652,72 @@
               "release",
               "deploy"
             ],
+            "doc": null,
             "params": [
               {
                 "name": "env",
+                "annotation": "str",
+                "type": "str",
+                "default": null,
                 "span": {
                   "start": {
-                    "line": 28,
-                    "column": 15,
-                    "offset": 741
+                    "line": 27,
+                    "column": 16,
+                    "offset": 655
                   },
                   "end": {
-                    "line": 28,
-                    "column": 18,
-                    "offset": 744
+                    "line": 27,
+                    "column": 19,
+                    "offset": 658
                   }
                 }
               },
               {
                 "name": "what",
+                "annotation": "str",
+                "type": "str",
+                "default": null,
                 "span": {
                   "start": {
-                    "line": 28,
-                    "column": 20,
-                    "offset": 746
+                    "line": 27,
+                    "column": 26,
+                    "offset": 665
                   },
                   "end": {
-                    "line": 28,
-                    "column": 24,
-                    "offset": 750
+                    "line": 27,
+                    "column": 30,
+                    "offset": 669
                   }
                 }
               }
             ],
+            "returns": "str",
+            "return_type": "str",
+            "signature": "def deploy(env: str, what: str) -> str",
             "rules": [],
             "tasks": [],
+            "locals": [],
             "body": [
               {
                 "kind": "do",
                 "text": {
+                  "kind": "text",
                   "text": "Deploy {what} to {env}.",
+                  "is_fstring": true,
                   "refs": [
                     {
                       "name": "what",
                       "field": null,
                       "span": {
                         "start": {
-                          "line": 29,
-                          "column": 16,
-                          "offset": 767
+                          "line": 28,
+                          "column": 22,
+                          "offset": 705
                         },
                         "end": {
-                          "line": 29,
-                          "column": 22,
-                          "offset": 773
+                          "line": 28,
+                          "column": 26,
+                          "offset": 709
                         }
                       }
                     },
@@ -678,41 +726,42 @@
                       "field": null,
                       "span": {
                         "start": {
-                          "line": 29,
-                          "column": 26,
-                          "offset": 777
+                          "line": 28,
+                          "column": 32,
+                          "offset": 715
                         },
                         "end": {
-                          "line": 29,
-                          "column": 31,
-                          "offset": 782
+                          "line": 28,
+                          "column": 35,
+                          "offset": 718
                         }
                       }
                     }
                   ],
                   "span": {
                     "start": {
-                      "line": 29,
-                      "column": 8,
-                      "offset": 759
+                      "line": 28,
+                      "column": 12,
+                      "offset": 695
                     },
                     "end": {
-                      "line": 29,
-                      "column": 33,
-                      "offset": 784
+                      "line": 28,
+                      "column": 38,
+                      "offset": 721
                     }
                   }
                 },
+                "on": null,
                 "span": {
                   "start": {
-                    "line": 29,
-                    "column": 5,
-                    "offset": 756
+                    "line": 28,
+                    "column": 9,
+                    "offset": 692
                   },
                   "end": {
-                    "line": 29,
-                    "column": 33,
-                    "offset": 784
+                    "line": 28,
+                    "column": 39,
+                    "offset": 722
                   }
                 }
               },
@@ -721,114 +770,90 @@
                 "value": {
                   "kind": "text",
                   "text": "ok",
+                  "is_fstring": false,
                   "refs": [],
                   "span": {
                     "start": {
-                      "line": 30,
-                      "column": 12,
-                      "offset": 796
+                      "line": 29,
+                      "column": 16,
+                      "offset": 738
                     },
                     "end": {
-                      "line": 30,
-                      "column": 16,
-                      "offset": 800
+                      "line": 29,
+                      "column": 20,
+                      "offset": 742
                     }
                   }
                 },
                 "span": {
                   "start": {
-                    "line": 30,
-                    "column": 5,
-                    "offset": 789
+                    "line": 29,
+                    "column": 9,
+                    "offset": 731
                   },
                   "end": {
-                    "line": 30,
-                    "column": 16,
-                    "offset": 800
+                    "line": 29,
+                    "column": 20,
+                    "offset": 742
                   }
                 }
               }
             ],
             "span": {
               "start": {
-                "line": 28,
-                "column": 3,
-                "offset": 729
+                "line": 27,
+                "column": 5,
+                "offset": 644
               },
               "end": {
-                "line": 28,
-                "column": 25,
-                "offset": 751
+                "line": 27,
+                "column": 44,
+                "offset": 683
               }
             },
             "full_span": {
               "start": {
-                "line": 28,
-                "column": 3,
-                "offset": 729
+                "line": 27,
+                "column": 5,
+                "offset": 644
               },
               "end": {
-                "line": 30,
-                "column": 16,
-                "offset": 800
+                "line": 29,
+                "column": 20,
+                "offset": 742
               }
             }
           }
         ],
-        "body": [
+        "locals": [
           {
-            "kind": "let",
-            "name": "version",
-            "value": {
-              "kind": "ask",
-              "form": "text",
-              "question": {
-                "text": "Which version?",
-                "refs": [],
-                "span": {
-                  "start": {
-                    "line": 17,
-                    "column": 26,
-                    "offset": 377
-                  },
-                  "end": {
-                    "line": 17,
-                    "column": 42,
-                    "offset": 393
-                  }
-                }
-              },
-              "span": {
-                "start": {
-                  "line": 17,
-                  "column": 17,
-                  "offset": 368
-                },
-                "end": {
-                  "line": 17,
-                  "column": 42,
-                  "offset": 393
-                }
-              }
-            },
-            "span": {
-              "start": {
-                "line": 17,
-                "column": 3,
-                "offset": 354
-              },
-              "end": {
-                "line": 17,
-                "column": 42,
-                "offset": 393
-              }
-            }
+            "name": "artifact",
+            "type": "str"
           },
           {
-            "kind": "let",
-            "name": "artifact",
+            "name": "env",
+            "type": "str"
+          },
+          {
+            "name": "job",
+            "type": "Job[str]"
+          },
+          {
+            "name": "notes",
+            "type": "str"
+          }
+        ],
+        "body": [
+          {
+            "kind": "assign",
+            "target": "artifact",
+            "names": [
+              "artifact"
+            ],
+            "annotation": null,
+            "op": null,
             "value": {
-              "kind": "run",
+              "kind": "call",
               "call": {
                 "task": "build",
                 "target": [
@@ -836,86 +861,129 @@
                 ],
                 "args": [
                   {
-                    "kind": "ref",
-                    "name": "version",
-                    "field": null,
+                    "kind": "expr",
+                    "source": "version",
+                    "refs": [
+                      {
+                        "name": "version",
+                        "field": null,
+                        "span": {
+                          "start": {
+                            "line": 31,
+                            "column": 22,
+                            "offset": 765
+                          },
+                          "end": {
+                            "line": 31,
+                            "column": 29,
+                            "offset": 772
+                          }
+                        }
+                      }
+                    ],
                     "span": {
                       "start": {
-                        "line": 18,
-                        "column": 28,
-                        "offset": 421
+                        "line": 31,
+                        "column": 22,
+                        "offset": 765
                       },
                       "end": {
-                        "line": 18,
-                        "column": 35,
-                        "offset": 428
+                        "line": 31,
+                        "column": 29,
+                        "offset": 772
                       }
                     }
                   }
                 ],
+                "keywords": [],
                 "span": {
                   "start": {
-                    "line": 18,
-                    "column": 22,
-                    "offset": 415
+                    "line": 31,
+                    "column": 16,
+                    "offset": 759
                   },
                   "end": {
-                    "line": 18,
-                    "column": 36,
-                    "offset": 429
+                    "line": 31,
+                    "column": 30,
+                    "offset": 773
                   }
                 }
               },
               "span": {
                 "start": {
-                  "line": 18,
-                  "column": 22,
-                  "offset": 415
+                  "line": 31,
+                  "column": 16,
+                  "offset": 759
                 },
                 "end": {
-                  "line": 18,
-                  "column": 36,
-                  "offset": 429
+                  "line": 31,
+                  "column": 30,
+                  "offset": 773
                 }
               }
             },
             "span": {
               "start": {
-                "line": 18,
-                "column": 3,
-                "offset": 396
+                "line": 31,
+                "column": 5,
+                "offset": 748
               },
               "end": {
-                "line": 18,
-                "column": 36,
-                "offset": 429
+                "line": 31,
+                "column": 30,
+                "offset": 773
               }
             }
           },
           {
             "kind": "for",
-            "name": "env",
+            "target": "env",
+            "names": [
+              "env"
+            ],
             "iterable": {
-              "kind": "ref",
-              "name": "envs",
-              "field": null,
+              "kind": "expr",
+              "source": "ENVS",
+              "refs": [
+                {
+                  "name": "ENVS",
+                  "field": null,
+                  "span": {
+                    "start": {
+                      "line": 33,
+                      "column": 16,
+                      "offset": 790
+                    },
+                    "end": {
+                      "line": 33,
+                      "column": 20,
+                      "offset": 794
+                    }
+                  }
+                }
+              ],
               "span": {
                 "start": {
-                  "line": 19,
-                  "column": 14,
-                  "offset": 443
+                  "line": 33,
+                  "column": 16,
+                  "offset": 790
                 },
                 "end": {
-                  "line": 19,
-                  "column": 18,
-                  "offset": 447
+                  "line": 33,
+                  "column": 20,
+                  "offset": 794
                 }
               }
             },
             "body": [
               {
-                "kind": "let",
-                "name": "job",
+                "kind": "assign",
+                "target": "job",
+                "names": [
+                  "job"
+                ],
+                "annotation": null,
+                "op": null,
                 "value": {
                   "kind": "async",
                   "call": {
@@ -926,94 +994,162 @@
                     ],
                     "args": [
                       {
-                        "kind": "ref",
-                        "name": "env",
-                        "field": null,
+                        "kind": "expr",
+                        "source": "env",
+                        "refs": [
+                          {
+                            "name": "env",
+                            "field": null,
+                            "span": {
+                              "start": {
+                                "line": 34,
+                                "column": 29,
+                                "offset": 824
+                              },
+                              "end": {
+                                "line": 34,
+                                "column": 32,
+                                "offset": 827
+                              }
+                            }
+                          }
+                        ],
                         "span": {
                           "start": {
-                            "line": 20,
-                            "column": 32,
-                            "offset": 479
+                            "line": 34,
+                            "column": 29,
+                            "offset": 824
                           },
                           "end": {
-                            "line": 20,
-                            "column": 35,
-                            "offset": 482
+                            "line": 34,
+                            "column": 32,
+                            "offset": 827
                           }
                         }
                       },
                       {
-                        "kind": "ref",
-                        "name": "artifact",
+                        "kind": "expr",
+                        "source": "artifact",
+                        "refs": [
+                          {
+                            "name": "artifact",
+                            "field": null,
+                            "span": {
+                              "start": {
+                                "line": 34,
+                                "column": 34,
+                                "offset": 829
+                              },
+                              "end": {
+                                "line": 34,
+                                "column": 42,
+                                "offset": 837
+                              }
+                            }
+                          }
+                        ],
+                        "span": {
+                          "start": {
+                            "line": 34,
+                            "column": 34,
+                            "offset": 829
+                          },
+                          "end": {
+                            "line": 34,
+                            "column": 42,
+                            "offset": 837
+                          }
+                        }
+                      }
+                    ],
+                    "keywords": [],
+                    "span": {
+                      "start": {
+                        "line": 34,
+                        "column": 15,
+                        "offset": 810
+                      },
+                      "end": {
+                        "line": 34,
+                        "column": 43,
+                        "offset": 838
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "line": 34,
+                      "column": 15,
+                      "offset": 810
+                    },
+                    "end": {
+                      "line": 34,
+                      "column": 43,
+                      "offset": 838
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "line": 34,
+                    "column": 9,
+                    "offset": 804
+                  },
+                  "end": {
+                    "line": 34,
+                    "column": 43,
+                    "offset": 838
+                  }
+                }
+              },
+              {
+                "kind": "wait",
+                "jobs": [
+                  {
+                    "kind": "expr",
+                    "source": "job",
+                    "refs": [
+                      {
+                        "name": "job",
                         "field": null,
                         "span": {
                           "start": {
-                            "line": 20,
-                            "column": 37,
-                            "offset": 484
+                            "line": 35,
+                            "column": 14,
+                            "offset": 852
                           },
                           "end": {
-                            "line": 20,
-                            "column": 45,
-                            "offset": 492
+                            "line": 35,
+                            "column": 17,
+                            "offset": 855
                           }
                         }
                       }
                     ],
                     "span": {
                       "start": {
-                        "line": 20,
-                        "column": 25,
-                        "offset": 472
+                        "line": 35,
+                        "column": 14,
+                        "offset": 852
                       },
                       "end": {
-                        "line": 20,
-                        "column": 46,
-                        "offset": 493
+                        "line": 35,
+                        "column": 17,
+                        "offset": 855
                       }
                     }
-                  },
-                  "span": {
-                    "start": {
-                      "line": 20,
-                      "column": 25,
-                      "offset": 472
-                    },
-                    "end": {
-                      "line": 20,
-                      "column": 46,
-                      "offset": 493
-                    }
                   }
-                },
-                "span": {
-                  "start": {
-                    "line": 20,
-                    "column": 5,
-                    "offset": 452
-                  },
-                  "end": {
-                    "line": 20,
-                    "column": 46,
-                    "offset": 493
-                  }
-                }
-              },
-              {
-                "kind": "wait",
-                "names": [
-                  "job"
                 ],
                 "span": {
                   "start": {
-                    "line": 21,
-                    "column": 5,
-                    "offset": 498
+                    "line": 35,
+                    "column": 9,
+                    "offset": 847
                   },
                   "end": {
-                    "line": 21,
-                    "column": 13,
-                    "offset": 506
+                    "line": 35,
+                    "column": 18,
+                    "offset": 856
                   }
                 }
               },
@@ -1022,51 +1158,36 @@
                 "branches": [
                   {
                     "condition": {
-                      "kind": "compare",
-                      "op": "equals",
-                      "value": {
-                        "kind": "ref",
-                        "name": "job",
-                        "field": "result",
-                        "span": {
-                          "start": {
-                            "line": 22,
-                            "column": 8,
-                            "offset": 514
-                          },
-                          "end": {
-                            "line": 22,
-                            "column": 18,
-                            "offset": 524
+                      "kind": "expr",
+                      "source": "job.result == \"rolled back\"",
+                      "refs": [
+                        {
+                          "name": "job",
+                          "field": "result",
+                          "span": {
+                            "start": {
+                              "line": 36,
+                              "column": 12,
+                              "offset": 868
+                            },
+                            "end": {
+                              "line": 36,
+                              "column": 22,
+                              "offset": 878
+                            }
                           }
                         }
-                      },
-                      "text": {
-                        "text": "rolled back",
-                        "refs": [],
-                        "span": {
-                          "start": {
-                            "line": 22,
-                            "column": 22,
-                            "offset": 528
-                          },
-                          "end": {
-                            "line": 22,
-                            "column": 35,
-                            "offset": 541
-                          }
-                        }
-                      },
+                      ],
                       "span": {
                         "start": {
-                          "line": 22,
-                          "column": 8,
-                          "offset": 514
+                          "line": 36,
+                          "column": 12,
+                          "offset": 868
                         },
                         "end": {
-                          "line": 22,
-                          "column": 35,
-                          "offset": 541
+                          "line": 36,
+                          "column": 39,
+                          "offset": 895
                         }
                       }
                     },
@@ -1074,48 +1195,50 @@
                       {
                         "kind": "warn",
                         "text": {
+                          "kind": "text",
                           "text": "{env} rolled back",
+                          "is_fstring": true,
                           "refs": [
                             {
                               "name": "env",
                               "field": null,
                               "span": {
                                 "start": {
-                                  "line": 23,
-                                  "column": 13,
-                                  "offset": 554
+                                  "line": 37,
+                                  "column": 21,
+                                  "offset": 917
                                 },
                                 "end": {
-                                  "line": 23,
-                                  "column": 18,
-                                  "offset": 559
+                                  "line": 37,
+                                  "column": 24,
+                                  "offset": 920
                                 }
                               }
                             }
                           ],
                           "span": {
                             "start": {
-                              "line": 23,
-                              "column": 12,
-                              "offset": 553
+                              "line": 37,
+                              "column": 18,
+                              "offset": 914
                             },
                             "end": {
-                              "line": 23,
-                              "column": 31,
-                              "offset": 572
+                              "line": 37,
+                              "column": 38,
+                              "offset": 934
                             }
                           }
                         },
                         "span": {
                           "start": {
-                            "line": 23,
-                            "column": 7,
-                            "offset": 548
+                            "line": 37,
+                            "column": 13,
+                            "offset": 909
                           },
                           "end": {
-                            "line": 23,
-                            "column": 31,
-                            "offset": 572
+                            "line": 37,
+                            "column": 39,
+                            "offset": 935
                           }
                         }
                       },
@@ -1123,28 +1246,28 @@
                         "kind": "break",
                         "span": {
                           "start": {
-                            "line": 24,
-                            "column": 7,
-                            "offset": 579
+                            "line": 38,
+                            "column": 13,
+                            "offset": 948
                           },
                           "end": {
-                            "line": 24,
-                            "column": 12,
-                            "offset": 584
+                            "line": 38,
+                            "column": 18,
+                            "offset": 953
                           }
                         }
                       }
                     ],
                     "span": {
                       "start": {
-                        "line": 22,
-                        "column": 5,
-                        "offset": 511
+                        "line": 36,
+                        "column": 9,
+                        "offset": 865
                       },
                       "end": {
-                        "line": 22,
-                        "column": 35,
-                        "offset": 541
+                        "line": 36,
+                        "column": 40,
+                        "offset": 896
                       }
                     }
                   }
@@ -1152,153 +1275,284 @@
                 "else": null,
                 "span": {
                   "start": {
-                    "line": 22,
-                    "column": 5,
-                    "offset": 511
+                    "line": 36,
+                    "column": 9,
+                    "offset": 865
                   },
                   "end": {
-                    "line": 22,
-                    "column": 35,
-                    "offset": 541
+                    "line": 36,
+                    "column": 40,
+                    "offset": 896
                   }
                 }
               }
             ],
             "span": {
               "start": {
-                "line": 19,
-                "column": 3,
-                "offset": 432
+                "line": 33,
+                "column": 5,
+                "offset": 779
               },
               "end": {
-                "line": 19,
-                "column": 18,
-                "offset": 447
+                "line": 33,
+                "column": 21,
+                "offset": 795
               }
             }
           },
           {
             "kind": "while",
             "condition": {
-              "kind": "value",
-              "value": {
-                "kind": "ask",
-                "form": "yes",
-                "question": {
-                  "text": "Smoke tests still failing?",
-                  "refs": [],
-                  "span": {
-                    "start": {
-                      "line": 25,
-                      "column": 13,
-                      "offset": 597
-                    },
-                    "end": {
-                      "line": 25,
-                      "column": 41,
-                      "offset": 625
-                    }
-                  }
-                },
+              "kind": "ask",
+              "form": "yes",
+              "question": {
+                "kind": "text",
+                "text": "Smoke tests still failing?",
+                "is_fstring": false,
+                "refs": [],
                 "span": {
                   "start": {
-                    "line": 25,
-                    "column": 9,
-                    "offset": 593
+                    "line": 39,
+                    "column": 32,
+                    "offset": 985
                   },
                   "end": {
-                    "line": 25,
-                    "column": 41,
-                    "offset": 625
+                    "line": 39,
+                    "column": 60,
+                    "offset": 1013
                   }
                 }
               },
+              "options": null,
+              "among": null,
+              "on": null,
               "span": {
                 "start": {
-                  "line": 25,
-                  "column": 9,
-                  "offset": 593
+                  "line": 39,
+                  "column": 28,
+                  "offset": 981
                 },
                 "end": {
-                  "line": 25,
-                  "column": 41,
-                  "offset": 625
+                  "line": 39,
+                  "column": 61,
+                  "offset": 1014
                 }
               }
             },
             "max": 3,
             "max_span": {
               "start": {
-                "line": 25,
-                "column": 46,
-                "offset": 630
+                "line": 39,
+                "column": 11,
+                "offset": 964
               },
               "end": {
-                "line": 25,
-                "column": 47,
-                "offset": 631
+                "line": 39,
+                "column": 23,
+                "offset": 976
               }
             },
             "body": [
               {
                 "kind": "do",
                 "text": {
+                  "kind": "text",
                   "text": "Fix the smoke tests on {agent.model}.",
+                  "is_fstring": true,
                   "refs": [
                     {
                       "name": "agent",
                       "field": "model",
                       "span": {
                         "start": {
-                          "line": 26,
-                          "column": 32,
-                          "offset": 663
+                          "line": 40,
+                          "column": 38,
+                          "offset": 1053
                         },
                         "end": {
-                          "line": 26,
-                          "column": 45,
-                          "offset": 676
+                          "line": 40,
+                          "column": 49,
+                          "offset": 1064
                         }
                       }
                     }
                   ],
                   "span": {
                     "start": {
-                      "line": 26,
-                      "column": 8,
-                      "offset": 639
+                      "line": 40,
+                      "column": 12,
+                      "offset": 1027
                     },
                     "end": {
-                      "line": 26,
-                      "column": 47,
-                      "offset": 678
+                      "line": 40,
+                      "column": 52,
+                      "offset": 1067
                     }
                   }
                 },
+                "on": null,
                 "span": {
                   "start": {
-                    "line": 26,
-                    "column": 5,
-                    "offset": 636
+                    "line": 40,
+                    "column": 9,
+                    "offset": 1024
                   },
                   "end": {
-                    "line": 26,
-                    "column": 47,
-                    "offset": 678
+                    "line": 40,
+                    "column": 53,
+                    "offset": 1068
                   }
                 }
               }
             ],
             "span": {
               "start": {
-                "line": 25,
-                "column": 3,
-                "offset": 587
+                "line": 39,
+                "column": 5,
+                "offset": 958
               },
               "end": {
-                "line": 25,
-                "column": 47,
-                "offset": 631
+                "line": 39,
+                "column": 62,
+                "offset": 1015
+              }
+            }
+          },
+          {
+            "kind": "try",
+            "body": [
+              {
+                "kind": "assign",
+                "target": "notes",
+                "names": [
+                  "notes"
+                ],
+                "annotation": null,
+                "op": null,
+                "value": {
+                  "kind": "ask",
+                  "form": "text",
+                  "question": {
+                    "kind": "text",
+                    "text": "What changed?",
+                    "is_fstring": false,
+                    "refs": [],
+                    "span": {
+                      "start": {
+                        "line": 42,
+                        "column": 25,
+                        "offset": 1102
+                      },
+                      "end": {
+                        "line": 42,
+                        "column": 40,
+                        "offset": 1117
+                      }
+                    }
+                  },
+                  "options": null,
+                  "among": null,
+                  "on": null,
+                  "span": {
+                    "start": {
+                      "line": 42,
+                      "column": 17,
+                      "offset": 1094
+                    },
+                    "end": {
+                      "line": 42,
+                      "column": 41,
+                      "offset": 1118
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "line": 42,
+                    "column": 9,
+                    "offset": 1086
+                  },
+                  "end": {
+                    "line": 42,
+                    "column": 41,
+                    "offset": 1118
+                  }
+                }
+              }
+            ],
+            "handlers": [
+              {
+                "kinds": [
+                  "Failure"
+                ],
+                "name": null,
+                "body": [
+                  {
+                    "kind": "assign",
+                    "target": "notes",
+                    "names": [
+                      "notes"
+                    ],
+                    "annotation": null,
+                    "op": null,
+                    "value": {
+                      "kind": "text",
+                      "text": "",
+                      "is_fstring": false,
+                      "refs": [],
+                      "span": {
+                        "start": {
+                          "line": 44,
+                          "column": 17,
+                          "offset": 1155
+                        },
+                        "end": {
+                          "line": 44,
+                          "column": 19,
+                          "offset": 1157
+                        }
+                      }
+                    },
+                    "span": {
+                      "start": {
+                        "line": 44,
+                        "column": 9,
+                        "offset": 1147
+                      },
+                      "end": {
+                        "line": 44,
+                        "column": 19,
+                        "offset": 1157
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "start": {
+                    "line": 43,
+                    "column": 5,
+                    "offset": 1123
+                  },
+                  "end": {
+                    "line": 43,
+                    "column": 20,
+                    "offset": 1138
+                  }
+                }
+              }
+            ],
+            "else": null,
+            "finally": null,
+            "span": {
+              "start": {
+                "line": 41,
+                "column": 5,
+                "offset": 1073
+              },
+              "end": {
+                "line": 41,
+                "column": 9,
+                "offset": 1077
               }
             }
           },
@@ -1308,89 +1562,161 @@
               {
                 "kind": "do",
                 "text": {
-                  "text": "Post the release notes for {repo}.",
+                  "kind": "text",
+                  "text": "Post the release notes for {REPO}: {notes}",
+                  "is_fstring": true,
                   "refs": [
                     {
-                      "name": "repo",
+                      "name": "REPO",
                       "field": null,
                       "span": {
                         "start": {
-                          "line": 27,
-                          "column": 40,
-                          "offset": 718
+                          "line": 45,
+                          "column": 45,
+                          "offset": 1202
                         },
                         "end": {
-                          "line": 27,
-                          "column": 46,
-                          "offset": 724
+                          "line": 45,
+                          "column": 49,
+                          "offset": 1206
+                        }
+                      }
+                    },
+                    {
+                      "name": "notes",
+                      "field": null,
+                      "span": {
+                        "start": {
+                          "line": 45,
+                          "column": 53,
+                          "offset": 1210
+                        },
+                        "end": {
+                          "line": 45,
+                          "column": 58,
+                          "offset": 1215
                         }
                       }
                     }
                   ],
                   "span": {
                     "start": {
-                      "line": 27,
-                      "column": 12,
-                      "offset": 690
+                      "line": 45,
+                      "column": 15,
+                      "offset": 1172
                     },
                     "end": {
-                      "line": 27,
-                      "column": 48,
-                      "offset": 726
+                      "line": 45,
+                      "column": 60,
+                      "offset": 1217
                     }
                   }
                 },
+                "on": null,
                 "span": {
                   "start": {
-                    "line": 27,
-                    "column": 9,
-                    "offset": 687
+                    "line": 45,
+                    "column": 5,
+                    "offset": 1162
                   },
                   "end": {
-                    "line": 27,
-                    "column": 48,
-                    "offset": 726
+                    "line": 45,
+                    "column": 61,
+                    "offset": 1218
                   }
                 }
               }
             ],
             "is_inline": true,
+            "name": null,
             "span": {
               "start": {
-                "line": 27,
-                "column": 3,
-                "offset": 681
+                "line": 45,
+                "column": 5,
+                "offset": 1162
               },
               "end": {
-                "line": 27,
-                "column": 48,
-                "offset": 726
+                "line": 45,
+                "column": 61,
+                "offset": 1218
+              }
+            }
+          },
+          {
+            "kind": "print",
+            "values": [
+              {
+                "kind": "text",
+                "text": "released {version}",
+                "is_fstring": true,
+                "refs": [
+                  {
+                    "name": "version",
+                    "field": null,
+                    "span": {
+                      "start": {
+                        "line": 46,
+                        "column": 23,
+                        "offset": 1241
+                      },
+                      "end": {
+                        "line": 46,
+                        "column": 30,
+                        "offset": 1248
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "start": {
+                    "line": 46,
+                    "column": 11,
+                    "offset": 1229
+                  },
+                  "end": {
+                    "line": 46,
+                    "column": 32,
+                    "offset": 1250
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "line": 46,
+                "column": 5,
+                "offset": 1223
+              },
+              "end": {
+                "line": 46,
+                "column": 33,
+                "offset": 1251
               }
             }
           }
         ],
         "span": {
           "start": {
-            "line": 16,
+            "line": 26,
             "column": 1,
-            "offset": 339
+            "offset": 597
           },
           "end": {
-            "line": 16,
-            "column": 13,
-            "offset": 351
+            "line": 26,
+            "column": 43,
+            "offset": 639
           }
         },
         "full_span": {
           "start": {
-            "line": 16,
+            "line": 26,
             "column": 1,
-            "offset": 339
+            "offset": 597
           },
           "end": {
-            "line": 30,
-            "column": 16,
-            "offset": 800
+            "line": 46,
+            "column": 33,
+            "offset": 1251
           }
         }
       }
@@ -1402,14 +1728,14 @@
       ],
       "span": {
         "start": {
-          "line": 32,
+          "line": 49,
           "column": 1,
-          "offset": 802
+          "offset": 1254
         },
         "end": {
-          "line": 32,
-          "column": 14,
-          "offset": 815
+          "line": 49,
+          "column": 15,
+          "offset": 1268
         }
       }
     }
@@ -1417,34 +1743,618 @@
   "builtins": [
     {
       "name": "prompt",
+      "origin": "implicit",
       "fields": [],
       "handler_only": false,
       "shadowable": true,
+      "signature": "",
       "summary": "The words the run was started with: the user's first prompt, the spawn's, or the one given at launch; empty when there were none."
     },
     {
       "name": "error",
+      "origin": "implicit",
       "fields": [],
       "handler_only": false,
       "shadowable": false,
-      "summary": "Why the last task this one ran failed, empty when it did not; in a defer, why the task is ending."
+      "signature": "",
+      "summary": "In a block defer, why its task is ending: a str, empty when it ran out or returned."
     },
     {
       "name": "agent",
+      "origin": "implicit",
       "fields": [
         "model",
         "harness"
       ],
       "handler_only": false,
       "shadowable": false,
+      "signature": "",
       "summary": "The agent the program runs in: agent.model and agent.harness."
     },
     {
       "name": "subject",
+      "origin": "implicit",
       "fields": [],
       "handler_only": true,
       "shadowable": false,
-      "summary": "What set the handler off: the path edited, the command run, or the prompt."
+      "signature": "",
+      "summary": "In a handler, what set it off: the path edited, the command run, or the prompt."
+    },
+    {
+      "name": "Do",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "Do(text, on=None) -> None",
+      "summary": "One turn of the agent: hand it a step."
+    },
+    {
+      "name": "Ask",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "Ask(question, on=None) -> bool",
+      "summary": "One turn of the agent: a yes or no question; the reason stays in the trace."
+    },
+    {
+      "name": "AskText",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "AskText(question, on=None) -> str",
+      "summary": "One turn of the agent: a question answered in text."
+    },
+    {
+      "name": "AskList",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "AskList(question, on=None) -> list[str]",
+      "summary": "One turn of the agent: a question answered with a list."
+    },
+    {
+      "name": "AskChoice",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "AskChoice(question, options, on=None) -> Literal[...]",
+      "summary": "One turn of the agent: a question answered with one of the options, asked again otherwise."
+    },
+    {
+      "name": "AskWindow",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "AskWindow(question, among=None, on=None) -> Window | None",
+      "summary": "One turn of the agent: pick a window, None when none fits."
+    },
+    {
+      "name": "AskWindows",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "AskWindows(question, among=None, on=None) -> list[Window]",
+      "summary": "One turn of the agent: pick windows."
+    },
+    {
+      "name": "Async",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "Async(task, *args, **kwargs) -> Job[R]",
+      "summary": "Start a task in a subagent, beside this one."
+    },
+    {
+      "name": "Wait",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "Wait(*jobs) -> None",
+      "summary": "Yield until the jobs end; with none, every job this task started."
+    },
+    {
+      "name": "Sh",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "Sh(command) -> ShResult",
+      "summary": "Run a command in the project, without the agent, for ten minutes at most."
+    },
+    {
+      "name": "GetWindows",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "GetWindows(app) -> list[Window]",
+      "summary": "The app's windows, front to back."
+    },
+    {
+      "name": "GetWindow",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "GetWindow(app, title=None) -> Window | None",
+      "summary": "The app's frontmost window whose title contains title."
+    },
+    {
+      "name": "StageWindows",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "StageWindows() -> list[Window]",
+      "summary": "The windows RollRook's stage manages, in stage order."
+    },
+    {
+      "name": "Warn",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "Warn(text) -> None",
+      "summary": "Note a warning shown to the user; the run carries on."
+    },
+    {
+      "name": "Fail",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "Fail(text) -> NoReturn",
+      "summary": "Raise Failure(text)."
+    },
+    {
+      "name": "Failure",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "Failure(message)",
+      "summary": "The base of every failure; caught by except Failure."
+    },
+    {
+      "name": "Rule",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "Rule(text) -> None",
+      "summary": "A rule the agent keeps: session-wide at the top level, while the task runs in a task."
+    },
+    {
+      "name": "Skill",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "Skill(path) -> Skill",
+      "summary": "A skill of the cookbook, by its folder relative to this file; a global's value only."
+    },
+    {
+      "name": "Start",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "Start(task) -> None",
+      "summary": "The entry's task the run starts with."
+    },
+    {
+      "name": "Defer",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "Defer(callable, *args) / @Defer",
+      "summary": "Keep a call, or a block, to run as the task ends, the last kept first."
+    },
+    {
+      "name": "MaxRounds",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "MaxRounds(n)",
+      "summary": "The most rounds a while loop runs, as the first operand of its condition's and."
+    },
+    {
+      "name": "OnStart",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "@OnStart(when=None)",
+      "summary": "A handler run as the program is loaded."
+    },
+    {
+      "name": "OnEdit",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "@OnEdit(glob, when=None)",
+      "summary": "A handler run when the agent edits a file matching the glob."
+    },
+    {
+      "name": "OnCommand",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "@OnCommand(glob, when=None)",
+      "summary": "A handler run when the agent runs a command matching the glob."
+    },
+    {
+      "name": "OnPrompt",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "@OnPrompt(glob=None, when=None)",
+      "summary": "A handler run when the user's prompt arrives."
+    },
+    {
+      "name": "OnIdle",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "@OnIdle(when=None)",
+      "summary": "A handler run when the agent ends a turn with no step waiting."
+    },
+    {
+      "name": "Window",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "",
+      "summary": "A window, with .app and .title."
+    },
+    {
+      "name": "Job",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "",
+      "summary": "A job, Job[R], with .result, .error and .done."
+    },
+    {
+      "name": "ShResult",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "",
+      "summary": "What Sh gives, with .ok, .out and .code; true when ok."
+    },
+    {
+      "name": "range",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "range(stop) / range(start, stop, step=1)",
+      "summary": ""
+    },
+    {
+      "name": "len",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "len(x) -> int",
+      "summary": ""
+    },
+    {
+      "name": "str",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "str(x) -> str",
+      "summary": ""
+    },
+    {
+      "name": "int",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "int(x, base=10) -> int",
+      "summary": ""
+    },
+    {
+      "name": "float",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "float(x) -> float",
+      "summary": ""
+    },
+    {
+      "name": "bool",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "bool(x) -> bool",
+      "summary": ""
+    },
+    {
+      "name": "list",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "list(iterable) -> list",
+      "summary": ""
+    },
+    {
+      "name": "dict",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "dict(pairs, **kwargs) -> dict",
+      "summary": ""
+    },
+    {
+      "name": "tuple",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "tuple(iterable) -> tuple",
+      "summary": ""
+    },
+    {
+      "name": "enumerate",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "enumerate(iterable, start=0)",
+      "summary": ""
+    },
+    {
+      "name": "zip",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "zip(*iterables, strict=False)",
+      "summary": ""
+    },
+    {
+      "name": "min",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "min(iterable, default=…) / min(a, b, …)",
+      "summary": ""
+    },
+    {
+      "name": "max",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "max(iterable, default=…) / max(a, b, …)",
+      "summary": ""
+    },
+    {
+      "name": "sum",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "sum(iterable, start=0)",
+      "summary": ""
+    },
+    {
+      "name": "sorted",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "sorted(iterable, reverse=False) -> list",
+      "summary": ""
+    },
+    {
+      "name": "reversed",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "reversed(sequence)",
+      "summary": ""
+    },
+    {
+      "name": "any",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "any(iterable) -> bool",
+      "summary": ""
+    },
+    {
+      "name": "all",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "all(iterable) -> bool",
+      "summary": ""
+    },
+    {
+      "name": "abs",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "abs(x)",
+      "summary": ""
+    },
+    {
+      "name": "round",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "round(x, ndigits=None)",
+      "summary": ""
+    },
+    {
+      "name": "print",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "print(*values, sep=' ') -> None",
+      "summary": ""
+    },
+    {
+      "name": "isinstance",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "isinstance(x, type) -> bool",
+      "summary": ""
+    },
+    {
+      "name": "repr",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "repr(x) -> str",
+      "summary": ""
+    },
+    {
+      "name": "ValueError",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "ValueError(message)",
+      "summary": ""
+    },
+    {
+      "name": "TypeError",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "TypeError(message)",
+      "summary": ""
+    },
+    {
+      "name": "KeyError",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "KeyError(key)",
+      "summary": ""
+    },
+    {
+      "name": "IndexError",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "IndexError(message)",
+      "summary": ""
+    },
+    {
+      "name": "ZeroDivisionError",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "ZeroDivisionError(message)",
+      "summary": ""
+    },
+    {
+      "name": "List",
+      "origin": "typing",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "",
+      "summary": ""
+    },
+    {
+      "name": "Dict",
+      "origin": "typing",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "",
+      "summary": ""
+    },
+    {
+      "name": "Tuple",
+      "origin": "typing",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "",
+      "summary": ""
+    },
+    {
+      "name": "Optional",
+      "origin": "typing",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "",
+      "summary": ""
+    },
+    {
+      "name": "Union",
+      "origin": "typing",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "",
+      "summary": ""
+    },
+    {
+      "name": "Literal",
+      "origin": "typing",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "",
+      "summary": ""
+    },
+    {
+      "name": "Any",
+      "origin": "typing",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "",
+      "summary": ""
     }
   ]
 }

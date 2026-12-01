@@ -1,10 +1,15 @@
-rule "unclosed
-task release
-  do "Tag {version" extra
-  if ask list "Which?"
-    stop
-  elif true
-	do "tabbed"
-  frobnicate
-on boom
-  do "x"
+from runa import Do, Rule
+
+Rule("unclosed)
+
+def release():
+    Do(f"Tag {version" extra)
+    if True:
+        return
+    elif true:
+	Do("tabbed")
+    frobnicate(1) 2
+    x = 012
+
+class Boom:
+    pass

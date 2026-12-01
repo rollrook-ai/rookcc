@@ -1,4 +1,4 @@
-use crate::ast::{Item, Program, Task};
+use crate::ast::{Def, Item, Program, StmtKind};
 use crate::diagnostic::{Code, Diagnostic};
 use crate::modules::ModuleId;
 use runa_bin::{FunctionId, Span};
@@ -12,7 +12,7 @@ pub struct TaskEntry<'p> {
     /// The module it is written in.
     pub module: ModuleId,
     /// The task as parsed.
-    pub task: &'p Task,
+    pub task: &'p Def,
     /// Its names from the top level down.
     pub list_path: Vec<String>,
     /// The task it is written in, if any.
@@ -77,7 +77,7 @@ impl<'p> TaskTable<'p> {
     fn add(
         &mut self,
         module: ModuleId,
-        task: &'p Task,
+        task: &'p Def,
         parent: Option<FunctionId>,
         mut list_path: Vec<String>,
     ) -> FunctionId {
@@ -98,7 +98,7 @@ impl<'p> TaskTable<'p> {
         let task = self.list_entries[parent_id.0].task;
         let list_path = self.list_entries[parent_id.0].list_path.clone();
         let module = self.list_entries[parent_id.0].module;
-        for inner in &task.list_tasks {
+        for inner in Self::inner_tasks(task) {
             let id = self.add(module, inner, Some(parent_id), list_path.clone());
             let name = &inner.name.name;
             if let Some(first) = self.list_entries[parent_id.0].map_children.get(name) {
@@ -131,6 +131,16 @@ impl<'p> TaskTable<'p> {
                 .map_children
                 .insert(name.clone(), id);
         }
+    }
+
+    /// The inner tasks of a task: the undecorated `def`s at the first level of its body.
+    pub fn inner_tasks(task: &'p Def) -> impl Iterator<Item = &'p Def> {
+        task.list_body
+            .iter()
+            .filter_map(|statement| match &statement.kind {
+                StmtKind::Def(def) if def.list_decorators.is_empty() => Some(def.as_ref()),
+                _ => None,
+            })
     }
 
     /// Every task, in id order.

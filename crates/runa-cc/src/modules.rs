@@ -2,8 +2,9 @@ use crate::ast::{Ident, Import, ImportName, Item, Program};
 use crate::compiler::Compiler;
 use crate::cookbook::Cookbook;
 use crate::diagnostic::{Code, Diagnostic};
+use crate::names::{RunaName, TypingName};
 use crate::parser::Parser;
-use crate::skills::LinkedSkill;
+use crate::skills::{LinkedSkill, SkillFolder, SkillReference};
 use crate::source::SourceFile;
 use runa_bin::{Position, Span};
 use std::collections::{BTreeMap, BTreeSet};
@@ -21,6 +22,19 @@ pub enum Bound {
     Task(ModuleId, String),
     /// A global of a module, by its name there.
     Global(ModuleId, String),
+}
+
+/// What a name bound by an import of `runa` or `typing` stands for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RunaBinding {
+    /// A name of `runa`, as `Do` of `from runa import Do`.
+    Name(RunaName),
+    /// The module `runa`, read through as `R.Do` of `import runa as R`.
+    RunaModule,
+    /// A name of `typing`.
+    Typing(TypingName),
+    /// The module `typing`, read through as `typing.Literal`.
+    TypingModule,
 }
 
 /// What an import resolved to.
@@ -72,6 +86,8 @@ pub struct Module {
     ///
     /// [`SkillFolder::resolve`]: crate::skills::SkillFolder::resolve
     pub list_skills: Vec<LinkedSkill>,
+    /// The names its imports of `runa` and `typing` bind.
+    pub map_runa: BTreeMap<String, RunaBinding>,
 }
 
 /// Every module read for a program, linked: the modules, their sources and what checking them
@@ -196,6 +212,7 @@ impl<'c> Linker<'c> {
         }
         for index in 0..linker.unit.list_modules.len() {
             linker.bind(ModuleId(index));
+            linker.link_skills(ModuleId(index));
         }
         linker.unit.list_program = linker.program_order(entry_id);
         linker.unit.list_checked = linker.unit.list_program.clone();
@@ -259,6 +276,7 @@ impl<'c> Linker<'c> {
             set_unresolved: BTreeSet::new(),
             list_imported: Vec::new(),
             list_skills: Vec::new(),
+            map_runa: BTreeMap::new(),
         });
         self.list_module_diagnostics.push(list_diagnostics);
         id
@@ -387,7 +405,10 @@ impl<'c> Linker<'c> {
 
     fn unknown_module(&mut self, id: ModuleId, import: &Import, note: Option<String>) {
         let note = note.unwrap_or_else(|| {
-            "a module is a .runa file of the cookbook, named by its path from the root, or of a dependency, after the dependency's name".to_string()
+            format!(
+                "Runa imports only runa, typing and the cookbook's modules and dependencies; if {} is a Python library, Runa does not run it: use Sh, or ask the agent",
+                import.module_text()
+            )
         });
         self.report(
             id,
@@ -413,6 +434,10 @@ impl<'c> Linker<'c> {
             .collect();
         let mut list_linked = Vec::new();
         for import in &list_imports {
+            if Self::is_runa_import(import) {
+                list_linked.push(LinkedImport::default());
+                continue;
+            }
             let found = self.lookup(id, import);
             let linked = match &import.list_names {
                 None => self.resolve_import(id, import, found),
@@ -421,6 +446,81 @@ impl<'c> Linker<'c> {
             list_linked.push(linked);
         }
         self.unit.list_modules[id.0].list_imports = list_linked;
+    }
+
+    /// Whether an import names `runa` or `typing`, which no file of a cookbook is.
+    pub fn is_runa_import(import: &Import) -> bool {
+        import.level == 0
+            && import
+                .list_path
+                .first()
+                .is_some_and(|name| Parser::PARSER_RESERVED_MODULES.contains(&name.name.as_str()))
+    }
+
+    /// Bind the names an import of `runa` or `typing` binds, reporting what neither has.
+    fn bind_runa(
+        import: &Import,
+        list_diagnostics: &mut Vec<Diagnostic>,
+        list_bound: &mut Vec<(Ident, RunaBinding)>,
+    ) {
+        let is_runa = import
+            .list_path
+            .first()
+            .is_some_and(|name| name.name == "runa");
+        let module_name = if is_runa { "runa" } else { "typing" };
+        if import.list_path.len() > 1 {
+            list_diagnostics.push(
+                Diagnostic::new(
+                    Code::UnknownModule,
+                    import.module_span,
+                    format!("{} has no modules", module_name),
+                )
+                .with_note(format!(
+                    "import {module_name}, or from {module_name} import <name>"
+                )),
+            );
+            return;
+        }
+        let Some(list_names) = &import.list_names else {
+            let name = import.alias.clone().unwrap_or_else(|| Ident {
+                name: module_name.to_string(),
+                span: import.module_span,
+            });
+            let binding = if is_runa {
+                RunaBinding::RunaModule
+            } else {
+                RunaBinding::TypingModule
+            };
+            list_bound.push((name, binding));
+            return;
+        };
+        for import_name in list_names {
+            let name = &import_name.name.name;
+            let binding = if is_runa {
+                RunaName::from_name(name).map(RunaBinding::Name)
+            } else {
+                TypingName::from_name(name).map(RunaBinding::Typing)
+            };
+            match binding {
+                Some(binding) => list_bound.push((import_name.bound().clone(), binding)),
+                None if is_runa => list_diagnostics.push(
+                    Diagnostic::new(
+                        Code::UnknownImportName,
+                        import_name.name.span,
+                        format!("runa has no {name}"),
+                    )
+                    .with_note("runa gives Do, Ask, AskText, AskList, AskChoice, AskWindow, AskWindows, Async, Wait, Sh, GetWindows, GetWindow, StageWindows, Warn, Fail, Failure, Rule, Skill, Start, Defer, MaxRounds, the handler decorators and the types Window, Job, ShResult"),
+                ),
+                None => list_diagnostics.push(
+                    Diagnostic::new(
+                        Code::TypingName,
+                        import_name.name.span,
+                        format!("Runa reads no typing.{name}"),
+                    )
+                    .with_note("Runa reads List, Dict, Tuple, Optional, Union, Literal and Any from typing"),
+                ),
+            }
+        }
     }
 
     fn resolve_import(
@@ -536,113 +636,156 @@ impl<'c> Linker<'c> {
             })
     }
 
+    /// Link the skills a module declares, `name = Skill("./path")` at its top level, each to its
+    /// folder in the module's cookbook, reporting a path that names no skill's folder and a
+    /// `SKILL.md` that gives no name.
+    fn link_skills(&mut self, id: ModuleId) {
+        let module = &self.unit.list_modules[id.0];
+        let cookbook = self.list_cookbooks[module.cookbook].cookbook;
+        let mut list_skills = Vec::new();
+        let mut list_diagnostics = Vec::new();
+        for item in &module.program.list_items {
+            let Item::Global(global) = item else {
+                continue;
+            };
+            let crate::ast::ExprKind::Call {
+                function,
+                list_args,
+                list_keywords,
+            } = &global.value.kind
+            else {
+                continue;
+            };
+            if Parser::last_name(function) != Some("Skill") || !list_keywords.is_empty() {
+                continue;
+            }
+            let [path] = list_args.as_slice() else {
+                continue;
+            };
+            let Some(written) = path.as_str() else {
+                continue;
+            };
+            let reference = SkillReference {
+                alias: global.name.name.clone(),
+                path: written.to_string(),
+                span: path.span,
+            };
+            let folder = match SkillFolder::resolve(cookbook, &module.path, &reference) {
+                Ok(folder) => {
+                    if !folder.is_named {
+                        list_diagnostics.push(
+                            Diagnostic::new(
+                                Code::SkillWithoutName,
+                                path.span,
+                                format!(
+                                    "{written}/SKILL.md gives no name; the skill is known as {}",
+                                    folder.name
+                                ),
+                            )
+                            .with_note("give SKILL.md a front matter with name: <name>"),
+                        );
+                    }
+                    Some(folder)
+                }
+                Err(diagnostic) => {
+                    list_diagnostics.push(diagnostic);
+                    None
+                }
+            };
+            list_skills.push(LinkedSkill { reference, folder });
+        }
+        self.unit.list_modules[id.0].list_skills = list_skills;
+        self.list_module_diagnostics[id.0].extend(list_diagnostics);
+    }
+
     /// Bind each name a module's imports bind, reporting a name bound twice.
     fn bind(&mut self, id: ModuleId) {
         let module = &self.unit.list_modules[id.0];
         let mut map_own: BTreeMap<String, Span> = BTreeMap::new();
         let mut list_imports: Vec<&Import> = Vec::new();
         for item in &module.program.list_items {
-            match item {
-                Item::Task(task) => {
-                    map_own
-                        .entry(task.name.name.clone())
-                        .or_insert(task.name.span);
+            let own = match item {
+                Item::Task(task) => Some(&task.name),
+                Item::Global(global) => Some(&global.name),
+                Item::Handler(handler) => Some(&handler.def.name),
+                Item::Import(import) => {
+                    list_imports.push(import);
+                    None
                 }
-                Item::Global(global) => {
-                    map_own
-                        .entry(global.name.name.clone())
-                        .or_insert(global.name.span);
-                }
-                Item::Import(import) => list_imports.push(import),
-                _ => {}
+                Item::Rule(_) | Item::Start(_) => None,
+            };
+            if let Some(name) = own {
+                map_own.entry(name.name.clone()).or_insert(name.span);
             }
         }
-        let mut list_diagnostics = Vec::new();
+        let mut binder = Binder {
+            map_own,
+            map_bound_spans: BTreeMap::new(),
+            list_diagnostics: Vec::new(),
+        };
         let mut map_bindings: BTreeMap<String, Bound> = BTreeMap::new();
-        let mut map_bound_spans: BTreeMap<String, Span> = BTreeMap::new();
+        let mut map_runa: BTreeMap<String, RunaBinding> = BTreeMap::new();
         let mut set_unresolved = BTreeSet::new();
         let mut list_imported = Vec::new();
-        let mut bind_name = |name: &Ident, bound: Option<&Bound>| {
-            if Parser::is_keyword(&name.name) {
-                list_diagnostics.push(
-                    Diagnostic::new(
-                        Code::ReservedName,
-                        name.span,
-                        format!("an import cannot bind {}", name.name),
-                    )
-                    .with_note(format!("{} is a keyword", name.name)),
-                );
-            }
-            let first = name.name.split('.').next().unwrap_or_default();
-            if let Some((bound_name, span)) = map_bound_spans
-                .iter()
-                .find(|(bound_name, _)| Self::is_clash(bound_name, &name.name))
-            {
-                list_diagnostics.push(
-                    Diagnostic::new(
-                        Code::DuplicateBinding,
-                        name.span,
-                        format!("{} is already bound by an import here", name.name),
-                    )
-                    .with_note(format!(
-                        "the import at line {} binds {bound_name}; bind one of them with as <name>",
-                        span.start.line
-                    )),
-                );
-                return;
-            }
-            if let Some(span) = map_own.get(first) {
-                list_diagnostics.push(
-                    Diagnostic::new(
-                        Code::DuplicateBinding,
-                        name.span,
-                        format!("{first} is already a task or a global of this module"),
-                    )
-                    .with_note(format!(
-                        "it is defined at line {}; bind the import with as <name>",
-                        span.start.line
-                    )),
-                );
-                return;
-            }
-            map_bound_spans.insert(name.name.clone(), name.span);
-            match bound {
-                Some(bound) => {
-                    map_bindings.insert(name.name.clone(), bound.clone());
-                }
-                None => {
-                    set_unresolved.insert(name.name.clone());
-                }
-            }
-        };
         for (import, linked) in list_imports.iter().zip(&module.list_imports) {
+            if Self::is_runa_import(import) {
+                let mut list_found = Vec::new();
+                Self::bind_runa(import, &mut binder.list_diagnostics, &mut list_found);
+                for (name, binding) in list_found {
+                    if binder.bind(&name) {
+                        map_runa.insert(name.name.clone(), binding);
+                    }
+                }
+                continue;
+            }
             list_imported.extend(linked.module);
             let Some(list_names) = &import.list_names else {
                 let name = import.alias.clone().unwrap_or_else(|| Ident {
                     name: import.module_text(),
                     span: import.module_span,
                 });
-                bind_name(&name, linked.module.map(Bound::Module).as_ref());
+                if binder.bind(&name) {
+                    match linked.module {
+                        Some(module_id) => {
+                            map_bindings.insert(name.name.clone(), Bound::Module(module_id));
+                        }
+                        None => {
+                            set_unresolved.insert(name.name.clone());
+                        }
+                    }
+                }
                 continue;
             };
             for (import_name, bound) in list_names.iter().zip(&linked.list_bound) {
                 if let Some(Bound::Module(sub)) = bound {
                     list_imported.push(*sub);
                 }
-                bind_name(import_name.bound(), bound.as_ref());
+                let name = import_name.bound();
+                if binder.bind(name) {
+                    match bound {
+                        Some(bound) => {
+                            map_bindings.insert(name.name.clone(), bound.clone());
+                        }
+                        None => {
+                            set_unresolved.insert(name.name.clone());
+                        }
+                    }
+                }
             }
         }
+        let list_diagnostics = binder.list_diagnostics;
         let module = &mut self.unit.list_modules[id.0];
         module.map_bindings = map_bindings;
+        module.map_runa = map_runa;
         module.set_unresolved = set_unresolved;
         module.list_imported = list_imported;
         self.list_module_diagnostics[id.0].extend(list_diagnostics);
     }
 
     /// Whether two names an import binds cannot both be bound: they are one name, or one is the
-    /// first name of the other, `a` and `a.b`, which `{a.b}` could read either way. `a.b` and
-    /// `a.c` are two modules.
-    fn is_clash(bound_name: &str, name: &str) -> bool {
+    /// first name of the other, `a` and `a.b`, which `a.b` could read either way. `a.b` and `a.c`
+    /// are two modules.
+    pub fn is_clash(bound_name: &str, name: &str) -> bool {
         let first_of = |text: &'_ str| text.split('.').next().unwrap_or_default().to_string();
         match (bound_name.contains('.'), name.contains('.')) {
             _ if bound_name == name => true,
@@ -673,6 +816,65 @@ impl<'c> Linker<'c> {
 
     fn report(&mut self, id: ModuleId, diagnostic: Diagnostic) {
         self.list_module_diagnostics[id.0].push(diagnostic);
+    }
+}
+
+/// The names a module's imports have bound so far, and what binding another would clash with.
+struct Binder {
+    map_own: BTreeMap<String, Span>,
+    map_bound_spans: BTreeMap<String, Span>,
+    list_diagnostics: Vec<Diagnostic>,
+}
+
+impl Binder {
+    /// Bind a name, reporting a keyword, a name already bound by an import, or one of the module's
+    /// own tasks, handlers and globals. Returns whether it was bound.
+    fn bind(&mut self, name: &Ident) -> bool {
+        if Parser::is_keyword(&name.name) {
+            self.list_diagnostics.push(
+                Diagnostic::new(
+                    Code::ReservedName,
+                    name.span,
+                    format!("an import cannot bind {}", name.name),
+                )
+                .with_note(format!("{} is a keyword", name.name)),
+            );
+        }
+        let first = name.name.split('.').next().unwrap_or_default();
+        if let Some((bound_name, span)) = self
+            .map_bound_spans
+            .iter()
+            .find(|(bound_name, _)| Linker::is_clash(bound_name, &name.name))
+        {
+            self.list_diagnostics.push(
+                Diagnostic::new(
+                    Code::DuplicateBinding,
+                    name.span,
+                    format!("{} is already bound by an import here", name.name),
+                )
+                .with_note(format!(
+                    "the import at line {} binds {bound_name}; bind one of them with as <name>",
+                    span.start.line
+                )),
+            );
+            return false;
+        }
+        if let Some(span) = self.map_own.get(first) {
+            self.list_diagnostics.push(
+                Diagnostic::new(
+                    Code::DuplicateBinding,
+                    name.span,
+                    format!("{first} is already a task, a handler or a global of this module"),
+                )
+                .with_note(format!(
+                    "it is defined at line {}; bind the import with as <name>",
+                    span.start.line
+                )),
+            );
+            return false;
+        }
+        self.map_bound_spans.insert(name.name.clone(), name.span);
+        true
     }
 }
 

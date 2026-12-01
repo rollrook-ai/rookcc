@@ -1,102 +1,107 @@
 {
   "format": "runa-bin",
-  "version": 2,
+  "version": 5,
   "compiler": "runa-cc 0.2.0",
   "sources": [
     {
       "name": "main.runa",
-      "hash": "sha256:10d672f5ff2b8a3ab6a269d7a0271cc25d63e5431ef0e15e226f7babb00c26dd",
-      "length": 372,
-      "text": "import optimize.diagnose as diag\nfrom optimize.loop import iterate\nfrom runa_authoring.edit import tidy\n\nlet budget = \"30 minutes\"\nrule \"Stay within {budget}.\"\n\non idle\n  do \"Report where the kernel stands.\"\n\ntask main(kernel)\n  run diag.check(kernel)\n  let result = run iterate(kernel)\n  run tidy\n  do \"Done within {budget}: {result}, over {diag.threshold}.\"\n\nstart main\n"
+      "hash": "sha256:d229235dcc09ef5342af867bcd10c1d92043241b2885b030670f7824928ebb13",
+      "length": 496,
+      "text": "\"\"\"Optimize a GPU kernel within a time budget.\"\"\"\n\nimport optimize.diagnose as diag\nfrom optimize.loop import iterate\nfrom runa import Do, OnIdle, Rule, Start\nfrom runa_authoring.edit import tidy\n\nBUDGET = \"30 minutes\"\nRule(f\"Stay within {BUDGET}.\")\n\n\n@OnIdle\ndef report():\n    Do(\"Report where the kernel stands.\")\n\n\ndef main(kernel: str) -> None:\n    diag.check(kernel)\n    result = iterate(kernel)\n    tidy()\n    Do(f\"Done within {BUDGET}: {result}, over {diag.THRESHOLD:.0%}.\")\n\n\nStart(main)\n"
     },
     {
       "name": "optimize/diagnose.runa",
-      "hash": "sha256:b0ee470f0bc9f1ba171920e050828810d178f586ef959f8f88b40726dec0db78",
-      "length": 196,
-      "text": "let threshold = \"0.8\"\nrule \"Profile with {threshold} as the bar.\"\n\ntask check(kernel)\n  let profile = sh \"gwatch profile {kernel}\"\n  if not profile.ok\n    fail \"the profile failed: {profile.out}\"\n"
+      "hash": "sha256:71cf3863b6d1f2325f0b1c54958d3d05275f5bd9d6e0d36c955a1999f98da06c",
+      "length": 248,
+      "text": "from runa import Fail, Rule, Sh\n\nTHRESHOLD = 0.8\nRule(f\"Profile with {THRESHOLD} as the bar.\")\n\n\ndef check(kernel: str) -> None:\n    profile = Sh(f\"gwatch profile {kernel}\")\n    if not profile.ok:\n        Fail(f\"the profile failed: {profile.out}\")\n"
     },
     {
       "name": "optimize/loop.runa",
-      "hash": "sha256:95e52dce60d7673693932c00f4c71eebba37a3a1a94d48ff3c533653884147c6",
-      "length": 292,
-      "text": "from . import diagnose\nfrom ..main import budget\n\non edit \"kernels/**\"\n  do \"Re-run the profile.\"\n\ntask iterate(kernel)\n  while ask \"Is there time left in {budget}?\" max 3\n    run diagnose.check(kernel)\n    run step\n  return \"{kernel} tuned\"\n  task step\n    do \"Apply the next optimization.\"\n"
+      "hash": "sha256:8292d7c88a1d07e6b27215417321b958f1b8a5e0d4acdcdf4488648f9096b2be",
+      "length": 403,
+      "text": "from runa import Ask, Do, MaxRounds, OnEdit\n\nfrom . import diagnose\nfrom ..main import BUDGET\n\n\n@OnEdit(\"kernels/**\")\ndef reprofile():\n    Do(\"Re-run the profile.\")\n\n\ndef iterate(kernel: str) -> str:\n    def step():\n        Do(\"Apply the next optimization.\")\n\n    while MaxRounds(3) and Ask(f\"Is there time left in {BUDGET}?\"):\n        diagnose.check(kernel)\n        step()\n    return f\"{kernel} tuned\"\n"
     },
     {
       "name": "@runa-authoring/edit.runa",
-      "hash": "sha256:28458c4816474da6b653f671765740548e829ff413d2f8f42bf0e8cdcfdd7118",
-      "length": 33,
-      "text": "task tidy\n  do \"Tidy the edits.\"\n"
+      "hash": "sha256:8d1059035ca2ae9263e2520f8cb8cd6b81599c67ca9ff7d7bf562fa11a4f7838",
+      "length": 60,
+      "text": "from runa import Do\n\n\ndef tidy():\n    Do(\"Tidy the edits.\")\n"
     }
   ],
   "globals": [
     {
-      "name": "budget",
+      "name": "BUDGET",
       "value": {
-        "kind": "text",
-        "text": "30 minutes"
+        "type": "str",
+        "value": "30 minutes"
       },
       "file": 0,
       "span": {
         "start": {
-          "line": 5,
+          "line": 8,
           "column": 1,
-          "offset": 105
+          "offset": 197
         },
         "end": {
-          "line": 5,
-          "column": 26,
-          "offset": 130
+          "line": 8,
+          "column": 22,
+          "offset": 218
         }
       }
     },
     {
-      "name": "threshold",
+      "name": "THRESHOLD",
       "value": {
-        "kind": "text",
-        "text": "0.8"
+        "type": "float",
+        "value": 0.8
       },
       "file": 1,
       "span": {
         "start": {
-          "line": 1,
+          "line": 3,
           "column": 1,
-          "offset": 0
+          "offset": 33
         },
         "end": {
-          "line": 1,
-          "column": 22,
-          "offset": 21
+          "line": 3,
+          "column": 16,
+          "offset": 48
         }
       }
     }
   ],
   "rules": [
     {
-      "text": [
-        {
-          "text": "Stay within "
-        },
-        {
-          "ref": {
-            "kind": "global",
-            "global": 0
+      "text": {
+        "kind": "format",
+        "parts": [
+          {
+            "text": "Stay within "
+          },
+          {
+            "field": {
+              "value": {
+                "kind": "global",
+                "global": 0
+              }
+            }
+          },
+          {
+            "text": "."
           }
-        },
-        {
-          "text": "."
-        }
-      ],
+        ]
+      },
       "file": 0,
       "span": {
         "start": {
-          "line": 6,
+          "line": 9,
           "column": 1,
-          "offset": 131
+          "offset": 219
         },
         "end": {
-          "line": 6,
-          "column": 29,
-          "offset": 159
+          "line": 9,
+          "column": 31,
+          "offset": 249
         }
       }
     }
@@ -105,51 +110,53 @@
     "function": 0,
     "span": {
       "start": {
-        "line": 17,
+        "line": 24,
         "column": 1,
-        "offset": 361
+        "offset": 484
       },
       "end": {
-        "line": 17,
-        "column": 11,
-        "offset": 371
+        "line": 24,
+        "column": 12,
+        "offset": 495
       }
     }
   },
   "handlers": [
     {
+      "name": "report",
       "event": "idle",
       "pattern": null,
       "function": 5,
       "file": 0,
       "span": {
         "start": {
-          "line": 8,
-          "column": 1,
-          "offset": 161
+          "line": 12,
+          "column": 2,
+          "offset": 253
         },
         "end": {
-          "line": 8,
+          "line": 12,
           "column": 8,
-          "offset": 168
+          "offset": 259
         }
       }
     },
     {
+      "name": "optimize.loop.reprofile",
       "event": "edit",
       "pattern": "kernels/**",
       "function": 6,
       "file": 2,
       "span": {
         "start": {
-          "line": 4,
-          "column": 1,
-          "offset": 50
+          "line": 7,
+          "column": 2,
+          "offset": 97
         },
         "end": {
-          "line": 4,
-          "column": 21,
-          "offset": 70
+          "line": 7,
+          "column": 22,
+          "offset": 117
         }
       }
     }
@@ -167,8 +174,22 @@
       "parent": null,
       "rules": [],
       "param_count": 1,
-      "slot_count": 2,
+      "params": [
+        {
+          "name": "kernel",
+          "type": {
+            "type": "str"
+          },
+          "default": null
+        }
+      ],
+      "returns": {
+        "type": "none"
+      },
+      "doc": null,
+      "slot_count": 3,
       "regions": [],
+      "try_regions": [],
       "instructions": [
         {
           "id": 0,
@@ -192,53 +213,79 @@
               "slot": 0
             }
           ],
-          "dest": 1
+          "dest": 2
         },
         {
           "id": 2,
+          "op": "assign",
+          "target": {
+            "kind": "slot",
+            "slot": 1
+          },
+          "value": {
+            "kind": "slot",
+            "slot": 2
+          }
+        },
+        {
+          "id": 3,
           "op": "call",
           "function": 4,
           "args": [],
           "dest": null
         },
         {
-          "id": 3,
+          "id": 4,
           "op": "do",
-          "text": [
-            {
-              "text": "Done within "
-            },
-            {
-              "ref": {
-                "kind": "global",
-                "global": 0
+          "text": {
+            "kind": "format",
+            "parts": [
+              {
+                "text": "Done within "
+              },
+              {
+                "field": {
+                  "value": {
+                    "kind": "global",
+                    "global": 0
+                  }
+                }
+              },
+              {
+                "text": ": "
+              },
+              {
+                "field": {
+                  "value": {
+                    "kind": "slot",
+                    "slot": 1
+                  }
+                }
+              },
+              {
+                "text": ", over "
+              },
+              {
+                "field": {
+                  "value": {
+                    "kind": "global",
+                    "global": 1
+                  },
+                  "spec": [
+                    {
+                      "text": ".0%"
+                    }
+                  ]
+                }
+              },
+              {
+                "text": "."
               }
-            },
-            {
-              "text": ": "
-            },
-            {
-              "ref": {
-                "kind": "slot",
-                "slot": 1
-              }
-            },
-            {
-              "text": ", over "
-            },
-            {
-              "ref": {
-                "kind": "global",
-                "global": 1
-              }
-            },
-            {
-              "text": "."
-            }
-          ]
+            ]
+          }
         },
         {
-          "id": 4,
+          "id": 5,
           "op": "end"
         }
       ]
@@ -255,87 +302,141 @@
       "parent": null,
       "rules": [
         {
-          "text": [
-            {
-              "text": "Profile with "
-            },
-            {
-              "ref": {
-                "kind": "global",
-                "global": 1
+          "text": {
+            "kind": "format",
+            "parts": [
+              {
+                "text": "Profile with "
+              },
+              {
+                "field": {
+                  "value": {
+                    "kind": "global",
+                    "global": 1
+                  }
+                }
+              },
+              {
+                "text": " as the bar."
               }
-            },
-            {
-              "text": " as the bar."
-            }
-          ],
+            ]
+          },
           "file": 1,
           "span": {
             "start": {
-              "line": 2,
+              "line": 4,
               "column": 1,
-              "offset": 22
+              "offset": 49
             },
             "end": {
-              "line": 2,
-              "column": 44,
-              "offset": 65
+              "line": 4,
+              "column": 46,
+              "offset": 94
             }
           }
         }
       ],
       "param_count": 1,
-      "slot_count": 2,
+      "params": [
+        {
+          "name": "kernel",
+          "type": {
+            "type": "str"
+          },
+          "default": null
+        }
+      ],
+      "returns": {
+        "type": "none"
+      },
+      "doc": null,
+      "slot_count": 3,
       "regions": [],
+      "try_regions": [],
       "instructions": [
         {
           "id": 0,
           "op": "sh",
-          "command": [
-            {
-              "text": "gwatch profile "
-            },
-            {
-              "ref": {
-                "kind": "slot",
-                "slot": 0
+          "command": {
+            "kind": "format",
+            "parts": [
+              {
+                "text": "gwatch profile "
+              },
+              {
+                "field": {
+                  "value": {
+                    "kind": "slot",
+                    "slot": 0
+                  }
+                }
               }
-            }
-          ],
-          "dest": 1
+            ]
+          },
+          "dest": 2
         },
         {
           "id": 1,
+          "op": "assign",
+          "target": {
+            "kind": "slot",
+            "slot": 1
+          },
+          "value": {
+            "kind": "slot",
+            "slot": 2
+          }
+        },
+        {
+          "id": 2,
           "op": "branch",
           "test": {
-            "test": "truthy",
-            "value": {
-              "kind": "slot",
-              "slot": 1,
+            "kind": "unary",
+            "op": "not",
+            "operand": {
+              "kind": "field",
+              "value": {
+                "kind": "slot",
+                "slot": 1
+              },
               "field": "ok"
             }
           },
           "then": 3,
-          "else": 2
-        },
-        {
-          "id": 2,
-          "op": "fail",
-          "reason": [
-            {
-              "text": "the profile failed: "
-            },
-            {
-              "ref": {
-                "kind": "slot",
-                "slot": 1,
-                "field": "out"
-              }
-            }
-          ]
+          "else": 4
         },
         {
           "id": 3,
+          "op": "raise",
+          "value": {
+            "kind": "call",
+            "function": "Failure",
+            "args": [
+              {
+                "kind": "format",
+                "parts": [
+                  {
+                    "text": "the profile failed: "
+                  },
+                  {
+                    "field": {
+                      "value": {
+                        "kind": "field",
+                        "value": {
+                          "kind": "slot",
+                          "slot": 1
+                        },
+                        "field": "out"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": 4,
           "op": "end"
         }
       ]
@@ -352,8 +453,22 @@
       "parent": null,
       "rules": [],
       "param_count": 1,
+      "params": [
+        {
+          "name": "kernel",
+          "type": {
+            "type": "str"
+          },
+          "default": null
+        }
+      ],
+      "returns": {
+        "type": "str"
+      },
+      "doc": null,
       "slot_count": 3,
       "regions": [],
+      "try_regions": [],
       "instructions": [
         {
           "id": 0,
@@ -371,31 +486,33 @@
           "id": 2,
           "op": "ask",
           "form": "yes",
-          "question": [
-            {
-              "text": "Is there time left in "
-            },
-            {
-              "ref": {
-                "kind": "global",
-                "global": 0
+          "question": {
+            "kind": "format",
+            "parts": [
+              {
+                "text": "Is there time left in "
+              },
+              {
+                "field": {
+                  "value": {
+                    "kind": "global",
+                    "global": 0
+                  }
+                }
+              },
+              {
+                "text": "?"
               }
-            },
-            {
-              "text": "?"
-            }
-          ],
+            ]
+          },
           "dest": 2
         },
         {
           "id": 3,
           "op": "branch",
           "test": {
-            "test": "truthy",
-            "value": {
-              "kind": "slot",
-              "slot": 2
-            }
+            "kind": "slot",
+            "slot": 2
           },
           "then": 4,
           "else": 7
@@ -428,12 +545,14 @@
           "id": 7,
           "op": "return",
           "value": {
-            "kind": "text",
-            "text": [
+            "kind": "format",
+            "parts": [
               {
-                "ref": {
-                  "kind": "slot",
-                  "slot": 0
+                "field": {
+                  "value": {
+                    "kind": "slot",
+                    "slot": 0
+                  }
                 }
               },
               {
@@ -461,17 +580,23 @@
       "parent": 2,
       "rules": [],
       "param_count": 0,
+      "params": [],
+      "returns": null,
+      "doc": null,
       "slot_count": 0,
       "regions": [],
+      "try_regions": [],
       "instructions": [
         {
           "id": 0,
           "op": "do",
-          "text": [
-            {
-              "text": "Apply the next optimization."
+          "text": {
+            "kind": "const",
+            "value": {
+              "type": "str",
+              "value": "Apply the next optimization."
             }
-          ]
+          }
         },
         {
           "id": 1,
@@ -491,17 +616,23 @@
       "parent": null,
       "rules": [],
       "param_count": 0,
+      "params": [],
+      "returns": null,
+      "doc": null,
       "slot_count": 0,
       "regions": [],
+      "try_regions": [],
       "instructions": [
         {
           "id": 0,
           "op": "do",
-          "text": [
-            {
-              "text": "Tidy the edits."
+          "text": {
+            "kind": "const",
+            "value": {
+              "type": "str",
+              "value": "Tidy the edits."
             }
-          ]
+          }
         },
         {
           "id": 1,
@@ -512,24 +643,30 @@
     {
       "id": 5,
       "kind": "handler",
-      "name": "on idle",
+      "name": "report",
       "module": "",
       "file": 0,
       "path": [],
       "parent": null,
       "rules": [],
       "param_count": 0,
+      "params": [],
+      "returns": null,
+      "doc": null,
       "slot_count": 0,
       "regions": [],
+      "try_regions": [],
       "instructions": [
         {
           "id": 0,
           "op": "do",
-          "text": [
-            {
-              "text": "Report where the kernel stands."
+          "text": {
+            "kind": "const",
+            "value": {
+              "type": "str",
+              "value": "Report where the kernel stands."
             }
-          ]
+          }
         },
         {
           "id": 1,
@@ -540,24 +677,30 @@
     {
       "id": 6,
       "kind": "handler",
-      "name": "on edit \"kernels/**\"",
+      "name": "optimize.loop.reprofile",
       "module": "optimize.loop",
       "file": 2,
       "path": [],
       "parent": null,
       "rules": [],
       "param_count": 0,
+      "params": [],
+      "returns": null,
+      "doc": null,
       "slot_count": 0,
       "regions": [],
+      "try_regions": [],
       "instructions": [
         {
           "id": 0,
           "op": "do",
-          "text": [
-            {
-              "text": "Re-run the profile."
+          "text": {
+            "kind": "const",
+            "value": {
+              "type": "str",
+              "value": "Re-run the profile."
             }
-          ]
+          }
         },
         {
           "id": 1,
@@ -572,30 +715,30 @@
         "function": 0,
         "span": {
           "start": {
-            "line": 11,
+            "line": 17,
             "column": 1,
-            "offset": 209
+            "offset": 318
           },
           "end": {
-            "line": 15,
-            "column": 62,
-            "offset": 359
+            "line": 21,
+            "column": 70,
+            "offset": 481
           }
         },
         "statements": [
           {
             "id": 0,
-            "kind": "run",
+            "kind": "call",
             "span": {
               "start": {
-                "line": 12,
-                "column": 3,
-                "offset": 229
+                "line": 18,
+                "column": 5,
+                "offset": 353
               },
               "end": {
-                "line": 12,
-                "column": 25,
-                "offset": 251
+                "line": 18,
+                "column": 23,
+                "offset": 371
               }
             },
             "entries": [
@@ -604,17 +747,17 @@
           },
           {
             "id": 1,
-            "kind": "run",
+            "kind": "assign",
             "span": {
               "start": {
-                "line": 13,
-                "column": 3,
-                "offset": 254
+                "line": 19,
+                "column": 5,
+                "offset": 376
               },
               "end": {
-                "line": 13,
-                "column": 35,
-                "offset": 286
+                "line": 19,
+                "column": 29,
+                "offset": 400
               }
             },
             "entries": [
@@ -623,36 +766,17 @@
           },
           {
             "id": 2,
-            "kind": "run",
+            "kind": "call",
             "span": {
               "start": {
-                "line": 14,
-                "column": 3,
-                "offset": 289
+                "line": 20,
+                "column": 5,
+                "offset": 405
               },
               "end": {
-                "line": 14,
+                "line": 20,
                 "column": 11,
-                "offset": 297
-              }
-            },
-            "entries": [
-              2
-            ]
-          },
-          {
-            "id": 3,
-            "kind": "do",
-            "span": {
-              "start": {
-                "line": 15,
-                "column": 3,
-                "offset": 300
-              },
-              "end": {
-                "line": 15,
-                "column": 62,
-                "offset": 359
+                "offset": 411
               }
             },
             "entries": [
@@ -660,22 +784,41 @@
             ]
           },
           {
-            "id": 4,
-            "kind": "end",
+            "id": 3,
+            "kind": "do",
             "span": {
               "start": {
-                "line": 11,
-                "column": 1,
-                "offset": 209
+                "line": 21,
+                "column": 5,
+                "offset": 416
               },
               "end": {
-                "line": 11,
-                "column": 18,
-                "offset": 226
+                "line": 21,
+                "column": 70,
+                "offset": 481
               }
             },
             "entries": [
               4
+            ]
+          },
+          {
+            "id": 4,
+            "kind": "end",
+            "span": {
+              "start": {
+                "line": 21,
+                "column": 70,
+                "offset": 481
+              },
+              "end": {
+                "line": 21,
+                "column": 70,
+                "offset": 481
+              }
+            },
+            "entries": [
+              5
             ]
           }
         ],
@@ -683,14 +826,14 @@
           {
             "span": {
               "start": {
-                "line": 12,
-                "column": 3,
-                "offset": 229
+                "line": 18,
+                "column": 5,
+                "offset": 353
               },
               "end": {
-                "line": 12,
-                "column": 25,
-                "offset": 251
+                "line": 18,
+                "column": 23,
+                "offset": 371
               }
             },
             "statement": 0
@@ -698,14 +841,14 @@
           {
             "span": {
               "start": {
-                "line": 13,
-                "column": 3,
-                "offset": 254
+                "line": 19,
+                "column": 14,
+                "offset": 385
               },
               "end": {
-                "line": 13,
-                "column": 35,
-                "offset": 286
+                "line": 19,
+                "column": 29,
+                "offset": 400
               }
             },
             "statement": 1
@@ -713,14 +856,29 @@
           {
             "span": {
               "start": {
-                "line": 14,
-                "column": 3,
-                "offset": 289
+                "line": 19,
+                "column": 5,
+                "offset": 376
               },
               "end": {
-                "line": 14,
+                "line": 19,
+                "column": 29,
+                "offset": 400
+              }
+            },
+            "statement": 1
+          },
+          {
+            "span": {
+              "start": {
+                "line": 20,
+                "column": 5,
+                "offset": 405
+              },
+              "end": {
+                "line": 20,
                 "column": 11,
-                "offset": 297
+                "offset": 411
               }
             },
             "statement": 2
@@ -728,14 +886,14 @@
           {
             "span": {
               "start": {
-                "line": 15,
-                "column": 3,
-                "offset": 300
+                "line": 21,
+                "column": 5,
+                "offset": 416
               },
               "end": {
-                "line": 15,
-                "column": 62,
-                "offset": 359
+                "line": 21,
+                "column": 70,
+                "offset": 481
               }
             },
             "statement": 3
@@ -743,14 +901,14 @@
           {
             "span": {
               "start": {
-                "line": 11,
-                "column": 1,
-                "offset": 209
+                "line": 21,
+                "column": 70,
+                "offset": 481
               },
               "end": {
-                "line": 11,
-                "column": 18,
-                "offset": 226
+                "line": 21,
+                "column": 70,
+                "offset": 481
               }
             },
             "statement": 4
@@ -760,16 +918,16 @@
           {
             "name": "kernel",
             "slot": 0,
-            "kind": "any",
+            "type": "str",
             "from": 0,
-            "to": 5
+            "to": 6
           },
           {
             "name": "result",
             "slot": 1,
-            "kind": "any",
-            "from": 2,
-            "to": 4
+            "type": "str",
+            "from": 0,
+            "to": 6
           }
         ],
         "regions": []
@@ -778,30 +936,30 @@
         "function": 1,
         "span": {
           "start": {
-            "line": 4,
+            "line": 7,
             "column": 1,
-            "offset": 67
+            "offset": 97
           },
           "end": {
-            "line": 7,
-            "column": 45,
-            "offset": 195
+            "line": 10,
+            "column": 51,
+            "offset": 247
           }
         },
         "statements": [
           {
             "id": 0,
-            "kind": "let",
+            "kind": "assign",
             "span": {
               "start": {
-                "line": 5,
-                "column": 3,
-                "offset": 88
+                "line": 8,
+                "column": 5,
+                "offset": 133
               },
               "end": {
-                "line": 5,
+                "line": 8,
                 "column": 45,
-                "offset": 130
+                "offset": 173
               }
             },
             "entries": [
@@ -813,33 +971,14 @@
             "kind": "if",
             "span": {
               "start": {
-                "line": 6,
-                "column": 3,
-                "offset": 133
-              },
-              "end": {
-                "line": 6,
-                "column": 20,
-                "offset": 150
-              }
-            },
-            "entries": [
-              1
-            ]
-          },
-          {
-            "id": 2,
-            "kind": "fail",
-            "span": {
-              "start": {
-                "line": 7,
+                "line": 9,
                 "column": 5,
-                "offset": 155
+                "offset": 178
               },
               "end": {
-                "line": 7,
-                "column": 45,
-                "offset": 195
+                "line": 9,
+                "column": 23,
+                "offset": 196
               }
             },
             "entries": [
@@ -847,22 +986,41 @@
             ]
           },
           {
-            "id": 3,
-            "kind": "end",
+            "id": 2,
+            "kind": "fail",
             "span": {
               "start": {
-                "line": 4,
-                "column": 1,
-                "offset": 67
+                "line": 10,
+                "column": 9,
+                "offset": 205
               },
               "end": {
-                "line": 4,
-                "column": 19,
-                "offset": 85
+                "line": 10,
+                "column": 51,
+                "offset": 247
               }
             },
             "entries": [
               3
+            ]
+          },
+          {
+            "id": 3,
+            "kind": "end",
+            "span": {
+              "start": {
+                "line": 10,
+                "column": 51,
+                "offset": 247
+              },
+              "end": {
+                "line": 10,
+                "column": 51,
+                "offset": 247
+              }
+            },
+            "entries": [
+              4
             ]
           }
         ],
@@ -870,14 +1028,14 @@
           {
             "span": {
               "start": {
-                "line": 5,
-                "column": 17,
-                "offset": 102
+                "line": 8,
+                "column": 15,
+                "offset": 143
               },
               "end": {
-                "line": 5,
+                "line": 8,
                 "column": 45,
-                "offset": 130
+                "offset": 173
               }
             },
             "statement": 0
@@ -885,14 +1043,29 @@
           {
             "span": {
               "start": {
-                "line": 6,
-                "column": 3,
+                "line": 8,
+                "column": 5,
                 "offset": 133
               },
               "end": {
-                "line": 6,
-                "column": 20,
-                "offset": 150
+                "line": 8,
+                "column": 45,
+                "offset": 173
+              }
+            },
+            "statement": 0
+          },
+          {
+            "span": {
+              "start": {
+                "line": 9,
+                "column": 5,
+                "offset": 178
+              },
+              "end": {
+                "line": 9,
+                "column": 23,
+                "offset": 196
               }
             },
             "statement": 1
@@ -900,14 +1073,14 @@
           {
             "span": {
               "start": {
-                "line": 7,
-                "column": 5,
-                "offset": 155
+                "line": 10,
+                "column": 9,
+                "offset": 205
               },
               "end": {
-                "line": 7,
-                "column": 45,
-                "offset": 195
+                "line": 10,
+                "column": 51,
+                "offset": 247
               }
             },
             "statement": 2
@@ -915,14 +1088,14 @@
           {
             "span": {
               "start": {
-                "line": 4,
-                "column": 1,
-                "offset": 67
+                "line": 10,
+                "column": 51,
+                "offset": 247
               },
               "end": {
-                "line": 4,
-                "column": 19,
-                "offset": 85
+                "line": 10,
+                "column": 51,
+                "offset": 247
               }
             },
             "statement": 3
@@ -932,16 +1105,16 @@
           {
             "name": "kernel",
             "slot": 0,
-            "kind": "any",
+            "type": "str",
             "from": 0,
-            "to": 4
+            "to": 5
           },
           {
             "name": "profile",
             "slot": 1,
-            "kind": "command",
-            "from": 1,
-            "to": 3
+            "type": "ShResult",
+            "from": 0,
+            "to": 5
           }
         ],
         "regions": []
@@ -950,14 +1123,14 @@
         "function": 2,
         "span": {
           "start": {
-            "line": 7,
+            "line": 12,
             "column": 1,
-            "offset": 99
+            "offset": 167
           },
           "end": {
-            "line": 13,
-            "column": 38,
-            "offset": 291
+            "line": 19,
+            "column": 29,
+            "offset": 402
           }
         },
         "statements": [
@@ -966,14 +1139,14 @@
             "kind": "while",
             "span": {
               "start": {
-                "line": 8,
-                "column": 3,
-                "offset": 122
+                "line": 16,
+                "column": 5,
+                "offset": 264
               },
               "end": {
-                "line": 8,
-                "column": 52,
-                "offset": 171
+                "line": 16,
+                "column": 68,
+                "offset": 327
               }
             },
             "entries": [
@@ -983,17 +1156,17 @@
           },
           {
             "id": 1,
-            "kind": "run",
+            "kind": "call",
             "span": {
               "start": {
-                "line": 9,
-                "column": 5,
-                "offset": 176
+                "line": 17,
+                "column": 9,
+                "offset": 336
               },
               "end": {
-                "line": 9,
+                "line": 17,
                 "column": 31,
-                "offset": 202
+                "offset": 358
               }
             },
             "entries": [
@@ -1002,17 +1175,17 @@
           },
           {
             "id": 2,
-            "kind": "run",
+            "kind": "call",
             "span": {
               "start": {
-                "line": 10,
-                "column": 5,
-                "offset": 207
+                "line": 18,
+                "column": 9,
+                "offset": 367
               },
               "end": {
-                "line": 10,
-                "column": 13,
-                "offset": 215
+                "line": 18,
+                "column": 15,
+                "offset": 373
               }
             },
             "entries": [
@@ -1024,14 +1197,14 @@
             "kind": "return",
             "span": {
               "start": {
-                "line": 11,
-                "column": 3,
-                "offset": 218
+                "line": 19,
+                "column": 5,
+                "offset": 378
               },
               "end": {
-                "line": 11,
-                "column": 26,
-                "offset": 241
+                "line": 19,
+                "column": 29,
+                "offset": 402
               }
             },
             "entries": [
@@ -1043,14 +1216,14 @@
             "kind": "end",
             "span": {
               "start": {
-                "line": 7,
-                "column": 1,
-                "offset": 99
+                "line": 19,
+                "column": 29,
+                "offset": 402
               },
               "end": {
-                "line": 7,
-                "column": 21,
-                "offset": 119
+                "line": 19,
+                "column": 29,
+                "offset": 402
               }
             },
             "entries": [
@@ -1062,74 +1235,74 @@
           {
             "span": {
               "start": {
-                "line": 8,
-                "column": 3,
-                "offset": 122
-              },
-              "end": {
-                "line": 8,
-                "column": 52,
-                "offset": 171
-              }
-            },
-            "statement": 0
-          },
-          {
-            "span": {
-              "start": {
-                "line": 8,
-                "column": 3,
-                "offset": 122
-              },
-              "end": {
-                "line": 8,
-                "column": 52,
-                "offset": 171
-              }
-            },
-            "statement": 0
-          },
-          {
-            "span": {
-              "start": {
-                "line": 8,
-                "column": 9,
-                "offset": 128
-              },
-              "end": {
-                "line": 8,
-                "column": 46,
-                "offset": 165
-              }
-            },
-            "statement": 0
-          },
-          {
-            "span": {
-              "start": {
-                "line": 8,
-                "column": 3,
-                "offset": 122
-              },
-              "end": {
-                "line": 8,
-                "column": 52,
-                "offset": 171
-              }
-            },
-            "statement": 0
-          },
-          {
-            "span": {
-              "start": {
-                "line": 9,
+                "line": 16,
                 "column": 5,
-                "offset": 176
+                "offset": 264
               },
               "end": {
-                "line": 9,
+                "line": 16,
+                "column": 68,
+                "offset": 327
+              }
+            },
+            "statement": 0
+          },
+          {
+            "span": {
+              "start": {
+                "line": 16,
+                "column": 5,
+                "offset": 264
+              },
+              "end": {
+                "line": 16,
+                "column": 68,
+                "offset": 327
+              }
+            },
+            "statement": 0
+          },
+          {
+            "span": {
+              "start": {
+                "line": 16,
+                "column": 28,
+                "offset": 287
+              },
+              "end": {
+                "line": 16,
+                "column": 67,
+                "offset": 326
+              }
+            },
+            "statement": 0
+          },
+          {
+            "span": {
+              "start": {
+                "line": 16,
+                "column": 5,
+                "offset": 264
+              },
+              "end": {
+                "line": 16,
+                "column": 68,
+                "offset": 327
+              }
+            },
+            "statement": 0
+          },
+          {
+            "span": {
+              "start": {
+                "line": 17,
+                "column": 9,
+                "offset": 336
+              },
+              "end": {
+                "line": 17,
                 "column": 31,
-                "offset": 202
+                "offset": 358
               }
             },
             "statement": 1
@@ -1137,14 +1310,14 @@
           {
             "span": {
               "start": {
-                "line": 10,
-                "column": 5,
-                "offset": 207
+                "line": 18,
+                "column": 9,
+                "offset": 367
               },
               "end": {
-                "line": 10,
-                "column": 13,
-                "offset": 215
+                "line": 18,
+                "column": 15,
+                "offset": 373
               }
             },
             "statement": 2
@@ -1152,14 +1325,14 @@
           {
             "span": {
               "start": {
-                "line": 8,
-                "column": 3,
-                "offset": 122
+                "line": 16,
+                "column": 5,
+                "offset": 264
               },
               "end": {
-                "line": 8,
-                "column": 52,
-                "offset": 171
+                "line": 16,
+                "column": 68,
+                "offset": 327
               }
             },
             "statement": 0
@@ -1167,14 +1340,14 @@
           {
             "span": {
               "start": {
-                "line": 11,
-                "column": 3,
-                "offset": 218
+                "line": 19,
+                "column": 5,
+                "offset": 378
               },
               "end": {
-                "line": 11,
-                "column": 26,
-                "offset": 241
+                "line": 19,
+                "column": 29,
+                "offset": 402
               }
             },
             "statement": 3
@@ -1182,14 +1355,14 @@
           {
             "span": {
               "start": {
-                "line": 7,
-                "column": 1,
-                "offset": 99
+                "line": 19,
+                "column": 29,
+                "offset": 402
               },
               "end": {
-                "line": 7,
-                "column": 21,
-                "offset": 119
+                "line": 19,
+                "column": 29,
+                "offset": 402
               }
             },
             "statement": 4
@@ -1199,7 +1372,7 @@
           {
             "name": "kernel",
             "slot": 0,
-            "kind": "any",
+            "type": "str",
             "from": 0,
             "to": 9
           }
@@ -1210,14 +1383,14 @@
         "function": 3,
         "span": {
           "start": {
-            "line": 12,
-            "column": 3,
-            "offset": 244
+            "line": 13,
+            "column": 5,
+            "offset": 204
           },
           "end": {
-            "line": 13,
-            "column": 38,
-            "offset": 291
+            "line": 14,
+            "column": 43,
+            "offset": 258
           }
         },
         "statements": [
@@ -1226,14 +1399,14 @@
             "kind": "do",
             "span": {
               "start": {
-                "line": 13,
-                "column": 5,
-                "offset": 258
+                "line": 14,
+                "column": 9,
+                "offset": 224
               },
               "end": {
-                "line": 13,
-                "column": 38,
-                "offset": 291
+                "line": 14,
+                "column": 43,
+                "offset": 258
               }
             },
             "entries": [
@@ -1245,14 +1418,14 @@
             "kind": "end",
             "span": {
               "start": {
-                "line": 12,
-                "column": 3,
-                "offset": 244
+                "line": 14,
+                "column": 43,
+                "offset": 258
               },
               "end": {
-                "line": 12,
-                "column": 12,
-                "offset": 253
+                "line": 14,
+                "column": 43,
+                "offset": 258
               }
             },
             "entries": [
@@ -1264,14 +1437,14 @@
           {
             "span": {
               "start": {
-                "line": 13,
-                "column": 5,
-                "offset": 258
+                "line": 14,
+                "column": 9,
+                "offset": 224
               },
               "end": {
-                "line": 13,
-                "column": 38,
-                "offset": 291
+                "line": 14,
+                "column": 43,
+                "offset": 258
               }
             },
             "statement": 0
@@ -1279,14 +1452,14 @@
           {
             "span": {
               "start": {
-                "line": 12,
-                "column": 3,
-                "offset": 244
+                "line": 14,
+                "column": 43,
+                "offset": 258
               },
               "end": {
-                "line": 12,
-                "column": 12,
-                "offset": 253
+                "line": 14,
+                "column": 43,
+                "offset": 258
               }
             },
             "statement": 1
@@ -1299,14 +1472,14 @@
         "function": 4,
         "span": {
           "start": {
-            "line": 1,
+            "line": 4,
             "column": 1,
-            "offset": 0
+            "offset": 22
           },
           "end": {
-            "line": 2,
-            "column": 23,
-            "offset": 32
+            "line": 5,
+            "column": 26,
+            "offset": 59
           }
         },
         "statements": [
@@ -1315,14 +1488,14 @@
             "kind": "do",
             "span": {
               "start": {
-                "line": 2,
-                "column": 3,
-                "offset": 12
+                "line": 5,
+                "column": 5,
+                "offset": 38
               },
               "end": {
-                "line": 2,
-                "column": 23,
-                "offset": 32
+                "line": 5,
+                "column": 26,
+                "offset": 59
               }
             },
             "entries": [
@@ -1334,14 +1507,14 @@
             "kind": "end",
             "span": {
               "start": {
-                "line": 1,
-                "column": 1,
-                "offset": 0
+                "line": 5,
+                "column": 26,
+                "offset": 59
               },
               "end": {
-                "line": 1,
-                "column": 10,
-                "offset": 9
+                "line": 5,
+                "column": 26,
+                "offset": 59
               }
             },
             "entries": [
@@ -1353,14 +1526,14 @@
           {
             "span": {
               "start": {
-                "line": 2,
-                "column": 3,
-                "offset": 12
+                "line": 5,
+                "column": 5,
+                "offset": 38
               },
               "end": {
-                "line": 2,
-                "column": 23,
-                "offset": 32
+                "line": 5,
+                "column": 26,
+                "offset": 59
               }
             },
             "statement": 0
@@ -1368,14 +1541,14 @@
           {
             "span": {
               "start": {
-                "line": 1,
-                "column": 1,
-                "offset": 0
+                "line": 5,
+                "column": 26,
+                "offset": 59
               },
               "end": {
-                "line": 1,
-                "column": 10,
-                "offset": 9
+                "line": 5,
+                "column": 26,
+                "offset": 59
               }
             },
             "statement": 1
@@ -1388,14 +1561,14 @@
         "function": 5,
         "span": {
           "start": {
-            "line": 8,
+            "line": 12,
             "column": 1,
-            "offset": 161
+            "offset": 252
           },
           "end": {
-            "line": 9,
-            "column": 39,
-            "offset": 207
+            "line": 14,
+            "column": 42,
+            "offset": 315
           }
         },
         "statements": [
@@ -1404,14 +1577,14 @@
             "kind": "do",
             "span": {
               "start": {
-                "line": 9,
-                "column": 3,
-                "offset": 171
+                "line": 14,
+                "column": 5,
+                "offset": 278
               },
               "end": {
-                "line": 9,
-                "column": 39,
-                "offset": 207
+                "line": 14,
+                "column": 42,
+                "offset": 315
               }
             },
             "entries": [
@@ -1423,14 +1596,14 @@
             "kind": "end",
             "span": {
               "start": {
-                "line": 8,
-                "column": 1,
-                "offset": 161
+                "line": 14,
+                "column": 42,
+                "offset": 315
               },
               "end": {
-                "line": 8,
-                "column": 8,
-                "offset": 168
+                "line": 14,
+                "column": 42,
+                "offset": 315
               }
             },
             "entries": [
@@ -1442,14 +1615,14 @@
           {
             "span": {
               "start": {
-                "line": 9,
-                "column": 3,
-                "offset": 171
+                "line": 14,
+                "column": 5,
+                "offset": 278
               },
               "end": {
-                "line": 9,
-                "column": 39,
-                "offset": 207
+                "line": 14,
+                "column": 42,
+                "offset": 315
               }
             },
             "statement": 0
@@ -1457,14 +1630,14 @@
           {
             "span": {
               "start": {
-                "line": 8,
-                "column": 1,
-                "offset": 161
+                "line": 14,
+                "column": 42,
+                "offset": 315
               },
               "end": {
-                "line": 8,
-                "column": 8,
-                "offset": 168
+                "line": 14,
+                "column": 42,
+                "offset": 315
               }
             },
             "statement": 1
@@ -1477,14 +1650,14 @@
         "function": 6,
         "span": {
           "start": {
-            "line": 4,
+            "line": 7,
             "column": 1,
-            "offset": 50
+            "offset": 96
           },
           "end": {
-            "line": 5,
-            "column": 27,
-            "offset": 97
+            "line": 9,
+            "column": 30,
+            "offset": 164
           }
         },
         "statements": [
@@ -1493,14 +1666,14 @@
             "kind": "do",
             "span": {
               "start": {
-                "line": 5,
-                "column": 3,
-                "offset": 73
+                "line": 9,
+                "column": 5,
+                "offset": 139
               },
               "end": {
-                "line": 5,
-                "column": 27,
-                "offset": 97
+                "line": 9,
+                "column": 30,
+                "offset": 164
               }
             },
             "entries": [
@@ -1512,14 +1685,14 @@
             "kind": "end",
             "span": {
               "start": {
-                "line": 4,
-                "column": 1,
-                "offset": 50
+                "line": 9,
+                "column": 30,
+                "offset": 164
               },
               "end": {
-                "line": 4,
-                "column": 21,
-                "offset": 70
+                "line": 9,
+                "column": 30,
+                "offset": 164
               }
             },
             "entries": [
@@ -1531,14 +1704,14 @@
           {
             "span": {
               "start": {
-                "line": 5,
-                "column": 3,
-                "offset": 73
+                "line": 9,
+                "column": 5,
+                "offset": 139
               },
               "end": {
-                "line": 5,
-                "column": 27,
-                "offset": 97
+                "line": 9,
+                "column": 30,
+                "offset": 164
               }
             },
             "statement": 0
@@ -1546,14 +1719,14 @@
           {
             "span": {
               "start": {
-                "line": 4,
-                "column": 1,
-                "offset": 50
+                "line": 9,
+                "column": 30,
+                "offset": 164
               },
               "end": {
-                "line": 4,
-                "column": 21,
-                "offset": 70
+                "line": 9,
+                "column": 30,
+                "offset": 164
               }
             },
             "statement": 1

@@ -243,6 +243,7 @@ version = "0.2.0"
 dependencies = [
  "clap",
  "runa-bin",
+ "runa-eval",
  "serde",
  "serde_json",
  "sha2",

@@ -1,5 +1,0 @@
-task a
-  defer
-    for i in ["1"]
-      break
-  do "x"

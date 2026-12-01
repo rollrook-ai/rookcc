@@ -1,3 +1,6 @@
-task green
-  while ask "Is any test still failing?" max 5
-    do "Fix the next failing test."
+from runa import Ask, Do, MaxRounds
+
+
+def green():
+    while MaxRounds(5) and Ask("Is any test still failing?"):
+        Do("Fix the next failing test.")

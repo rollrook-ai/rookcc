@@ -1,13 +1,23 @@
-task release
-  defer
-    fail "no"
-  defer
-    for branch in ["a", "b"]
-      break
-    return "done"
-  for branch in ["a", "b"]
-    defer
-      continue
-  do "Tag the release."
-  return
-  do "Never."
+from runa import Defer, Do, Fail
+
+
+def release() -> str:
+    @Defer
+    def refuse():
+        Fail("no")
+
+    @Defer
+    def bad_return():
+        for branch in ["a", "b"]:
+            break
+        return "done"
+
+    for branch in ["a", "b"]:
+        @Defer
+        def leave():
+            continue
+
+    Defer(Do("Tag now."))
+    Do("Tag the release.")
+    return "tagged"
+    Do("Never.")

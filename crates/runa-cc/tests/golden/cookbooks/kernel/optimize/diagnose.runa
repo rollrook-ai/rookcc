@@ -1,7 +1,10 @@
-let threshold = "0.8"
-rule "Profile with {threshold} as the bar."
+from runa import Fail, Rule, Sh
 
-task check(kernel)
-  let profile = sh "gwatch profile {kernel}"
-  if not profile.ok
-    fail "the profile failed: {profile.out}"
+THRESHOLD = 0.8
+Rule(f"Profile with {THRESHOLD} as the bar.")
+
+
+def check(kernel: str) -> None:
+    profile = Sh(f"gwatch profile {kernel}")
+    if not profile.ok:
+        Fail(f"the profile failed: {profile.out}")

@@ -1,0 +1,21 @@
+from runa import Ask, AskChoice, AskList, Do, GetWindow, Sh
+
+KINDS = ["solved", "improved bound", "competition"]
+LIMITS = {kind: len(kind) for kind in KINDS}
+
+
+def compute(scores: dict[str, int]) -> str:
+    names = sorted(scores)
+    best = max(scores.values(), default=0)
+    lines = [f"{name}: {scores[name]:>4}" for name in names if scores[name] > 0]
+    ratio = best / max(len(names), 1)
+    n = 0
+    while n < 3:
+        n += 1
+    kind = AskChoice("Which kind?", KINDS)
+    window = GetWindow("Mail", title="Inbox")
+    if window is not None and Ask("Is the inbox empty?", on=window):
+        Do(f"Archive {len(lines)} lines at {ratio:.1%}, kind {kind!r}.", on=[window])
+    picked = [item.strip() for item in AskList("Which?") if item]
+    count = len(Sh("git ls-files").out.splitlines()) + LIMITS[KINDS[0]]
+    return "\n".join(lines) + f" {picked[0] if picked else ''} {count}"

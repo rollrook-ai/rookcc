@@ -1,8 +1,11 @@
-task release
-  if ask "Is this version already released?"
-    return
-  if ask "Were any tests skipped?"
-    warn "some tests were skipped"
-  if not ask "Do the tests pass?"
-    fail "the tests failed"
-  do "Tag the release."
+from runa import Ask, Do, Fail, Warn
+
+
+def release():
+    if Ask("Is this version already released?"):
+        return
+    if Ask("Were any tests skipped?"):
+        Warn("some tests were skipped")
+    if not Ask("Do the tests pass?"):
+        Fail("the tests failed")
+    Do("Tag the release.")

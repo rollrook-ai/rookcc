@@ -1,13 +1,19 @@
+from runa import Ask, Do, MaxRounds, OnEdit
+
 from . import diagnose
-from ..main import budget
+from ..main import BUDGET
 
-on edit "kernels/**"
-  do "Re-run the profile."
 
-task iterate(kernel)
-  while ask "Is there time left in {budget}?" max 3
-    run diagnose.check(kernel)
-    run step
-  return "{kernel} tuned"
-  task step
-    do "Apply the next optimization."
+@OnEdit("kernels/**")
+def reprofile():
+    Do("Re-run the profile.")
+
+
+def iterate(kernel: str) -> str:
+    def step():
+        Do("Apply the next optimization.")
+
+    while MaxRounds(3) and Ask(f"Is there time left in {BUDGET}?"):
+        diagnose.check(kernel)
+        step()
+    return f"{kernel} tuned"

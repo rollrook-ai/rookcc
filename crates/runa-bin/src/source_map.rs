@@ -54,10 +54,10 @@ pub struct StatementInfo {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum StatementKind {
-    /// `do`.
+    /// `Do(…)`.
     Do,
-    /// `let`.
-    Let,
+    /// An assignment: plain, augmented, unpacking or to an item.
+    Assign,
     /// `if`.
     If,
     /// `elif`, tested when the branches before it do not hold.
@@ -66,28 +66,44 @@ pub enum StatementKind {
     For,
     /// `while`.
     While,
-    /// `run`.
-    Run,
-    /// `async run`, or `let` of one.
+    /// A task called as a statement.
+    Call,
+    /// `Async(…)` as a statement.
     Async,
-    /// `wait`.
+    /// `Wait(…)`.
     Wait,
     /// `break`.
     Break,
     /// `continue`.
     Continue,
-    /// `warn`.
+    /// `Warn(…)`.
     Warn,
-    /// `fail`.
+    /// `Fail(…)`.
     Fail,
     /// `return`.
     Return,
-    /// `defer`.
+    /// `Defer(…)` or a `@Defer` block.
     Defer,
-    /// A handler's `if`, tested before its body runs.
+    /// A handler's `when=`, tested before its body runs.
     Condition,
     /// The end of a body: a task's or a handler's when it runs out, or a defer region's.
     End,
+    /// `print(…)`.
+    Print,
+    /// `raise`.
+    Raise,
+    /// `Sh(…)` as a statement.
+    Sh,
+    /// Any other expression as a statement, as `items.append(x)`.
+    Expr,
+    /// `try`.
+    Try,
+    /// An `except` clause, entered when it catches a failure.
+    Except,
+    /// A `try`'s `else`, entered when its body raised nothing.
+    Else,
+    /// A `try`'s `finally`.
+    Finally,
 }
 
 /// Where one instruction came from.
@@ -106,30 +122,14 @@ pub struct Local {
     pub name: String,
     /// The slot.
     pub slot: Slot,
-    /// What kind of value it holds.
-    pub kind: ValueKind,
+    /// The type the compiler knows it by, as an annotation spells it, as `list[str]`; `Any` when
+    /// it does not know.
+    #[serde(rename = "type")]
+    pub type_name: String,
     /// The first instruction at which the name reads the slot.
     pub from: InstructionId,
     /// The instruction just past the last at which it does.
     pub to: InstructionId,
-}
-
-/// The kind of a value, as the compiler knows it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum ValueKind {
-    /// Text.
-    Text,
-    /// A list of text.
-    List,
-    /// A yes or no answer.
-    Answer,
-    /// A command's result, with `ok`, `out` and `code`.
-    Command,
-    /// A job, a task run beside, with `result` and `error`.
-    Job,
-    /// A value whose kind the compiler does not know: a parameter, or what a task returned.
-    Any,
 }
 
 /// Where a defer region is written.
@@ -148,8 +148,9 @@ impl SourceMap {
     }
 
     /// The statements that begin on a line, in any function of any file: where a line breakpoint
-    /// stops in a program of one file. When none begins on it, those whose span covers it, as a
-    /// line inside a multi-line text. `RunaBin::statements_on_file_line` keeps to one file.
+    /// stops in a program of one file. The end of a body counts only when no other statement
+    /// begins on the line; when none begins on it, those whose span covers it, as a line inside a
+    /// multi-line text. `RunaBin::statements_on_file_line` keeps to one file.
     ///
     /// # Returns
     ///
@@ -179,6 +180,15 @@ impl SourceMap {
                     .map(move |statement| (function_map.function, statement))
             })
             .collect();
+        let has_step = list_beginning
+            .iter()
+            .any(|(_, statement)| statement.kind != StatementKind::End);
+        if has_step {
+            return list_beginning
+                .into_iter()
+                .filter(|(_, statement)| statement.kind != StatementKind::End)
+                .collect();
+        }
         if !list_beginning.is_empty() {
             return list_beginning;
         }

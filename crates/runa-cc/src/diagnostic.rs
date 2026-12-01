@@ -15,9 +15,9 @@ pub enum Severity {
     Warning,
 }
 
-/// The stable code of a diagnostic, `RL` and four digits: `RL00xx` for what does not parse, `RL01xx`
-/// for what parses but does not hold together, `RL09xx` for warnings. A code is never reused or
-/// renumbered; `docs/diagnostics.md` describes each.
+/// The stable code of a diagnostic, `RL` and four digits: `RL00xx` for what does not parse or is
+/// outside Runa's subset of Python, `RL01xx` for what parses but does not hold together, `RL09xx`
+/// for warnings. A code is never reused or renumbered; `docs/diagnostics.md` describes each.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Code {
     /// The source is longer than a program may be.
@@ -28,15 +28,15 @@ pub enum Code {
     UnterminatedText,
     /// A backslash before a character that is not an escape.
     UnknownEscape,
-    /// A brace in text that does not name a variable.
+    /// A brace in an f-string that opens or closes no field, or a field with no expression.
     StrayBrace,
-    /// A character that begins no token.
+    /// A character that begins no token, or a number that does not read.
     UnexpectedCharacter,
     /// A top-level statement that does not start at the left margin.
     IndentedTopLevel,
-    /// A line indented unlike the lines before it in its block.
+    /// A line indented unlike any block around it.
     InconsistentIndent,
-    /// A body under a statement that takes none.
+    /// A line indented as if under a block that nothing opens.
     UnexpectedBody,
     /// A block opener with no body under it.
     MissingBody,
@@ -44,114 +44,166 @@ pub enum Code {
     ExpectedToken,
     /// Tokens after a statement's end.
     TrailingToken,
-    /// A statement that does not belong at the top level.
+    /// A statement that does not belong at the top level of a module.
     NotTopLevelStatement,
-    /// A word that begins no statement.
-    NotStatement,
-    /// An event `on` does not know.
-    UnknownEvent,
-    /// `elif` or `else` with no `if` before it.
+    /// `elif`, `else`, `except` or `finally` with no `if` or `try` before it.
     OrphanBranch,
-    /// A `while` limit out of range.
+    /// A `MaxRounds` limit out of range.
     LoopLimitOutOfRange,
-    /// `ask list` or `ask text` used as a condition.
-    AskFormInCondition,
-    /// A word where a value belongs.
+    /// A keyword or a token where a value or a statement belongs.
     NotValue,
-    /// A `rule` or a `task` outside the top level and the first level of a task.
+    /// A `Rule` or a `def` outside the top level and the first level of a task.
     MisplacedRuleOrTask,
-    /// A `defer` followed by what it cannot run on its line.
-    DeferOneLiner,
-    /// A pattern after an event that takes none.
+    /// A pattern given to a handler decorator that takes none, or none to one that needs one.
     PatternNotTaken,
-    /// `run` or `async run` where a value belongs, outside a `let`.
-    CallNotValue,
-    /// `stop`, which `return` has replaced.
-    StopRemoved,
-    /// Two tasks of one name at one level.
+    /// An `import` or a `from` outside the top level.
+    ImportNotTopLevel,
+    /// A module's name in an import that no file can have.
+    NotModuleName,
+    /// A `cookbook.toml` that does not parse as TOML.
+    ManifestSyntax,
+    /// An agent turn, a task call, `Sh` or a window query inside an f-string's braces.
+    HiddenStep,
+    /// A `Rule` or an inner `def` after a task's first other statement.
+    RuleAfterStep,
+    /// `*args`, `**kwargs`, `/` or `*` in a `def`, a default that is mutable or not constant, or a handler with parameters.
+    ParameterForm,
+    /// A string statement that is not a module's or a task's docstring.
+    TextDoesNothing,
+    /// `if __name__ == "__main__":`.
+    MainGuard,
+    /// An `Ask`, `AskText`, `AskList`, `AskChoice`, `AskWindow` or `AskWindows` whose answer is not used.
+    AnswerUnused,
+    /// Chained assignment, `:=`, or a starred value.
+    AssignmentForm,
+    /// A variable read where it may not have been set.
+    PossiblyUnset,
+    /// A `for` variable read after its loop.
+    LoopVariableAfterLoop,
+    /// `is` or `is not` against anything but `None`.
+    IsNotNone,
+    /// `else` on a `for` or a `while`.
+    LoopElse,
+    /// `MaxRounds` anywhere but as the first operand of a `while` condition's `and`.
+    MaxRoundsPlace,
+    /// A bare `except:`, or `except Exception` or `BaseException`.
+    BroadExcept,
+    /// `Defer` or `Async` given a call, which runs now, instead of what to call; or `Defer` of what it cannot keep.
+    CallsNow,
+    /// `error` read outside a block defer.
+    ErrorOutsideDefer,
+    /// `async def`, `await`, `async for` or `async with`.
+    AsyncSyntax,
+    /// Python that Runa does not have: classes, `lambda`, function values, generators, `with`, `global`, `nonlocal`, `del`, `assert`, `match`.
+    NotSupported,
+    /// Python that Runa does not have yet: sets, `%`-formatting of text, bytes, complex numbers, bitwise operators.
+    NotYetSupported,
+    /// A built-in function, method or name that Runa does not have.
+    NotBuiltin,
+    /// `import *`, a decorator Runa does not know, or `;` between statements.
+    NotInRuna,
+    /// An agent turn, a task call, `Sh` or a window query inside a comprehension, or a generator expression outside the calls that take one.
+    StepInComprehension,
+    /// A name from `typing` that Runa does not have.
+    TypingName,
+    /// A value of a type that does not fit where it is used.
+    TypeMismatch,
+    /// A `return` inside a `finally`.
+    ReturnInFinally,
+    /// Two tasks or handlers of one name at one level.
     DuplicateTask,
     /// A task inside a task named as a task already seen there.
     TaskNameTaken,
-    /// More than one `start`.
+    /// More than one `Start`.
     DuplicateStart,
-    /// A `start` naming no top-level task.
+    /// A `Start` naming no top-level task of the entry.
     UnknownStartTask,
-    /// A `run` or `async run` naming no task seen from it.
+    /// A call of what is not a task: a handler, or a name of a module that has no such task.
     UnknownTask,
-    /// A task with rules and tasks but no statement.
-    EmptyTask,
     /// `break` or `continue` outside a loop.
     JumpOutsideLoop,
     /// A statement a defer cannot hold.
     NotInDefer,
     /// A `return` with a value inside a defer.
     ReturnValueInDefer,
-    /// A reference to a name no variable or global has here.
+    /// A name nothing defines here.
     UnknownName,
     /// A field the value does not have.
     UnknownField,
-    /// `for` over a value that is not a list.
-    NotAList,
-    /// `wait` on a name that does not hold a job.
+    /// A `for`, a comprehension or a built-in walking a value that is not iterable.
+    NotIterable,
+    /// `Wait` on a value that is not a job.
     NotAJob,
-    /// Two globals of one name.
+    /// A global assigned twice.
     DuplicateGlobal,
-    /// A keyword or a built-in name used as a name.
+    /// A keyword, a built-in name or a Runa name bound as a name.
     ReservedName,
-    /// `is empty` on a value that is not text or a list.
-    EmptyTestNotText,
-    /// A reference inside a handler's pattern.
+    /// A job tested as a condition.
+    JobAsCondition,
+    /// A handler's pattern that is not a plain string.
     ReferenceInPattern,
-    /// A reference inside a global.
-    ReferenceInGlobal,
-    /// A statement that can never run.
-    Unreachable,
-    /// A `return` with a value in a handler, which nothing reads.
-    HandlerReturnValue,
-    /// A call that gives a task more or fewer arguments than it has parameters.
+    /// A call giving a task or a built-in more, fewer or other arguments than it takes.
     ArityMismatch,
     /// Two parameters of one name.
     DuplicateParameter,
-    /// An `import` or a `from` outside the top level.
-    ImportNotTopLevel,
-    /// A module's name in an import that no file can have: not a name, or a keyword.
-    NotModuleName,
-    /// A `cookbook.toml` that does not parse as TOML.
-    ManifestSyntax,
-    /// A name a module binds twice: by two imports, or by an import and its own task or global.
+    /// A name a module binds twice.
     DuplicateBinding,
     /// A variable or parameter named as a module its module imports.
     NameTakenByModule,
-    /// A `start` in a module other than the entry.
+    /// A `Start` in a module other than the entry, or not at the top level.
     StartOutsideEntry,
     /// A relative import above the cookbook's root.
     ImportAboveRoot,
-    /// An import naming no module of the cookbook or of its dependencies.
+    /// An import naming no module of the cookbook or of its dependencies, a package, or a Python library.
     UnknownModule,
-    /// A `from` import naming what its module does not have.
+    /// A `from` import naming what its module, package, `runa` or `typing` does not have.
     UnknownImportName,
-    /// A task or a global read through a module name that no import binds here.
+    /// A task or a global read through names no import binds as a module here.
     UnboundModule,
-    /// A value in `cookbook.toml` of the wrong kind or form.
+    /// A value in `cookbook.toml` of the wrong kind or form, or no `cookbook.name`.
     ManifestInvalid,
     /// A cookbook whose entry module is not one of its files.
     MissingEntry,
-    /// A key `cookbook.toml` does not know.
-    ManifestUnknownKey,
-    /// A module of the cookbook named as a dependency, which it hides.
-    ShadowsDependency,
-    /// A file of the cookbook whose path no import can name.
-    UnimportableFile,
-    /// A global, variable or parameter named as a built-in name it hides, as `prompt`.
-    ShadowsBuiltin,
     /// A skill's path naming no folder.
     SkillNotFound,
     /// A skill's folder holding no `SKILL.md`.
     SkillWithoutFile,
     /// A skill's path that is absolute or goes above the cookbook's root.
     SkillOutsideCookbook,
-    /// A `[skills]` table in `cookbook.toml`, which modules naming their skills by folder replaced.
+    /// A `[skills]` table in `cookbook.toml`; modules declare their skills instead.
     ManifestSkills,
+    /// Globals whose values depend on each other in a cycle.
+    GlobalCycle,
+    /// A global, a default or a pattern whose value needs the run: an agent turn, a task call, `Sh`, a window, `prompt`, or a failing computation.
+    GlobalNeedsRun,
+    /// A global changed: assigned in a task, or mutated by a method or an item assignment.
+    GlobalMutated,
+    /// `Skill(path)` anywhere but as a global's whole value, or with a path that is not a plain string.
+    SkillOutsideGlobal,
+    /// A statement that can never run.
+    Unreachable,
+    /// A `return` with a value in a handler, which nothing reads.
+    HandlerReturnValue,
+    /// A key `cookbook.toml` does not know.
+    ManifestUnknownKey,
+    /// A module or package of the cookbook named as a dependency, which it hides.
+    ShadowsDependency,
+    /// A file of the cookbook, other than its entry, whose path no import can name.
+    UnimportableFile,
+    /// A global, variable or parameter named `prompt`, which hides the run's prompt where it is seen.
+    ShadowsBuiltin,
+    /// A plain string holding `{name}` where `name` is a variable in scope, which is not filled in.
+    NotFString,
+    /// A skill's `SKILL.md` that gives no `name`; the folder's is used.
+    SkillWithoutName,
+    /// `@name` in text naming a skill, which is plain text.
+    AtSkill,
+    /// A `Literal` compared with a value it can never equal.
+    LiteralNeverEqual,
+    /// `AskText` or `AskList` tested as a condition, which tests whether the answer is empty.
+    AnswerAsCondition,
+    /// An `except` whose body only passes.
+    ExceptPass,
 }
 
 impl Code {
@@ -171,40 +223,56 @@ impl Code {
             Code::ExpectedToken => "RL0011",
             Code::TrailingToken => "RL0012",
             Code::NotTopLevelStatement => "RL0013",
-            Code::NotStatement => "RL0014",
-            Code::UnknownEvent => "RL0015",
             Code::OrphanBranch => "RL0016",
             Code::LoopLimitOutOfRange => "RL0017",
-            Code::AskFormInCondition => "RL0018",
             Code::NotValue => "RL0019",
             Code::MisplacedRuleOrTask => "RL0020",
-            Code::DeferOneLiner => "RL0021",
             Code::PatternNotTaken => "RL0022",
-            Code::CallNotValue => "RL0023",
-            Code::StopRemoved => "RL0024",
+            Code::ImportNotTopLevel => "RL0025",
+            Code::NotModuleName => "RL0026",
+            Code::ManifestSyntax => "RL0027",
+            Code::HiddenStep => "RL0031",
+            Code::RuleAfterStep => "RL0032",
+            Code::ParameterForm => "RL0033",
+            Code::TextDoesNothing => "RL0034",
+            Code::MainGuard => "RL0035",
+            Code::AnswerUnused => "RL0036",
+            Code::AssignmentForm => "RL0037",
+            Code::PossiblyUnset => "RL0038",
+            Code::LoopVariableAfterLoop => "RL0039",
+            Code::IsNotNone => "RL0040",
+            Code::LoopElse => "RL0041",
+            Code::MaxRoundsPlace => "RL0042",
+            Code::BroadExcept => "RL0043",
+            Code::CallsNow => "RL0044",
+            Code::ErrorOutsideDefer => "RL0045",
+            Code::AsyncSyntax => "RL0046",
+            Code::NotSupported => "RL0047",
+            Code::NotYetSupported => "RL0048",
+            Code::NotBuiltin => "RL0049",
+            Code::NotInRuna => "RL0050",
+            Code::StepInComprehension => "RL0051",
+            Code::TypingName => "RL0052",
+            Code::TypeMismatch => "RL0053",
+            Code::ReturnInFinally => "RL0054",
             Code::DuplicateTask => "RL0101",
             Code::TaskNameTaken => "RL0102",
             Code::DuplicateStart => "RL0103",
             Code::UnknownStartTask => "RL0104",
             Code::UnknownTask => "RL0105",
-            Code::EmptyTask => "RL0106",
             Code::JumpOutsideLoop => "RL0107",
             Code::NotInDefer => "RL0108",
             Code::ReturnValueInDefer => "RL0109",
             Code::UnknownName => "RL0110",
             Code::UnknownField => "RL0111",
-            Code::NotAList => "RL0112",
+            Code::NotIterable => "RL0112",
             Code::NotAJob => "RL0113",
             Code::DuplicateGlobal => "RL0114",
             Code::ReservedName => "RL0115",
-            Code::EmptyTestNotText => "RL0116",
+            Code::JobAsCondition => "RL0116",
             Code::ReferenceInPattern => "RL0117",
-            Code::ReferenceInGlobal => "RL0118",
             Code::ArityMismatch => "RL0119",
             Code::DuplicateParameter => "RL0121",
-            Code::ImportNotTopLevel => "RL0025",
-            Code::NotModuleName => "RL0026",
-            Code::ManifestSyntax => "RL0027",
             Code::DuplicateBinding => "RL0122",
             Code::NameTakenByModule => "RL0123",
             Code::StartOutsideEntry => "RL0124",
@@ -218,12 +286,22 @@ impl Code {
             Code::SkillWithoutFile => "RL0132",
             Code::SkillOutsideCookbook => "RL0133",
             Code::ManifestSkills => "RL0134",
+            Code::GlobalCycle => "RL0135",
+            Code::GlobalNeedsRun => "RL0136",
+            Code::GlobalMutated => "RL0137",
+            Code::SkillOutsideGlobal => "RL0138",
             Code::Unreachable => "RL0901",
             Code::HandlerReturnValue => "RL0902",
             Code::ManifestUnknownKey => "RL0903",
             Code::ShadowsDependency => "RL0904",
             Code::UnimportableFile => "RL0905",
             Code::ShadowsBuiltin => "RL0906",
+            Code::NotFString => "RL0907",
+            Code::SkillWithoutName => "RL0908",
+            Code::AtSkill => "RL0909",
+            Code::LiteralNeverEqual => "RL0910",
+            Code::AnswerAsCondition => "RL0911",
+            Code::ExceptPass => "RL0912",
         }
     }
 
@@ -235,7 +313,13 @@ impl Code {
             | Code::ManifestUnknownKey
             | Code::ShadowsDependency
             | Code::UnimportableFile
-            | Code::ShadowsBuiltin => Severity::Warning,
+            | Code::ShadowsBuiltin
+            | Code::NotFString
+            | Code::SkillWithoutName
+            | Code::AtSkill
+            | Code::LiteralNeverEqual
+            | Code::AnswerAsCondition
+            | Code::ExceptPass => Severity::Warning,
             _ => Severity::Error,
         }
     }

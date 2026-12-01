@@ -1,23 +1,33 @@
-let repo = "web-app"
-rule "Never force-push {repo}."
+from runa import Ask, Do, Fail, MaxRounds, OnEdit, OnPrompt, Rule, Sh, Start
 
-on edit "src/**" if sh "test -f marker"
-  let check = sh "make lint"
-  if not check.ok
-    do "Lint failed:\n{check.out}"
+REPO = "web-app"
+Rule(f"Never force-push {REPO}.")
 
-on prompt "ship"
-  run ship
 
-task ship
-  rule "Never tag on a dirty tree."
-  task check
-    do "Run every test."
-  while ask "Is any test still failing?" max 5
-    run check
-  if agent.model contains "opus" and not (sh "git status --porcelain" contains "M")
-    do "Tag {repo}."
-  else
-    fail "the tree is dirty"
+@OnEdit("src/**", when=subject.endswith(".py"))
+def lint_on_edit():
+    check = Sh("make lint")
+    if not check.ok:
+        Do(f"Lint failed:\n{check.out}")
 
-start ship
+
+@OnPrompt("ship")
+def ship_on_prompt():
+    ship()
+
+
+def ship() -> None:
+    Rule("Never tag on a dirty tree.")
+
+    def check():
+        Do("Run every test.")
+
+    while MaxRounds(5) and Ask("Is any test still failing?"):
+        check()
+    if "opus" in agent.model and "M" not in Sh("git status --porcelain").out:
+        Do(f"Tag {REPO}.")
+    else:
+        Fail("the tree is dirty")
+
+
+Start(ship)

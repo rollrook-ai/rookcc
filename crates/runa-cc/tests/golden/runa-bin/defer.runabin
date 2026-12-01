@@ -1,13 +1,13 @@
 {
   "format": "runa-bin",
-  "version": 2,
+  "version": 5,
   "compiler": "runa-cc 0.2.0",
   "sources": [
     {
       "name": "defer.runa",
-      "hash": "sha256:e701db7d145168f9a32526b1cd8aa46699d28b2a0b081f90b48cd806bb70a2ba",
-      "length": 166,
-      "text": "task release\n  defer do \"Delete the branch tmp-release.\"\n  defer do \"Tell the user the release is done.\"\n  do \"Cut tmp-release and build it.\"\n  do \"Tag the release.\"\n"
+      "hash": "sha256:31f38b4557d42cd31cf88e7d454926710d31cd73c4d67306dc77a67776d4f722",
+      "length": 450,
+      "text": "from runa import Defer, Do, Sh, Warn\n\n\ndef release(branches: list[str]) -> None:\n    Defer(Do, \"Delete the branch tmp-release.\")\n    for branch in branches:\n        Defer(Do, f\"Delete {branch}.\")\n\n    @Defer\n    def stop_server():\n        stopped = Sh(\"kill $(cat server.pid)\")\n        if not stopped.ok:\n            Warn(f\"the server did not stop: {stopped.out}, because {error}\")\n\n    Do(\"Cut tmp-release and build it.\")\n    Do(\"Tag the release.\")\n"
     }
   ],
   "globals": [],
@@ -26,79 +26,264 @@
       ],
       "parent": null,
       "rules": [],
-      "param_count": 0,
-      "slot_count": 0,
+      "param_count": 1,
+      "params": [
+        {
+          "name": "branches",
+          "type": {
+            "type": "list",
+            "item": {
+              "type": "str"
+            }
+          },
+          "default": null
+        }
+      ],
+      "returns": {
+        "type": "none"
+      },
+      "doc": null,
+      "slot_count": 7,
       "regions": [
         {
           "id": 0,
-          "entry": 5,
-          "end": 6
+          "entry": 11,
+          "end": 12
         },
         {
           "id": 1,
-          "entry": 7,
-          "end": 8
-        }
-      ],
-      "instructions": [
-        {
-          "id": 0,
-          "op": "defer",
-          "region": 0,
-          "capture": []
-        },
-        {
-          "id": 1,
-          "op": "defer",
-          "region": 1,
-          "capture": []
+          "entry": 13,
+          "end": 14
         },
         {
           "id": 2,
-          "op": "do",
-          "text": [
-            {
-              "text": "Cut tmp-release and build it."
+          "entry": 15,
+          "end": 20
+        }
+      ],
+      "try_regions": [],
+      "instructions": [
+        {
+          "id": 0,
+          "op": "assign",
+          "target": {
+            "kind": "slot",
+            "slot": 2
+          },
+          "value": {
+            "kind": "const",
+            "value": {
+              "type": "str",
+              "value": "Delete the branch tmp-release."
             }
+          }
+        },
+        {
+          "id": 1,
+          "op": "defer",
+          "region": 0,
+          "capture": [
+            2
           ]
+        },
+        {
+          "id": 2,
+          "op": "iter_start",
+          "dest": 3,
+          "iterable": {
+            "kind": "slot",
+            "slot": 0
+          }
         },
         {
           "id": 3,
-          "op": "do",
-          "text": [
-            {
-              "text": "Tag the release."
-            }
-          ]
+          "op": "iter_next",
+          "iter": 3,
+          "item": {
+            "kind": "slot",
+            "slot": 1
+          },
+          "done": 7
         },
         {
           "id": 4,
-          "op": "end"
+          "op": "assign",
+          "target": {
+            "kind": "slot",
+            "slot": 4
+          },
+          "value": {
+            "kind": "format",
+            "parts": [
+              {
+                "text": "Delete "
+              },
+              {
+                "field": {
+                  "value": {
+                    "kind": "slot",
+                    "slot": 1
+                  }
+                }
+              },
+              {
+                "text": "."
+              }
+            ]
+          }
         },
         {
           "id": 5,
-          "op": "do",
-          "text": [
-            {
-              "text": "Delete the branch tmp-release."
-            }
+          "op": "defer",
+          "region": 1,
+          "capture": [
+            4
           ]
         },
         {
           "id": 6,
-          "op": "defer_end"
+          "op": "jump",
+          "target": 3
         },
         {
           "id": 7,
-          "op": "do",
-          "text": [
-            {
-              "text": "Tell the user the release is done."
-            }
-          ]
+          "op": "defer",
+          "region": 2,
+          "capture": []
         },
         {
           "id": 8,
+          "op": "do",
+          "text": {
+            "kind": "const",
+            "value": {
+              "type": "str",
+              "value": "Cut tmp-release and build it."
+            }
+          }
+        },
+        {
+          "id": 9,
+          "op": "do",
+          "text": {
+            "kind": "const",
+            "value": {
+              "type": "str",
+              "value": "Tag the release."
+            }
+          }
+        },
+        {
+          "id": 10,
+          "op": "end"
+        },
+        {
+          "id": 11,
+          "op": "do",
+          "text": {
+            "kind": "slot",
+            "slot": 2
+          }
+        },
+        {
+          "id": 12,
+          "op": "defer_end"
+        },
+        {
+          "id": 13,
+          "op": "do",
+          "text": {
+            "kind": "slot",
+            "slot": 4
+          }
+        },
+        {
+          "id": 14,
+          "op": "defer_end"
+        },
+        {
+          "id": 15,
+          "op": "sh",
+          "command": {
+            "kind": "const",
+            "value": {
+              "type": "str",
+              "value": "kill $(cat server.pid)"
+            }
+          },
+          "dest": 6
+        },
+        {
+          "id": 16,
+          "op": "assign",
+          "target": {
+            "kind": "slot",
+            "slot": 5
+          },
+          "value": {
+            "kind": "slot",
+            "slot": 6
+          }
+        },
+        {
+          "id": 17,
+          "op": "branch",
+          "test": {
+            "kind": "unary",
+            "op": "not",
+            "operand": {
+              "kind": "field",
+              "value": {
+                "kind": "slot",
+                "slot": 5
+              },
+              "field": "ok"
+            }
+          },
+          "then": 18,
+          "else": 20
+        },
+        {
+          "id": 18,
+          "op": "warn",
+          "text": {
+            "kind": "format",
+            "parts": [
+              {
+                "text": "the server did not stop: "
+              },
+              {
+                "field": {
+                  "value": {
+                    "kind": "field",
+                    "value": {
+                      "kind": "slot",
+                      "slot": 5
+                    },
+                    "field": "out"
+                  }
+                }
+              },
+              {
+                "text": ", because "
+              },
+              {
+                "field": {
+                  "value": {
+                    "kind": "error"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": 19,
+          "op": "jump",
+          "target": 20
+        },
+        {
+          "id": 20,
           "op": "defer_end"
         }
       ]
@@ -110,14 +295,14 @@
         "function": 0,
         "span": {
           "start": {
-            "line": 1,
+            "line": 4,
             "column": 1,
-            "offset": 0
+            "offset": 39
           },
           "end": {
-            "line": 5,
-            "column": 24,
-            "offset": 165
+            "line": 16,
+            "column": 27,
+            "offset": 449
           }
         },
         "statements": [
@@ -126,14 +311,14 @@
             "kind": "defer",
             "span": {
               "start": {
-                "line": 2,
-                "column": 3,
-                "offset": 15
+                "line": 5,
+                "column": 5,
+                "offset": 85
               },
               "end": {
-                "line": 2,
-                "column": 44,
-                "offset": 56
+                "line": 5,
+                "column": 48,
+                "offset": 128
               }
             },
             "entries": [
@@ -142,74 +327,37 @@
           },
           {
             "id": 1,
-            "kind": "defer",
+            "kind": "for",
             "span": {
               "start": {
-                "line": 3,
-                "column": 3,
-                "offset": 59
+                "line": 6,
+                "column": 5,
+                "offset": 133
               },
               "end": {
-                "line": 3,
-                "column": 48,
-                "offset": 104
+                "line": 6,
+                "column": 28,
+                "offset": 156
               }
             },
             "entries": [
-              1
-            ]
-          },
-          {
-            "id": 2,
-            "kind": "do",
-            "span": {
-              "start": {
-                "line": 4,
-                "column": 3,
-                "offset": 107
-              },
-              "end": {
-                "line": 4,
-                "column": 37,
-                "offset": 141
-              }
-            },
-            "entries": [
-              2
-            ]
-          },
-          {
-            "id": 3,
-            "kind": "do",
-            "span": {
-              "start": {
-                "line": 5,
-                "column": 3,
-                "offset": 144
-              },
-              "end": {
-                "line": 5,
-                "column": 24,
-                "offset": 165
-              }
-            },
-            "entries": [
+              2,
               3
             ]
           },
           {
-            "id": 4,
-            "kind": "end",
+            "id": 2,
+            "kind": "defer",
             "span": {
               "start": {
-                "line": 1,
-                "column": 1,
-                "offset": 0
+                "line": 7,
+                "column": 9,
+                "offset": 165
               },
               "end": {
-                "line": 1,
-                "column": 13,
-                "offset": 12
+                "line": 7,
+                "column": 39,
+                "offset": 195
               }
             },
             "entries": [
@@ -217,56 +365,18 @@
             ]
           },
           {
-            "id": 5,
-            "kind": "do",
+            "id": 3,
+            "kind": "defer",
             "span": {
               "start": {
-                "line": 2,
-                "column": 9,
-                "offset": 21
+                "line": 10,
+                "column": 5,
+                "offset": 212
               },
               "end": {
-                "line": 2,
-                "column": 44,
-                "offset": 56
-              }
-            },
-            "entries": [
-              5
-            ]
-          },
-          {
-            "id": 6,
-            "kind": "end",
-            "span": {
-              "start": {
-                "line": 2,
-                "column": 3,
-                "offset": 15
-              },
-              "end": {
-                "line": 2,
-                "column": 44,
-                "offset": 56
-              }
-            },
-            "entries": [
-              6
-            ]
-          },
-          {
-            "id": 7,
-            "kind": "do",
-            "span": {
-              "start": {
-                "line": 3,
-                "column": 9,
-                "offset": 65
-              },
-              "end": {
-                "line": 3,
-                "column": 48,
-                "offset": 104
+                "line": 10,
+                "column": 23,
+                "offset": 230
               }
             },
             "entries": [
@@ -274,22 +384,212 @@
             ]
           },
           {
-            "id": 8,
-            "kind": "end",
+            "id": 4,
+            "kind": "do",
             "span": {
               "start": {
-                "line": 3,
-                "column": 3,
-                "offset": 59
+                "line": 15,
+                "column": 5,
+                "offset": 387
               },
               "end": {
-                "line": 3,
-                "column": 48,
-                "offset": 104
+                "line": 15,
+                "column": 40,
+                "offset": 422
               }
             },
             "entries": [
               8
+            ]
+          },
+          {
+            "id": 5,
+            "kind": "do",
+            "span": {
+              "start": {
+                "line": 16,
+                "column": 5,
+                "offset": 427
+              },
+              "end": {
+                "line": 16,
+                "column": 27,
+                "offset": 449
+              }
+            },
+            "entries": [
+              9
+            ]
+          },
+          {
+            "id": 6,
+            "kind": "end",
+            "span": {
+              "start": {
+                "line": 16,
+                "column": 27,
+                "offset": 449
+              },
+              "end": {
+                "line": 16,
+                "column": 27,
+                "offset": 449
+              }
+            },
+            "entries": [
+              10
+            ]
+          },
+          {
+            "id": 7,
+            "kind": "defer",
+            "span": {
+              "start": {
+                "line": 5,
+                "column": 5,
+                "offset": 85
+              },
+              "end": {
+                "line": 5,
+                "column": 48,
+                "offset": 128
+              }
+            },
+            "entries": [
+              11
+            ]
+          },
+          {
+            "id": 8,
+            "kind": "end",
+            "span": {
+              "start": {
+                "line": 5,
+                "column": 48,
+                "offset": 128
+              },
+              "end": {
+                "line": 5,
+                "column": 48,
+                "offset": 128
+              }
+            },
+            "entries": [
+              12
+            ]
+          },
+          {
+            "id": 9,
+            "kind": "defer",
+            "span": {
+              "start": {
+                "line": 7,
+                "column": 9,
+                "offset": 165
+              },
+              "end": {
+                "line": 7,
+                "column": 39,
+                "offset": 195
+              }
+            },
+            "entries": [
+              13
+            ]
+          },
+          {
+            "id": 10,
+            "kind": "end",
+            "span": {
+              "start": {
+                "line": 7,
+                "column": 39,
+                "offset": 195
+              },
+              "end": {
+                "line": 7,
+                "column": 39,
+                "offset": 195
+              }
+            },
+            "entries": [
+              14
+            ]
+          },
+          {
+            "id": 11,
+            "kind": "assign",
+            "span": {
+              "start": {
+                "line": 11,
+                "column": 9,
+                "offset": 239
+              },
+              "end": {
+                "line": 11,
+                "column": 47,
+                "offset": 277
+              }
+            },
+            "entries": [
+              15
+            ]
+          },
+          {
+            "id": 12,
+            "kind": "if",
+            "span": {
+              "start": {
+                "line": 12,
+                "column": 9,
+                "offset": 286
+              },
+              "end": {
+                "line": 12,
+                "column": 27,
+                "offset": 304
+              }
+            },
+            "entries": [
+              17
+            ]
+          },
+          {
+            "id": 13,
+            "kind": "warn",
+            "span": {
+              "start": {
+                "line": 13,
+                "column": 13,
+                "offset": 317
+              },
+              "end": {
+                "line": 13,
+                "column": 77,
+                "offset": 381
+              }
+            },
+            "entries": [
+              18
+            ]
+          },
+          {
+            "id": 14,
+            "kind": "end",
+            "span": {
+              "start": {
+                "line": 10,
+                "column": 23,
+                "offset": 230
+              },
+              "end": {
+                "line": 10,
+                "column": 23,
+                "offset": 230
+              }
+            },
+            "entries": [
+              20
             ]
           }
         ],
@@ -297,14 +597,14 @@
           {
             "span": {
               "start": {
-                "line": 2,
-                "column": 3,
-                "offset": 15
+                "line": 5,
+                "column": 5,
+                "offset": 85
               },
               "end": {
-                "line": 2,
-                "column": 44,
-                "offset": 56
+                "line": 5,
+                "column": 48,
+                "offset": 128
               }
             },
             "statement": 0
@@ -312,14 +612,29 @@
           {
             "span": {
               "start": {
-                "line": 3,
-                "column": 3,
-                "offset": 59
+                "line": 5,
+                "column": 5,
+                "offset": 85
               },
               "end": {
-                "line": 3,
+                "line": 5,
                 "column": 48,
-                "offset": 104
+                "offset": 128
+              }
+            },
+            "statement": 0
+          },
+          {
+            "span": {
+              "start": {
+                "line": 6,
+                "column": 5,
+                "offset": 133
+              },
+              "end": {
+                "line": 6,
+                "column": 28,
+                "offset": 156
               }
             },
             "statement": 1
@@ -327,14 +642,29 @@
           {
             "span": {
               "start": {
-                "line": 4,
-                "column": 3,
-                "offset": 107
+                "line": 6,
+                "column": 5,
+                "offset": 133
               },
               "end": {
-                "line": 4,
-                "column": 37,
-                "offset": 141
+                "line": 6,
+                "column": 28,
+                "offset": 156
+              }
+            },
+            "statement": 1
+          },
+          {
+            "span": {
+              "start": {
+                "line": 7,
+                "column": 9,
+                "offset": 165
+              },
+              "end": {
+                "line": 7,
+                "column": 39,
+                "offset": 195
               }
             },
             "statement": 2
@@ -342,14 +672,44 @@
           {
             "span": {
               "start": {
-                "line": 5,
-                "column": 3,
-                "offset": 144
+                "line": 7,
+                "column": 9,
+                "offset": 165
               },
               "end": {
-                "line": 5,
-                "column": 24,
-                "offset": 165
+                "line": 7,
+                "column": 39,
+                "offset": 195
+              }
+            },
+            "statement": 2
+          },
+          {
+            "span": {
+              "start": {
+                "line": 6,
+                "column": 5,
+                "offset": 133
+              },
+              "end": {
+                "line": 6,
+                "column": 28,
+                "offset": 156
+              }
+            },
+            "statement": 1
+          },
+          {
+            "span": {
+              "start": {
+                "line": 10,
+                "column": 5,
+                "offset": 212
+              },
+              "end": {
+                "line": 10,
+                "column": 23,
+                "offset": 230
               }
             },
             "statement": 3
@@ -357,14 +717,14 @@
           {
             "span": {
               "start": {
-                "line": 1,
-                "column": 1,
-                "offset": 0
+                "line": 15,
+                "column": 5,
+                "offset": 387
               },
               "end": {
-                "line": 1,
-                "column": 13,
-                "offset": 12
+                "line": 15,
+                "column": 40,
+                "offset": 422
               }
             },
             "statement": 4
@@ -372,14 +732,14 @@
           {
             "span": {
               "start": {
-                "line": 2,
-                "column": 9,
-                "offset": 21
+                "line": 16,
+                "column": 5,
+                "offset": 427
               },
               "end": {
-                "line": 2,
-                "column": 44,
-                "offset": 56
+                "line": 16,
+                "column": 27,
+                "offset": 449
               }
             },
             "statement": 5
@@ -387,14 +747,14 @@
           {
             "span": {
               "start": {
-                "line": 2,
-                "column": 3,
-                "offset": 15
+                "line": 16,
+                "column": 27,
+                "offset": 449
               },
               "end": {
-                "line": 2,
-                "column": 44,
-                "offset": 56
+                "line": 16,
+                "column": 27,
+                "offset": 449
               }
             },
             "statement": 6
@@ -402,14 +762,14 @@
           {
             "span": {
               "start": {
-                "line": 3,
-                "column": 9,
-                "offset": 65
+                "line": 5,
+                "column": 5,
+                "offset": 85
               },
               "end": {
-                "line": 3,
+                "line": 5,
                 "column": 48,
-                "offset": 104
+                "offset": 128
               }
             },
             "statement": 7
@@ -417,33 +777,168 @@
           {
             "span": {
               "start": {
-                "line": 3,
-                "column": 3,
-                "offset": 59
+                "line": 5,
+                "column": 48,
+                "offset": 128
               },
               "end": {
-                "line": 3,
+                "line": 5,
                 "column": 48,
-                "offset": 104
+                "offset": 128
               }
             },
             "statement": 8
+          },
+          {
+            "span": {
+              "start": {
+                "line": 7,
+                "column": 9,
+                "offset": 165
+              },
+              "end": {
+                "line": 7,
+                "column": 39,
+                "offset": 195
+              }
+            },
+            "statement": 9
+          },
+          {
+            "span": {
+              "start": {
+                "line": 7,
+                "column": 39,
+                "offset": 195
+              },
+              "end": {
+                "line": 7,
+                "column": 39,
+                "offset": 195
+              }
+            },
+            "statement": 10
+          },
+          {
+            "span": {
+              "start": {
+                "line": 11,
+                "column": 19,
+                "offset": 249
+              },
+              "end": {
+                "line": 11,
+                "column": 47,
+                "offset": 277
+              }
+            },
+            "statement": 11
+          },
+          {
+            "span": {
+              "start": {
+                "line": 11,
+                "column": 9,
+                "offset": 239
+              },
+              "end": {
+                "line": 11,
+                "column": 47,
+                "offset": 277
+              }
+            },
+            "statement": 11
+          },
+          {
+            "span": {
+              "start": {
+                "line": 12,
+                "column": 9,
+                "offset": 286
+              },
+              "end": {
+                "line": 12,
+                "column": 27,
+                "offset": 304
+              }
+            },
+            "statement": 12
+          },
+          {
+            "span": {
+              "start": {
+                "line": 13,
+                "column": 13,
+                "offset": 317
+              },
+              "end": {
+                "line": 13,
+                "column": 77,
+                "offset": 381
+              }
+            },
+            "statement": 13
+          },
+          {
+            "span": {
+              "start": {
+                "line": 12,
+                "column": 9,
+                "offset": 286
+              },
+              "end": {
+                "line": 12,
+                "column": 27,
+                "offset": 304
+              }
+            },
+            "statement": 12
+          },
+          {
+            "span": {
+              "start": {
+                "line": 10,
+                "column": 23,
+                "offset": 230
+              },
+              "end": {
+                "line": 10,
+                "column": 23,
+                "offset": 230
+              }
+            },
+            "statement": 14
           }
         ],
-        "locals": [],
+        "locals": [
+          {
+            "name": "branch",
+            "slot": 1,
+            "type": "str",
+            "from": 0,
+            "to": 21
+          },
+          {
+            "name": "branches",
+            "slot": 0,
+            "type": "list[str]",
+            "from": 0,
+            "to": 21
+          }
+        ],
         "regions": [
           {
             "region": 0,
             "span": {
               "start": {
-                "line": 2,
-                "column": 3,
-                "offset": 15
+                "line": 5,
+                "column": 5,
+                "offset": 85
               },
               "end": {
-                "line": 2,
-                "column": 44,
-                "offset": 56
+                "line": 5,
+                "column": 48,
+                "offset": 128
               }
             }
           },
@@ -451,14 +946,29 @@
             "region": 1,
             "span": {
               "start": {
-                "line": 3,
-                "column": 3,
-                "offset": 59
+                "line": 7,
+                "column": 9,
+                "offset": 165
               },
               "end": {
-                "line": 3,
-                "column": 48,
-                "offset": 104
+                "line": 7,
+                "column": 39,
+                "offset": 195
+              }
+            }
+          },
+          {
+            "region": 2,
+            "span": {
+              "start": {
+                "line": 10,
+                "column": 5,
+                "offset": 212
+              },
+              "end": {
+                "line": 10,
+                "column": 23,
+                "offset": 230
               }
             }
           }

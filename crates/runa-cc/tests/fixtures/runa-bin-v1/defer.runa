@@ -1,5 +1,0 @@
-task release
-  defer do "Delete the branch tmp-release."
-  defer do "Tell the user the release is done."
-  do "Cut tmp-release and build it."
-  do "Tag the release."

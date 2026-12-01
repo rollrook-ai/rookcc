@@ -1,3 +1,4 @@
+use crate::expr::{Expr, Target};
 use serde::{Deserialize, Serialize};
 
 /// The index of a function in the program's `functions`.
@@ -41,67 +42,112 @@ pub struct Instruction {
 }
 
 /// What an instruction does. Every instruction but a jump, a branch or one that ends the frame
-/// falls through to the next.
+/// falls through to the next. An expression is evaluated by runa-rt at once; a failure it raises is
+/// raised at the instruction.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum Op {
     /// Hand the agent its next step; the run yields until the agent ends its turn.
     Do {
-        /// The step, filled in as the instruction runs.
-        text: Template,
+        /// The step, a value shown as text.
+        text: Expr,
+        /// The windows the agent is given computer use on for the turn: a window or a list of
+        /// windows; `null` for none.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        on: Option<Expr>,
     },
-    /// Ask the agent for a judgement; the run yields until it answers, then keeps the answer.
+    /// Ask the agent; the run yields until it answers, then keeps the answer, typed by `form`.
     Ask {
         /// What answer the question takes.
         form: AskForm,
-        /// The question, filled in as the instruction runs.
-        question: Template,
+        /// The question, a value shown as text.
+        question: Expr,
+        /// For `choice`, the options, a list or tuple of `str`, one of which the answer is.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        options: Option<Expr>,
+        /// For `window` and `windows`, the windows picked among, a list; `null` for every window
+        /// on screen.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        among: Option<Expr>,
+        /// The windows the agent is given computer use on for the turn; `null` for none.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        on: Option<Expr>,
         /// Where the answer is kept.
         dest: Slot,
     },
-    /// Run a command in the project, without the agent, and keep its result.
+    /// Run a command in the project, without the agent, and keep its `ShResult`.
     Sh {
-        /// The command, filled in as the instruction runs.
-        command: Template,
-        /// Where the command's result is kept.
+        /// The command, a value shown as text.
+        command: Expr,
+        /// Where the result is kept.
         dest: Slot,
     },
-    /// Keep a value in a slot.
-    Let {
-        /// The slot written.
+    /// Ask the window host for windows, without the agent, and keep them.
+    Windows {
+        /// Which windows.
+        query: WindowQuery,
+        /// For `app` and `window`, the app, a `str`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        app: Option<Expr>,
+        /// For `window`, text the title must contain, case-insensitive; `null` for any.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        title: Option<Expr>,
+        /// Where the `list[Window]`, or the `Window | None`, is kept.
         dest: Slot,
-        /// The value kept.
-        value: Operand,
+    },
+    /// Evaluate a value and keep it in a target.
+    Assign {
+        /// Where the value goes.
+        target: Target,
+        /// The value, evaluated before the target's own expressions.
+        value: Expr,
+    },
+    /// Evaluate a value for what it does, as `items.append(x)`, and drop it.
+    Eval {
+        /// The value.
+        value: Expr,
+    },
+    /// Write a line to the run's trace and log: the values shown as Python's `str()` shows them,
+    /// joined by the separator. Never sent to the agent.
+    Print {
+        /// The values, evaluated in order.
+        #[serde(rename = "values")]
+        list_values: Vec<Expr>,
+        /// The separator, a `str` or `None`, evaluated after the values; `null` for `" "`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        sep: Option<Expr>,
     },
     /// Go on at another instruction.
     Jump {
         /// The instruction to go on at.
         target: InstructionId,
     },
-    /// Go on at one of two instructions, by whether a test holds.
+    /// Go on at one of two instructions, by the truth of a value.
     Branch {
-        /// The test.
-        test: Test,
-        /// Where to go on when it holds.
+        /// The value tested, by Python's truth.
+        test: Expr,
+        /// Where to go on when it is true.
         then: InstructionId,
-        /// Where to go on when it does not.
+        /// Where to go on when it is not.
         #[serde(rename = "else")]
         otherwise: InstructionId,
     },
-    /// Begin walking a list: keep a cursor over it. Fails the frame when the value is not a list.
+    /// Begin walking an iterable: keep a cursor over it in a slot. A value that is not iterable
+    /// raises `TypeError`.
     IterStart {
         /// The slot the cursor is kept in.
         dest: Slot,
-        /// The list walked.
-        list: Operand,
+        /// What is walked: a `list`, `tuple`, `str`, `dict` (its keys) or `range`.
+        iterable: Expr,
     },
-    /// Take a walk's next item, or go on at `done` when there is none: a `for` loop's head.
+    /// Take a walk's next item into a target, or go on at `done` when there is none: a `for`
+    /// loop's head.
     IterNext {
         /// The slot holding the cursor.
         iter: Slot,
-        /// The slot the item is kept in.
-        item: Slot,
-        /// Where to go on when the list is walked.
+        /// Where the item goes.
+        item: Target,
+        /// Where to go on when the walk is over.
         done: InstructionId,
     },
     /// Begin counting a `while` loop's rounds: keep zero in the counter.
@@ -119,57 +165,63 @@ pub enum Op {
         /// Where to go on when the rounds are used up.
         done: InstructionId,
     },
-    /// Run a task in a new frame, its parameters given the arguments, then come back to the next
-    /// instruction with the frame's `error` set to the task's and, when `dest` is named, the value
-    /// the task returned in it.
+    /// Run a task in a new frame, its parameters given copies of the arguments, then come back to
+    /// the next instruction with a copy of the value it returned in `dest`. A task that ends failed
+    /// raises its failure here.
     Call {
         /// The task run.
         function: FunctionId,
-        /// The arguments, one per parameter of the task, read before it starts.
+        /// The arguments, one per parameter of the task, in order, defaults filled in by the
+        /// compiler.
         #[serde(rename = "args")]
-        list_args: Vec<Operand>,
+        list_args: Vec<Expr>,
         /// Where the returned value is kept; `null` when the program does not take it.
         dest: Option<Slot>,
     },
-    /// Start a task beside this one, as a job in a subagent, its parameters given the arguments, and
-    /// go on at once.
+    /// Start a task beside this one, as a job in a subagent, its parameters given copies of the
+    /// arguments, and go on at once.
     Spawn {
         /// The task started.
         function: FunctionId,
-        /// The arguments, one per parameter of the task, read before it starts.
+        /// The arguments, one per parameter of the task, in order.
         #[serde(rename = "args")]
-        list_args: Vec<Operand>,
-        /// Where the job is kept, when the program names it.
+        list_args: Vec<Expr>,
+        /// Where the `Job` is kept, when the program names it.
         dest: Option<Slot>,
     },
-    /// Yield until jobs are done.
+    /// Yield until jobs have ended.
     Wait {
-        /// The slots holding the jobs; `null` for every job the frame started.
-        jobs: Option<Vec<Slot>>,
+        /// The jobs, each a value that is a `Job`; `null` for every job the frame started.
+        jobs: Option<Vec<Expr>>,
     },
-    /// End the frame as running out would, with a result a `wait` reads.
+    /// End the frame as running out would, with a result.
     Return {
-        /// The result; `null` for none.
-        value: Option<Operand>,
+        /// The result; `null` for `None`.
+        value: Option<Expr>,
     },
     /// Record a warning in the trace and show it to the user; the run carries on, with no turn of
     /// the agent's.
     Warn {
-        /// The warning, filled in as the instruction runs.
-        text: Template,
+        /// The warning, a value shown as text.
+        text: Expr,
     },
-    /// End the frame as failed.
-    Fail {
-        /// Why, filled in as the instruction runs; it becomes the frame's `error`.
-        reason: Template,
+    /// Raise a failure at this instruction: the frame's try regions are searched, then its caller's.
+    Raise {
+        /// The failure, a value that is a `Failure`; anything else raises `TypeError`.
+        value: Expr,
+        /// The failure it is raised from, kept as its cause; `null` for none.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        cause: Option<Expr>,
     },
     /// The end of a frame's body: end it as running out does.
     End,
-    /// Keep a defer region to run as the frame ends, with the values of the slots it reads.
+    /// Keep a defer region to run as the frame ends, with copies of the values of the slots it
+    /// captures.
     Defer {
         /// The region kept.
         region: RegionId,
-        /// The slots whose values are kept with it and put back as it runs.
+        /// The slots whose values are copied now and put back as the region runs; empty for a
+        /// block defer, which reads the frame's slots as they are when it runs.
         capture: Vec<Slot>,
     },
     /// The end of a defer region: go on with the frame's ending.
@@ -178,75 +230,35 @@ pub enum Op {
     Decline,
 }
 
-/// What answer a question takes.
+/// What answer a question takes, and so the type of the answer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AskForm {
-    /// Yes or no.
+    /// Yes or no, a `bool`, the reason kept in the trace.
     Yes,
-    /// A list of text.
+    /// A `list[str]`.
     List,
-    /// One text.
+    /// A `str`.
     Text,
+    /// One of the options, a `str`; an answer that is none of them is asked again.
+    Choice,
+    /// A `Window | None`: the window the agent picks, `None` when none fits.
+    Window,
+    /// A `list[Window]`: the windows the agent picks.
+    Windows,
 }
 
-/// A value an instruction reads.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "snake_case")]
-pub enum Operand {
-    /// Text, filled in as it is read.
-    Text {
-        /// The text.
-        text: Template,
-    },
-    /// A list of text, each item filled in as it is read.
-    List {
-        /// The items.
-        #[serde(rename = "items")]
-        list_items: Vec<Template>,
-    },
-    /// The value in a slot, or one of its fields.
-    Slot {
-        /// The slot.
-        slot: Slot,
-        /// The field read, if one is.
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        field: Option<Field>,
-    },
-    /// A global of the program.
-    Global {
-        /// The global.
-        global: GlobalId,
-    },
-    /// The frame's `error`: empty until a task it ran fails, or, in a defer, why the frame ended.
-    Error,
-    /// What set the handler off: the path edited, relative to the project, the command run, or the
-    /// prompt; empty for `start` and `idle`. Read only in a handler's function.
-    Subject,
-    /// The run's prompt: the words it was started with, empty when it was started with none.
-    /// Read anywhere; only a runa-bin of version 3 or later holds it.
-    Prompt,
-    /// A fact about the agent the program runs in.
-    Agent {
-        /// The fact.
-        field: AgentField,
-    },
-}
-
-/// A field of a command result or a job.
+/// Which windows a `windows` instruction asks the window host for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum Field {
-    /// A command result's: whether it exited 0.
-    Ok,
-    /// A command result's: what it printed.
-    Out,
-    /// A command result's: its exit status, as text.
-    Code,
-    /// A job's: the value its task returned, or the subagent's last reply when it returned none.
-    Result,
-    /// A job's: why it failed, empty when it did not.
-    Error,
+pub enum WindowQuery {
+    /// `GetWindows(app)`: the app's windows, front to back, a `list[Window]`.
+    App,
+    /// `GetWindow(app, title=…)`: the frontmost window of the app whose title contains the text,
+    /// a `Window | None`.
+    Window,
+    /// `StageWindows()`: the windows RollRook's stage manages, in stage order, a `list[Window]`.
+    Stage,
 }
 
 /// A fact about the agent, read by `agent.<field>`.
@@ -257,61 +269,6 @@ pub enum AgentField {
     Model,
     /// The harness the agent runs in: `claude` or `codex`.
     Harness,
-}
-
-/// Text with references filled in as it is read.
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
-#[serde(transparent)]
-pub struct Template {
-    /// The pieces, in order.
-    pub list_parts: Vec<Part>,
-}
-
-/// A piece of a template.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Part {
-    /// Text kept as written.
-    Text(String),
-    /// A value, shown as text.
-    Ref(Operand),
-}
-
-/// A test a branch makes, which never needs the agent.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "test", rename_all = "snake_case")]
-pub enum Test {
-    /// The value is a yes, a command that exited 0, or text, a list or a job's result that is not empty.
-    Truthy {
-        /// The value tested.
-        value: Operand,
-    },
-    /// The value is text or a list that is empty.
-    Empty {
-        /// The value tested.
-        value: Operand,
-    },
-    /// The value's text is the text.
-    Equals {
-        /// The value tested.
-        value: Operand,
-        /// The text it is compared with.
-        text: Template,
-    },
-    /// The value's text is not the text.
-    NotEquals {
-        /// The value tested.
-        value: Operand,
-        /// The text it is compared with.
-        text: Template,
-    },
-    /// The value's text, or one of its items, contains the text.
-    Contains {
-        /// The value tested.
-        value: Operand,
-        /// The text looked for.
-        text: Template,
-    },
 }
 
 impl Op {
@@ -350,7 +307,7 @@ impl Op {
             Op::Jump { .. }
                 | Op::Branch { .. }
                 | Op::Return { .. }
-                | Op::Fail { .. }
+                | Op::Raise { .. }
                 | Op::End
                 | Op::DeferEnd
                 | Op::Decline
@@ -362,175 +319,91 @@ impl Op {
         matches!(self, Op::Do { .. } | Op::Ask { .. } | Op::Wait { .. })
     }
 
+    /// The expressions this instruction evaluates, in the order it evaluates them.
+    pub fn exprs(&self) -> Vec<&Expr> {
+        match self {
+            Op::Do { text, on } => std::iter::once(text).chain(on.iter()).collect(),
+            Op::Ask {
+                question,
+                options,
+                among,
+                on,
+                ..
+            } => std::iter::once(question)
+                .chain(options.iter())
+                .chain(among.iter())
+                .chain(on.iter())
+                .collect(),
+            Op::Sh { command, .. } => vec![command],
+            Op::Windows { app, title, .. } => app.iter().chain(title.iter()).collect(),
+            Op::Assign { value, .. } | Op::Eval { value } | Op::Branch { test: value, .. } => {
+                vec![value]
+            }
+            Op::Print { list_values, sep } => list_values.iter().chain(sep.iter()).collect(),
+            Op::IterStart { iterable, .. } => vec![iterable],
+            Op::Call { list_args, .. } | Op::Spawn { list_args, .. } => list_args.iter().collect(),
+            Op::Wait { jobs } => jobs.iter().flatten().collect(),
+            Op::Return { value } => value.iter().collect(),
+            Op::Warn { text } => vec![text],
+            Op::Raise { value, cause } => std::iter::once(value).chain(cause.iter()).collect(),
+            Op::Jump { .. }
+            | Op::IterNext { .. }
+            | Op::RoundStart { .. }
+            | Op::Round { .. }
+            | Op::End
+            | Op::Defer { .. }
+            | Op::DeferEnd
+            | Op::Decline => Vec::new(),
+        }
+    }
+
+    /// The targets this instruction writes through, besides its `dest`.
+    fn written_targets(&self) -> Vec<&Target> {
+        match self {
+            Op::Assign { target, .. } => vec![target],
+            Op::IterNext { item, .. } => vec![item],
+            _ => Vec::new(),
+        }
+    }
+
     /// The slots this instruction reads or writes.
     pub fn slots(&self) -> Vec<Slot> {
         let mut list_slots = Vec::new();
+        for expr in self.exprs() {
+            expr.collect_slots(&mut list_slots);
+        }
+        for target in self.written_targets() {
+            target.collect_slots(&mut list_slots);
+        }
         match self {
-            Op::Do { text } => text.collect_slots(&mut list_slots),
-            Op::Ask { question, dest, .. } => {
-                question.collect_slots(&mut list_slots);
-                list_slots.push(*dest);
-            }
-            Op::Sh { command, dest } => {
-                command.collect_slots(&mut list_slots);
-                list_slots.push(*dest);
-            }
-            Op::Let { dest, value } => {
-                value.collect_slots(&mut list_slots);
-                list_slots.push(*dest);
-            }
-            Op::Branch { test, .. } => test.collect_slots(&mut list_slots),
-            Op::IterStart { dest, list } => {
-                list.collect_slots(&mut list_slots);
-                list_slots.push(*dest);
-            }
-            Op::IterNext { iter, item, .. } => list_slots.extend([*iter, *item]),
+            Op::Ask { dest, .. }
+            | Op::Sh { dest, .. }
+            | Op::Windows { dest, .. }
+            | Op::IterStart { dest, .. } => list_slots.push(*dest),
+            Op::IterNext { iter, .. } => list_slots.push(*iter),
             Op::RoundStart { counter } | Op::Round { counter, .. } => list_slots.push(*counter),
-            Op::Call {
-                list_args, dest, ..
-            }
-            | Op::Spawn {
-                list_args, dest, ..
-            } => {
-                for arg in list_args {
-                    arg.collect_slots(&mut list_slots);
-                }
+            Op::Call { dest, .. } | Op::Spawn { dest, .. } => {
                 list_slots.extend(dest.iter().copied());
             }
-            Op::Wait { jobs } => list_slots.extend(jobs.iter().flatten().copied()),
-            Op::Return { value } => {
-                if let Some(value) = value {
-                    value.collect_slots(&mut list_slots);
-                }
-            }
-            Op::Fail { reason } => reason.collect_slots(&mut list_slots),
             Op::Defer { capture, .. } => list_slots.extend(capture.iter().copied()),
-            Op::Warn { text } => text.collect_slots(&mut list_slots),
-            Op::Jump { .. } | Op::End | Op::DeferEnd | Op::Decline => {}
+            _ => {}
         }
         list_slots
     }
 
     /// Whether this instruction reads the run's prompt.
     pub fn reads_prompt(&self) -> bool {
-        match self {
-            Op::Do { text } | Op::Warn { text } | Op::Fail { reason: text } => text.reads_prompt(),
-            Op::Ask { question, .. } => question.reads_prompt(),
-            Op::Sh { command, .. } => command.reads_prompt(),
-            Op::Let { value, .. } | Op::IterStart { list: value, .. } => value.reads_prompt(),
-            Op::Branch { test, .. } => test.reads_prompt(),
-            Op::Call { list_args, .. } | Op::Spawn { list_args, .. } => {
-                list_args.iter().any(Operand::reads_prompt)
-            }
-            Op::Return { value } => value.as_ref().is_some_and(Operand::reads_prompt),
-            _ => false,
-        }
-    }
-}
-
-impl Operand {
-    /// Whether this operand reads the run's prompt, itself or in a template it fills.
-    pub fn reads_prompt(&self) -> bool {
-        match self {
-            Operand::Prompt => true,
-            Operand::Text { text } => text.reads_prompt(),
-            Operand::List { list_items } => list_items.iter().any(Template::reads_prompt),
-            _ => false,
-        }
+        self.exprs().into_iter().any(Expr::reads_prompt)
+            || self.written_targets().into_iter().any(Target::reads_prompt)
     }
 
-    /// Add the slots this operand reads to a list.
-    pub fn collect_slots(&self, list_slots: &mut Vec<Slot>) {
-        match self {
-            Operand::Text { text } => text.collect_slots(list_slots),
-            Operand::List { list_items } => {
-                for item in list_items {
-                    item.collect_slots(list_slots);
-                }
-            }
-            Operand::Slot { slot, .. } => list_slots.push(*slot),
-            Operand::Global { .. }
-            | Operand::Error
-            | Operand::Subject
-            | Operand::Prompt
-            | Operand::Agent { .. } => {}
-        }
-    }
-
-    /// The globals this operand reads.
+    /// The globals this instruction reads.
     pub fn collect_globals(&self, list_globals: &mut Vec<GlobalId>) {
-        match self {
-            Operand::Text { text } => text.collect_globals(list_globals),
-            Operand::List { list_items } => {
-                for item in list_items {
-                    item.collect_globals(list_globals);
-                }
-            }
-            Operand::Global { global } => list_globals.push(*global),
-            Operand::Slot { .. }
-            | Operand::Error
-            | Operand::Subject
-            | Operand::Prompt
-            | Operand::Agent { .. } => {}
+        for expr in self.exprs() {
+            expr.collect_globals(list_globals);
         }
-    }
-}
-
-impl Template {
-    /// Whether one of the template's references reads the run's prompt.
-    pub fn reads_prompt(&self) -> bool {
-        self.list_parts
-            .iter()
-            .any(|part| matches!(part, Part::Ref(operand) if operand.reads_prompt()))
-    }
-
-    /// A template of plain text, with no references.
-    pub fn plain(text: &str) -> Template {
-        Template {
-            list_parts: vec![Part::Text(text.to_string())],
-        }
-    }
-
-    /// Add the slots the template's references read to a list.
-    pub fn collect_slots(&self, list_slots: &mut Vec<Slot>) {
-        for part in &self.list_parts {
-            if let Part::Ref(operand) = part {
-                operand.collect_slots(list_slots);
-            }
-        }
-    }
-
-    /// Add the globals the template's references read to a list.
-    pub fn collect_globals(&self, list_globals: &mut Vec<GlobalId>) {
-        for part in &self.list_parts {
-            if let Part::Ref(operand) = part {
-                operand.collect_globals(list_globals);
-            }
-        }
-    }
-}
-
-impl Test {
-    /// Whether the test reads the run's prompt.
-    pub fn reads_prompt(&self) -> bool {
-        match self {
-            Test::Truthy { value } | Test::Empty { value } => value.reads_prompt(),
-            Test::Equals { value, text }
-            | Test::NotEquals { value, text }
-            | Test::Contains { value, text } => value.reads_prompt() || text.reads_prompt(),
-        }
-    }
-
-    /// Add the slots the test reads to a list.
-    pub fn collect_slots(&self, list_slots: &mut Vec<Slot>) {
-        match self {
-            Test::Truthy { value } | Test::Empty { value } => value.collect_slots(list_slots),
-            Test::Equals { value, text }
-            | Test::NotEquals { value, text }
-            | Test::Contains { value, text } => {
-                value.collect_slots(list_slots);
-                text.collect_slots(list_slots);
-            }
+        for target in self.written_targets() {
+            target.visit_exprs(&mut |expr| expr.collect_globals(list_globals));
         }
     }
 }

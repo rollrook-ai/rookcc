@@ -1,16 +1,23 @@
-//! Scope like Go: globals read everywhere, locals per task, values passed as parameters and
-//! returned through run and async run.
+//! Python's scope: globals read everywhere, a name assigned in a task its local for the whole task,
+//! values passed as parameters, by position or by name, with defaults, and returned by calls and
+//! jobs.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod common;
 
 use common::{assert_accepted, assert_refused};
-use runa_bin::{Op, Operand, RunaBin};
+use runa_bin::{Constant, Expr, FormatPart, Op, RunaBin};
 use runa_cc::compiler::Compiler;
 use runa_cc::source::SourceFile;
 
-fn build(source: &str) -> RunaBin {
-    let build = Compiler::build(&SourceFile::new(None, source));
+const HEADER: &str = "from runa import Async, Do, OnEdit, Rule, Sh, Start, Wait\n";
+
+fn program(body: &str) -> String {
+    format!("{HEADER}{body}")
+}
+
+fn build(body: &str) -> RunaBin {
+    let build = Compiler::build(&SourceFile::new(None, program(body)));
     assert!(
         !build.analysis.has_errors(),
         "{:#?}",
@@ -19,41 +26,60 @@ fn build(source: &str) -> RunaBin {
     build.runa_bin.unwrap()
 }
 
+fn first_field(text: &Expr) -> &Expr {
+    let Expr::Format { list_parts } = text else {
+        panic!("{text:?}")
+    };
+    list_parts
+        .iter()
+        .find_map(|part| match part {
+            FormatPart::Field(field) => Some(&field.value),
+            FormatPart::Text(_) => None,
+        })
+        .unwrap()
+}
+
 #[test]
-fn a_global_is_read_from_every_task_and_handler_and_a_local_may_shadow_it() {
-    assert_accepted(
-        "let repo = \"web\"\non idle\n  do \"{repo}\"\ntask a\n  do \"{repo}\"\n  let repo = \"api\"\n  do \"{repo}\"\n",
-    );
-    let runa_bin = build("let repo = \"web\"\ntask a\n  let repo = \"api\"\n  do \"{repo}\"\n");
-    let Op::Do { text } = &runa_bin.list_functions[0].list_instructions[1].op else {
+fn a_global_is_read_from_every_task_and_handler_and_a_local_may_hide_it() {
+    assert_accepted(&program(
+        "REPO = \"web\"\n\n@OnEdit(\"**\")\ndef edited():\n    Do(f\"{REPO}\")\n\ndef a():\n    Do(f\"{REPO}\")\n",
+    ));
+    let runa_bin = build("REPO = \"web\"\n\ndef a():\n    REPO = \"api\"\n    Do(f\"{REPO}\")\n");
+    let Op::Do { text, .. } = &runa_bin.list_functions[0].list_instructions[1].op else {
         panic!()
     };
-    assert!(matches!(
-        text.list_parts[0],
-        runa_bin::Part::Ref(Operand::Slot { .. })
-    ));
+    assert!(matches!(first_field(text), Expr::Slot { .. }));
+    assert_refused(
+        &program("REPO = \"web\"\n\ndef a():\n    Do(f\"{REPO}\")\n    REPO = \"api\"\n"),
+        "RL0038",
+        5,
+        "REPO",
+    );
 }
 
 #[test]
 fn a_task_does_not_see_its_callers_locals() {
     assert_refused(
-        "task release\n  let version = \"2.4\"\n  run build\ntask build\n  do \"Build {version}.\"\n",
+        &program(
+            "def release():\n    version = \"2.4\"\n    build()\n\ndef build():\n    Do(f\"Build {version}.\")\n",
+        ),
         "RL0110",
-        5,
+        7,
         "version",
     );
 }
 
 #[test]
 fn parameters_are_locals_of_the_callee() {
-    assert_accepted(
-        "task release\n  let version = \"2.4\"\n  run build(version)\n  run deploy(\"prod\", version)\ntask build(version)\n  do \"Build {version}.\"\ntask deploy(env, version)\n  do \"Deploy {version} to {env}.\"\ntask noop()\n  do \"x\"\n",
-    );
+    assert_accepted(&program(
+        "def release():\n    version = \"2.4\"\n    build(version)\n    deploy(\"prod\", version=version)\n\ndef build(version):\n    Do(f\"Build {version}.\")\n\ndef deploy(env, version):\n    Do(f\"Deploy {version} to {env}.\")\n\ndef noop():\n    Do(\"x\")\n",
+    ));
     let runa_bin = build(
-        "task a\n  run b(\"x\", [\"1\", \"2\"])\ntask b(one, many)\n  for item in many\n    do \"{one} {item}\"\n",
+        "def a():\n    b(\"x\", [\"1\", \"2\"])\n\ndef b(one, many):\n    for item in many:\n        Do(f\"{one} {item}\")\n",
     );
     let callee = &runa_bin.list_functions[1];
     assert_eq!(callee.param_count, 2);
+    assert_eq!(callee.list_params[1].name, "many");
     let Op::Call {
         list_args, dest, ..
     } = &runa_bin.list_functions[0].list_instructions[0].op
@@ -69,115 +95,173 @@ fn parameters_are_locals_of_the_callee() {
 }
 
 #[test]
-fn a_call_gives_one_argument_per_parameter() {
+fn a_call_fills_in_keywords_and_defaults() {
+    let runa_bin = build(
+        "def a():\n    b(\"x\")\n    b(\"y\", times=3)\n\ndef b(text: str, times: int = 2):\n    Do(f\"{text} {times}\")\n",
+    );
+    let callee = &runa_bin.list_functions[1];
+    assert_eq!(
+        callee.list_params[1].default,
+        Some(Constant::Int { value: 2 })
+    );
+    assert_eq!(
+        callee.list_params[1].type_spec,
+        Some(runa_bin::TypeSpec::Int)
+    );
+    let Op::Call { list_args, .. } = &runa_bin.list_functions[0].list_instructions[0].op else {
+        panic!()
+    };
+    assert_eq!(
+        list_args[1],
+        Expr::Const {
+            value: Constant::Int { value: 2 }
+        }
+    );
+    let Op::Call { list_args, .. } = &runa_bin.list_functions[0].list_instructions[1].op else {
+        panic!()
+    };
+    assert_eq!(
+        list_args[1],
+        Expr::Const {
+            value: Constant::Int { value: 3 }
+        }
+    );
+}
+
+#[test]
+fn a_call_gives_every_parameter_a_value() {
     assert_refused(
-        "task a\n  run b\ntask b(version)\n  do \"{version}\"\n",
+        &program("def a():\n    b()\n\ndef b(version):\n    Do(f\"{version}\")\n"),
         "RL0119",
-        2,
-        "takes 1 argument, and this gives it 0",
+        3,
+        "not given version",
     );
     assert_refused(
-        "task a\n  run b(\"1\", \"2\")\ntask b(version)\n  do \"x\"\n",
+        &program("def a():\n    b(\"1\", \"2\")\n\ndef b(version):\n    Do(\"x\")\n"),
         "RL0119",
-        2,
-        "takes 1 argument",
+        3,
+        "takes 1 arguments",
     );
     assert_refused(
-        "task a\n  async run b(\"1\")\ntask b\n  do \"x\"\n",
+        &program("def a():\n    Async(b, \"1\")\n\ndef b():\n    Do(\"x\")\n"),
         "RL0119",
-        2,
+        3,
         "takes 0 arguments",
     );
     assert_refused(
-        "task a\n  let r = run b()\ntask b(x)\n  return x\n",
+        &program("def a():\n    b(nope=1)\n\ndef b(x=1):\n    Do(\"x\")\n"),
         "RL0119",
-        2,
-        "",
+        3,
+        "no parameter nope",
     );
     assert_refused(
-        "task b(x, x)\n  do \"y\"\n",
+        &program("def b(x, x):\n    Do(\"y\")\n"),
         "RL0121",
-        1,
-        "two parameters named x",
+        2,
+        "x is a parameter twice",
     );
-    assert_refused("task b(in)\n  do \"y\"\n", "RL0115", 1, "in");
+    assert_refused(&program("def b(len):\n    Do(\"y\")\n"), "RL0115", 2, "len");
+    assert_refused(
+        &program("def b(items=[]):\n    Do(\"y\")\n"),
+        "RL0033",
+        2,
+        "never a list",
+    );
 }
 
 #[test]
 fn start_names_a_task_whose_parameters_are_the_run_arguments() {
-    let source = "task release(version, notes)\n  do \"{version}\"\nstart release\n";
-    assert_accepted(source);
-    let runa_bin = build(source);
+    let body = "def release(version: str, notes=\"none\"):\n    Do(f\"{version} {notes}\")\n\nStart(release)\n";
+    assert_accepted(&program(body));
+    let runa_bin = build(body);
     let start = runa_bin.start.as_ref().expect("a start task");
-    assert_eq!(runa_bin.list_functions[start.function.0].param_count, 2);
-    let list_names: Vec<&str> = runa_bin
-        .source_map
-        .function(start.function)
-        .expect("a source map entry")
-        .list_locals
+    let function = &runa_bin.list_functions[start.function.0];
+    assert_eq!(function.param_count, 2);
+    let list_names: Vec<&str> = function
+        .list_params
         .iter()
-        .take(2)
-        .map(|local| local.name.as_str())
+        .map(|param| param.name.as_str())
         .collect();
     assert_eq!(list_names, ["version", "notes"]);
+    assert_eq!(function.list_params[1].default, Some(Constant::str("none")));
     assert!(RunaBin::from_json(&runa_bin.to_json().unwrap()).is_ok());
-    assert_accepted("task a()\n  do \"x\"\nstart a\n");
+    assert_accepted(&program("def a():\n    Do(\"x\")\n\nStart(a)\n"));
 }
 
 #[test]
-fn run_and_async_run_carry_the_value_returned() {
-    let source = "task ship\n  let notes = run notes(\"2.4\")\n  do \"{notes}\"\n  let job = async run tests(\"unit\")\n  wait job\n  do \"{job.result} {job.error}\"\ntask notes(version)\n  return \"notes for {version}\"\ntask tests(kind)\n  let out = sh \"make {kind}\"\n  return out\n";
-    let runa_bin = build(source);
+fn calls_and_jobs_carry_the_value_returned() {
+    let runa_bin = build(
+        "def ship():\n    notes = make_notes(\"2.4\")\n    Do(f\"{notes}\")\n    job = Async(tests, \"unit\")\n    Wait(job)\n    Do(f\"{job.result} {job.error}\")\n\ndef make_notes(version):\n    return f\"notes for {version}\"\n\ndef tests(kind):\n    out = Sh(f\"make {kind}\")\n    return out\n",
+    );
     let list_ops: Vec<&Op> = runa_bin.list_functions[0]
         .list_instructions
         .iter()
-        .map(|i| &i.op)
+        .map(|instruction| &instruction.op)
         .collect();
     assert!(matches!(list_ops[0], Op::Call { dest: Some(_), .. }));
-    assert!(matches!(list_ops[2], Op::Spawn { dest: Some(_), .. }));
+    assert!(
+        list_ops
+            .iter()
+            .any(|op| matches!(op, Op::Spawn { dest: Some(_), .. }))
+    );
+    let last = runa_bin.list_functions[2]
+        .list_instructions
+        .iter()
+        .rev()
+        .find(|instruction| matches!(instruction.op, Op::Return { .. }))
+        .unwrap();
     assert!(matches!(
-        &runa_bin.list_functions[2].list_instructions[1].op,
+        last.op,
         Op::Return {
-            value: Some(Operand::Slot { .. })
+            value: Some(Expr::Slot { .. })
         }
     ));
-    assert_accepted("task a\n  let r = run b\n  do \"{r.out}\"\ntask b\n  return sh \"ls\"\n");
+    assert_accepted(&program(
+        "def a():\n    r = b()\n    Do(r.out)\n\ndef b():\n    return Sh(\"ls\")\n",
+    ));
     assert_refused(
-        "task a\n  let r = run b\n  do \"{r.output}\"\ntask b\n  return \"x\"\n",
+        &program(
+            "def a() -> None:\n    r = b()\n    Do(r.output)\n\ndef b() -> str:\n    return \"x\"\n",
+        ),
         "RL0111",
-        3,
-        "no field output",
-    );
-    assert_refused(
-        "task a\n  for x in run b\n    return\ntask b\n  return \"x\"\n",
-        "RL0023",
-        2,
-        "only as the whole of a let",
+        4,
+        "has no output",
     );
 }
 
 #[test]
 fn a_handler_takes_no_parameters_and_reads_its_subject() {
-    let runa_bin = build("on edit \"src/**\"\n  do \"Review {subject}.\"\n");
-    let Op::Do { text } = &runa_bin.list_functions[0].list_instructions[0].op else {
+    let runa_bin = build("@OnEdit(\"src/**\")\ndef review():\n    Do(f\"Review {subject}.\")\n");
+    let Op::Do { text, .. } = &runa_bin.list_functions[0].list_instructions[0].op else {
         panic!()
     };
-    assert!(matches!(
-        text.list_parts[1],
-        runa_bin::Part::Ref(Operand::Subject)
-    ));
+    assert!(matches!(first_field(text), Expr::Subject));
     assert_refused(
-        "task a\n  do \"{subject}\"\n",
+        &program("def a():\n    Do(f\"{subject}\")\n"),
+        "RL0110",
+        3,
+        "only in a handler",
+    );
+    assert_refused(
+        &program("def a():\n    subject = \"x\"\n    Do(\"y\")\n"),
+        "RL0115",
+        3,
+        "subject",
+    );
+    assert_refused(
+        &program("@OnEdit(\"src/**\")\ndef review(path):\n    Do(\"x\")\n"),
+        "RL0033",
+        3,
+        "no parameters",
+    );
+}
+
+#[test]
+fn a_rule_reads_no_subject() {
+    assert_refused(
+        &program("Rule(f\"{subject}\")\n"),
         "RL0110",
         2,
         "only in a handler",
     );
-    assert_refused("rule \"{subject}\"\n", "RL0110", 1, "only in a handler");
-    assert_refused(
-        "task a\n  let subject = \"x\"\n  do \"y\"\n",
-        "RL0115",
-        2,
-        "subject",
-    );
-    assert_refused("on edit(path) \"src/**\"\n  do \"x\"\n", "RL0011", 1, "");
 }

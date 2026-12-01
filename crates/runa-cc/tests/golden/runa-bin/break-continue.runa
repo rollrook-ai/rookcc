@@ -1,7 +1,10 @@
-task review
-  for file in ask list "Which files changed?"
-    if file contains "vendor/"
-      continue
-    if file contains "migrations/"
-      break
-    do "Review {file}."
+from runa import AskList, Do
+
+
+def review() -> None:
+    for index, file in enumerate(AskList("Which files changed?"), start=1):
+        if file.startswith("vendor/"):
+            continue
+        if "migrations/" in file:
+            break
+        Do(f"Review {file} ({index}).")

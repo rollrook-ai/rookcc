@@ -1,47 +1,49 @@
-error[RL0110]: no variable or global named vrsion here
- --> names.runa:6:21
+error[RL0110]: nothing is named vrsion here
+ --> names.runa:9:25
   |
-6 |   do "Tag {repo} as {vrsion}."
-  |                     ^^^^^^^^ not set here
+9 |     Do(f"Tag {REPO} as {vrsion}.")
+  |                         ^^^^^^ not defined
   |
   = note: did you mean version?
 
-error[RL0111]: tests has no field output
- --> names.runa:7:32
-  |
-7 |   do "The tests printed {tests.output}."
-  |                                ^^^^^^
-  |
-  = note: a command result has the fields ok, out and code
-
-error[RL0112]: for walks a list, and this is a command result
- --> names.runa:8:15
-  |
-8 |   for file in tests
-  |               ^^^^^
-  |
-  = note: walk a list literal, a list global, or the answer to an ask list
-
-error[RL0113]: wait waits for a job, and tests is a command result
-  --> names.runa:10:8
+error[RL0111]: a ShResult has no output
+  --> names.runa:10:35
    |
-10 |   wait tests
-   |        ^^^^^
+10 |     Do(f"The tests printed {tests.output}.")
+   |                                   ^^^^^^
    |
-   = note: set the name with let name = async run <task>
+   = note: a ShResult has ok, out and code
 
-error[RL0105]: no such task seen here: chek
-  --> names.runa:11:7
+error[RL0112]: a ShResult cannot be walked
+  --> names.runa:11:17
    |
-11 |   run chek
-   |       ^^^^
+11 |     for file in tests:
+   |                 ^^^^^
+   |
+   = note: walk its lines: for line in result.out.splitlines()
+
+error[RL0113]: a ShResult is not a job
+  --> names.runa:13:10
+   |
+13 |     Wait(tests)
+   |          ^^^^^
+   |
+   = note: Wait takes the jobs Async gave; Wait() waits for every one
+
+error[RL0110]: nothing is named chek here
+  --> names.runa:14:5
+   |
+14 |     chek()
+   |     ^^^^ not defined
    |
    = note: did you mean check?
 
-error[RL0104]: no such task at the top level: releas
-  --> names.runa:16:7
+error[RL0104]: no top-level task named releas here
+  --> names.runa:21:7
    |
-16 | start releas
+21 | Start(releas)
    |       ^^^^^^
+   |
+   = note: Start names a task defined at the top level of this module
 
 error: names.runa refused: 6 errors

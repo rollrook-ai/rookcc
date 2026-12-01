@@ -2,10 +2,9 @@ use crate::compiler::{Analysis, Compiler};
 use crate::cookbook::Cookbook;
 use crate::diagnostic::{Diagnostic, Severity};
 use crate::modules::{ModuleId, Reach, Unit};
+use crate::names::BuiltinName;
 use crate::outline::{Outline, OutlineBuilder, OutlineFile, OutlineSkillFolder, OutlineStart};
-use crate::scope::{BuiltinName, Scopes};
 use crate::source::SourceFile;
-use crate::symbols::Symbols;
 use runa_bin::RunaBin;
 use serde::Serialize;
 use std::collections::BTreeMap;
@@ -120,8 +119,7 @@ impl Api {
     /// Check a program, giving its outline with the diagnostics, as `docs/outline.md` describes.
     pub fn outline_json(source: &SourceFile) -> String {
         let unit = Compiler::analyse_cookbook(&Cookbook::from_source(source), Reach::Program);
-        let mut list_unused = vec![Vec::new(); unit.list_modules.len()];
-        let symbols = Symbols::build(&unit, &unit.list_checked, &mut list_unused);
+        let symbols = Compiler::symbols(&unit, &unit.list_checked);
         let program = if unit.list_modules.is_empty() {
             Outline::empty()
         } else {
@@ -137,7 +135,7 @@ impl Api {
             warning_count: unit.list_diagnostics.len() - error_count,
             list_diagnostics: &unit.list_diagnostics,
             program,
-            list_builtins: &Scopes::<()>::SCOPE_BUILTINS,
+            list_builtins: &BuiltinName::BUILTIN_NAMES,
         };
         Self::to_json(&report, Outline::OUTLINE_FORMAT, Outline::OUTLINE_VERSION)
     }
@@ -159,8 +157,7 @@ impl Api {
     /// `docs/outline.md` describes.
     pub fn outline_cookbook(cookbook: &Cookbook) -> String {
         let unit = Compiler::analyse_cookbook(cookbook, Reach::Cookbook);
-        let mut list_unused = vec![Vec::new(); unit.list_modules.len()];
-        let symbols = Symbols::build(&unit, &unit.list_checked, &mut list_unused);
+        let symbols = Compiler::symbols(&unit, &unit.list_checked);
         let mut map_files = BTreeMap::new();
         let mut start = None;
         for id in &unit.list_checked {
@@ -201,7 +198,7 @@ impl Api {
             map_files,
             start,
             list_skills,
-            list_builtins: &Scopes::<()>::SCOPE_BUILTINS,
+            list_builtins: &BuiltinName::BUILTIN_NAMES,
         };
         Self::to_json(
             &report,

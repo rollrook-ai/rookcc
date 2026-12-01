@@ -1,5 +1,6 @@
 use crate::error::RunaBinError;
-use crate::instruction::{FunctionId, Instruction, InstructionId, Op, RegionId, Template};
+use crate::expr::{Constant, Expr, FailureKind, TypeSpec};
+use crate::instruction::{FunctionId, Instruction, InstructionId, Op, RegionId, Slot};
 use crate::source_map::{SourceMap, StatementInfo};
 use crate::span::Span;
 use serde::{Deserialize, Serialize};
@@ -9,9 +10,7 @@ use serde::{Deserialize, Serialize};
 pub struct RunaBin {
     /// Always `runa-bin`.
     pub format: String,
-    /// The format's version: [`RunaBin::RUNA_BIN_VERSION_2`], [`RunaBin::RUNA_BIN_VERSION_3`] for a
-    /// program that reads the run's prompt, or [`RunaBin::RUNA_BIN_VERSION`] for one whose modules
-    /// reference skills; this crate reads versions 1 to 4.
+    /// The format's version, [`RunaBin::RUNA_BIN_VERSION`], the only one this crate reads.
     pub version: u32,
     /// The compiler that wrote it, as `runa-cc <version>`.
     pub compiler: String,
@@ -19,7 +18,8 @@ pub struct RunaBin {
     /// into it.
     #[serde(rename = "sources")]
     pub list_sources: Vec<SourceInfo>,
-    /// The program's globals, set by `let` at the top level.
+    /// The program's globals: the constants its modules assign at their top level, evaluated by the
+    /// compiler.
     #[serde(rename = "globals")]
     pub list_globals: Vec<Global>,
     /// The program's standing rules, told to the agent once a session.
@@ -49,16 +49,15 @@ pub struct SourceInfo {
     pub length: usize,
     /// The source itself, for a debugger to show.
     pub text: String,
-    /// The skills the file references, by the name its text knows each by, in the order written;
-    /// empty before version 4.
+    /// The skills the file declares, by the global each is kept in, in the order written.
     #[serde(rename = "skills", default, skip_serializing_if = "Vec::is_empty")]
     pub list_skills: Vec<SkillLink>,
 }
 
-/// A skill a file references: the name its text knows it by, and its folder.
+/// A skill a file declares: the global it is kept in, and its folder.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SkillLink {
-    /// The name the file's text knows the skill by.
+    /// The global the skill is kept in, `design` of `design = Skill("./skills/frontend-design")`.
     pub alias: String,
     /// The skill's folder, a path from the cookbook root, after `@<dependency>/` for a
     /// dependency's.
@@ -68,41 +67,25 @@ pub struct SkillLink {
     pub name: String,
 }
 
-/// A global of the program.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+/// A global of the program: a constant of its module.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Global {
     /// Its name.
     pub name: String,
-    /// Its value.
-    pub value: GlobalValue,
+    /// Its value, as the compiler evaluated it.
+    pub value: Constant,
     /// The index in `sources` of the file it is written in.
     pub file: usize,
     /// Where it is written.
     pub span: Span,
 }
 
-/// The value of a global: fixed text, or a fixed list of text.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "snake_case")]
-pub enum GlobalValue {
-    /// Text.
-    Text {
-        /// The text.
-        text: String,
-    },
-    /// A list of text.
-    List {
-        /// The items.
-        #[serde(rename = "items")]
-        list_items: Vec<String>,
-    },
-}
-
 /// A standing rule.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Rule {
-    /// The rule, filled in from the globals of its module as it is told.
-    pub text: Template,
+    /// The rule's text, a value read from the globals of its module, `agent` and `prompt`, shown as
+    /// text each time the rule is told.
+    pub text: Expr,
     /// The index in `sources` of the file it is written in.
     pub file: usize,
     /// Where it is written.
@@ -121,16 +104,18 @@ pub struct Start {
 /// A handler: when its event happens, and its pattern matches, its function runs.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Handler {
+    /// The name of the handler's `def`, as the trace shows it.
+    pub name: String,
     /// The event.
     pub event: Event,
     /// The glob a path or a command must match, for `edit` and `command`; the text a prompt must
     /// contain, for `prompt`; `null` for none.
     pub pattern: Option<String>,
-    /// The handler's function, whose prologue tests the handler's condition.
+    /// The handler's function, whose prologue tests the handler's `when=`.
     pub function: FunctionId,
     /// The index in `sources` of the file it is written in.
     pub file: usize,
-    /// Where `on` is written.
+    /// Where its decorator is written.
     pub span: Span,
 }
 
@@ -158,7 +143,7 @@ pub struct Function {
     /// Whether it is a task or a handler.
     pub kind: FunctionKind,
     /// The task's name with the names of the tasks around it, joined by `.`, after its module's
-    /// name and a `.` when it is not of the entry; for a handler, `on`, its event and its pattern.
+    /// name and a `.` when it is not of the entry; for a handler, its `def`'s name, likewise.
     pub name: String,
     /// The module it is written in, as imports name it; empty for the entry module.
     pub module: String,
@@ -175,11 +160,21 @@ pub struct Function {
     pub list_rules: Vec<Rule>,
     /// How many parameters the task takes; a call puts its arguments in the first slots, in order.
     pub param_count: usize,
+    /// The task's parameters, in order: their names, annotated types and defaults.
+    #[serde(rename = "params")]
+    pub list_params: Vec<Param>,
+    /// The task's annotated return type; `null` when it is not annotated.
+    pub returns: Option<TypeSpec>,
+    /// The task's or handler's docstring; `null` for none.
+    pub doc: Option<String>,
     /// How many slots its frame holds.
     pub slot_count: usize,
     /// Its defer regions; a [`RegionId`] is an index into it.
     #[serde(rename = "regions")]
     pub list_regions: Vec<Region>,
+    /// Its try regions, innermost first: where a failure raised in the function goes on.
+    #[serde(rename = "try_regions")]
+    pub list_try_regions: Vec<TryRegion>,
     /// Its instructions; the frame begins at the first one.
     #[serde(rename = "instructions")]
     pub list_instructions: Vec<Instruction>,
@@ -206,25 +201,53 @@ pub struct Region {
     pub end: InstructionId,
 }
 
+/// A parameter of a task.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Param {
+    /// Its name.
+    pub name: String,
+    /// Its annotated type, which a value given it is checked against; `null` when not annotated.
+    #[serde(rename = "type")]
+    pub type_spec: Option<TypeSpec>,
+    /// Its default, which a run's launch may leave it at; `null` for none.
+    pub default: Option<Constant>,
+}
+
+/// A try region: the instructions `[start, end)` a `try` protects, and where a failure raised in
+/// them goes on. Regions are listed innermost first; a failure raised at an instruction goes to the
+/// first region holding it whose clauses match, and leaves the frame when none does.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TryRegion {
+    /// The first instruction protected.
+    pub start: InstructionId,
+    /// The instruction just past the last protected.
+    pub end: InstructionId,
+    /// The clauses, tried in order.
+    #[serde(rename = "clauses")]
+    pub list_clauses: Vec<Clause>,
+}
+
+/// A clause of a try region: the failures it catches, where it keeps the failure and where the run
+/// goes on.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Clause {
+    /// The kinds it catches, `Failure` catching every one; `null` for every failure, as a
+    /// `finally` does.
+    pub kinds: Option<Vec<FailureKind>>,
+    /// The slot the failure is kept in; `null` for none.
+    pub dest: Option<Slot>,
+    /// Where the run goes on.
+    pub target: InstructionId,
+}
+
 impl RunaBin {
     /// The value of `format`.
     pub const RUNA_BIN_FORMAT: &'static str = "runa-bin";
-    /// The newest version of the format, which this crate reads and writes for a program whose
-    /// modules reference skills: version 3 with each source's `skills`.
-    pub const RUNA_BIN_VERSION: u32 = 4;
-    /// The version with the operand `prompt`, which this crate writes for a program that reads the
-    /// run's prompt and references no skill.
-    pub const RUNA_BIN_VERSION_3: u32 = 3;
-    /// The version of many sources, which this crate writes for a program that does not read the
-    /// run's prompt, so a reader of version 2 still runs it.
-    pub const RUNA_BIN_VERSION_2: u32 = 2;
-    /// The first version, of one source, which this crate still reads.
-    pub const RUNA_BIN_VERSION_1: u32 = 1;
+    /// The version of the format this crate reads and writes: typed values, expressions, failures
+    /// that propagate and try regions.
+    pub const RUNA_BIN_VERSION: u32 = 5;
 
     /// Read a runa-bin from its JSON, checking its format, its version and that it holds together.
-    /// A version-1 runa-bin is read as version 2 of its one source: every file index 0, every
-    /// function of the entry module. Versions 2 to 4 read alike; only version 3 and later may read
-    /// the run's prompt, and only version 4 may reference skills.
     ///
     /// # Errors
     ///
@@ -240,75 +263,15 @@ impl RunaBin {
             });
         }
         let version = header.get("version").and_then(serde_json::Value::as_u64);
-        let header = match version {
-            Some(found)
-                if found == u64::from(RunaBin::RUNA_BIN_VERSION)
-                    || found == u64::from(RunaBin::RUNA_BIN_VERSION_3)
-                    || found == u64::from(RunaBin::RUNA_BIN_VERSION_2) =>
-            {
-                header
-            }
-            Some(found) if found == u64::from(RunaBin::RUNA_BIN_VERSION_1) => {
-                Self::from_version_1(header)
-            }
-            found => {
-                return Err(RunaBinError::Version {
-                    found: found.unwrap_or_default(),
-                    supported: RunaBin::RUNA_BIN_VERSION,
-                });
-            }
-        };
+        if version != Some(u64::from(RunaBin::RUNA_BIN_VERSION)) {
+            return Err(RunaBinError::Version {
+                found: version.unwrap_or_default(),
+                supported: RunaBin::RUNA_BIN_VERSION,
+            });
+        }
         let runa_bin: RunaBin = serde_json::from_value(header)?;
         runa_bin.validate()?;
         Ok(runa_bin)
-    }
-
-    /// A version-1 runa-bin's JSON in the shape of version 2: its `source` as the one entry of
-    /// `sources`, `file` 0 on every global, rule, handler and function, and `module` empty on every
-    /// function. What is not of version 1's shape is left for reading it to refuse.
-    fn from_version_1(mut header: serde_json::Value) -> serde_json::Value {
-        let Some(map_fields) = header.as_object_mut() else {
-            return header;
-        };
-        if let Some(source) = map_fields.remove("source") {
-            map_fields.insert(
-                "sources".to_string(),
-                serde_json::Value::Array(vec![source]),
-            );
-        }
-        map_fields.insert(
-            "version".to_string(),
-            serde_json::Value::from(RunaBin::RUNA_BIN_VERSION_2),
-        );
-        let in_file = |item: &mut serde_json::Value| {
-            if let Some(map_item) = item.as_object_mut() {
-                map_item.insert("file".to_string(), serde_json::Value::from(0));
-            }
-        };
-        for key in ["globals", "rules", "handlers"] {
-            if let Some(list_items) = map_fields.get_mut(key).and_then(|list| list.as_array_mut()) {
-                list_items.iter_mut().for_each(in_file);
-            }
-        }
-        if let Some(list_functions) = map_fields
-            .get_mut("functions")
-            .and_then(|list| list.as_array_mut())
-        {
-            for function in list_functions {
-                in_file(function);
-                let Some(map_function) = function.as_object_mut() else {
-                    continue;
-                };
-                map_function.insert("module".to_string(), serde_json::Value::from(""));
-                if let Some(list_rules) = map_function
-                    .get_mut("rules")
-                    .and_then(|list| list.as_array_mut())
-                {
-                    list_rules.iter_mut().for_each(in_file);
-                }
-            }
-        }
-        header
     }
 
     /// Whether any rule or instruction of the program reads the run's prompt.
@@ -332,25 +295,13 @@ impl RunaBin {
             .any(|source| !source.list_skills.is_empty())
     }
 
-    /// The skill a file of the program knows by a name, if it references one by that name.
+    /// The skill a file of the program keeps in a global of a name, if it declares one there.
     pub fn skill_of(&self, file: usize, alias: &str) -> Option<&SkillLink> {
         self.list_sources
             .get(file)?
             .list_skills
             .iter()
             .find(|skill| skill.alias == alias)
-    }
-
-    /// The oldest version that holds the program: 4 when a module references a skill, 3 when it reads
-    /// the run's prompt, else 2.
-    pub fn lowest_version(&self) -> u32 {
-        if self.references_skills() {
-            RunaBin::RUNA_BIN_VERSION
-        } else if self.reads_prompt() {
-            RunaBin::RUNA_BIN_VERSION_3
-        } else {
-            RunaBin::RUNA_BIN_VERSION_2
-        }
     }
 
     /// Write the runa-bin as indented JSON.
@@ -412,18 +363,6 @@ impl RunaBin {
     pub fn validate(&self) -> Result<(), RunaBinError> {
         if self.list_sources.is_empty() {
             return Err(RunaBinError::invalid("it has no source".to_string()));
-        }
-        if self.version < RunaBin::RUNA_BIN_VERSION && self.references_skills() {
-            return Err(RunaBinError::invalid(format!(
-                "it references skills, which version {} cannot hold",
-                self.version
-            )));
-        }
-        if self.version < RunaBin::RUNA_BIN_VERSION_3 && self.reads_prompt() {
-            return Err(RunaBinError::invalid(format!(
-                "it reads the run's prompt, which version {} cannot hold",
-                self.version
-            )));
         }
         let source_count = self.list_sources.len();
         let list_files = self
@@ -512,8 +451,12 @@ impl Function {
         parent: None,
         list_rules: Vec::new(),
         param_count: 0,
+        list_params: Vec::new(),
+        returns: None,
+        doc: None,
         slot_count: 0,
         list_regions: Vec::new(),
+        list_try_regions: Vec::new(),
         list_instructions: Vec::new(),
     };
 
@@ -524,7 +467,7 @@ impl Function {
 
     fn validate(&self, runa_bin: &RunaBin) -> Result<(), RunaBinError> {
         let count = self.list_instructions.len();
-        if self.param_count > self.slot_count {
+        if self.param_count > self.slot_count || self.param_count != self.list_params.len() {
             return Err(RunaBinError::invalid(format!(
                 "{}: its parameters do not fit its slots",
                 self.name
@@ -585,6 +528,17 @@ impl Function {
                     )));
                 }
                 _ => {}
+            }
+        }
+        for (index, region) in self.list_try_regions.iter().enumerate() {
+            let is_out = region.start.0 > region.end.0
+                || region.end.0 > count
+                || region.list_clauses.iter().any(|clause| {
+                    clause.target.0 >= count
+                        || clause.dest.is_some_and(|slot| slot.0 >= self.slot_count)
+                });
+            if is_out {
+                return Err(fault(format!("try region {index} is out of place")));
             }
         }
         for region in &self.list_regions {

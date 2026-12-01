@@ -1,4 +1,7 @@
-task release
-  defer do "Delete tmp-release."
-  do "Cut tmp-release and build it."
-  fail "the build broke"
+from runa import Defer, Do, Fail
+
+
+def release():
+    Defer(Do, "Delete tmp-release.")
+    Do("Cut tmp-release and build it.")
+    Fail("the build broke")

@@ -1,32 +1,49 @@
-rule "Keep commits small."
-let repo = "web"
-let envs = ["staging", "prod"]
+"""Release the web app."""
 
-on edit "*.sql" if ask "Is this a migration?"
-  warn "Migration touched: {subject}"
-  return
+from runa import Ask, AskText, Async, Defer, Do, Fail, Failure, MaxRounds, OnEdit, Rule, Sh, Start, Wait, Warn
 
-task build(version)
-  rule "Build from a clean tree."
-  let out = sh "make build VERSION={version}"
-  if not out.ok
-    fail "Build failed: {out.out}"
-  return out.out
+Rule("Keep commits small.")
+REPO = "web"
+ENVS = ["staging", "prod"]
 
-task release
-  let version = ask text "Which version?"
-  let artifact = run build(version)
-  for env in envs
-    let job = async run deploy(env, artifact)
-    wait job
-    if job.result == "rolled back"
-      warn "{env} rolled back"
-      break
-  while ask "Smoke tests still failing?" max 3
-    do "Fix the smoke tests on {agent.model}."
-  defer do "Post the release notes for {repo}."
-  task deploy(env, what)
-    do "Deploy {what} to {env}."
-    return "ok"
 
-start release
+@OnEdit("*.sql", when=Ask("Is this a migration?"))
+def migration_touched():
+    """Warn of a migration."""
+    Warn(f"Migration touched: {subject}")
+    return
+
+
+def build(version: str) -> str:
+    """Build one version."""
+    Rule("Build from a clean tree.")
+    out = Sh(f"make build VERSION={version}")
+    if not out.ok:
+        Fail(f"Build failed: {out.out}")
+    return out.out
+
+
+def release(version: str = "1.0") -> None:
+    def deploy(env: str, what: str) -> str:
+        Do(f"Deploy {what} to {env}.")
+        return "ok"
+
+    artifact = build(version)
+
+    for env in ENVS:
+        job = Async(deploy, env, artifact)
+        Wait(job)
+        if job.result == "rolled back":
+            Warn(f"{env} rolled back")
+            break
+    while MaxRounds(3) and Ask("Smoke tests still failing?"):
+        Do(f"Fix the smoke tests on {agent.model}.")
+    try:
+        notes = AskText("What changed?")
+    except Failure:
+        notes = ""
+    Defer(Do, f"Post the release notes for {REPO}: {notes}")
+    print(f"released {version}")
+
+
+Start(release)

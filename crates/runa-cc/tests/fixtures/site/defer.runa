@@ -1,5 +1,8 @@
-task release
-  defer do "Delete the branch tmp-release."
-  defer do "Tell the user the release is done."
-  do "Cut tmp-release and build it."
-  do "Tag the release."
+from runa import Defer, Do
+
+
+def release():
+    Defer(Do, "Delete the branch tmp-release.")
+    Defer(Do, "Tell the user the release is done.")
+    Do("Cut tmp-release and build it.")
+    Do("Tag the release.")

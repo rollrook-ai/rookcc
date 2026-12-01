@@ -18,13 +18,13 @@ fn sample() -> String {
     json!({
         "files": {
             "cookbook.toml": "[cookbook]\nname = \"demo\"\nversion = \"0.1.0\"\n",
-            "main.runa": "import optimize.diagnose as diag\nfrom deliver import ship\nfrom runa_authoring.edit import tidy\ntask main\n  run diag.check\n  run ship\n  run tidy\n  do \"{diag.threshold}\"\nstart main\n",
-            "optimize/diagnose.runa": "let threshold = \"0.8\"\ntask check\n  do \"check\"\n",
-            "deliver.runa": "task ship\n  do \"ship\"\n",
-            "stray.runa": "task t\n  do \"{nope}\"\n",
+            "main.runa": "from runa import Do, Start\nimport optimize.diagnose as diag\nfrom deliver import ship\nfrom runa_authoring.edit import tidy\n\ndef main():\n    diag.check()\n    ship()\n    tidy()\n    Do(f\"{diag.THRESHOLD}\")\n\nStart(main)\n",
+            "optimize/diagnose.runa": "from runa import Do\nTHRESHOLD = 0.8\n\ndef check():\n    Do(\"check\")\n",
+            "deliver.runa": "from runa import Do\ndef ship():\n    Do(\"ship\")\n",
+            "stray.runa": "from runa import Do\ndef t():\n    Do(f\"{nope}\")\n",
         },
         "dependencies": {
-            "runa-authoring": { "files": { "edit.runa": "task tidy\n  do \"tidy\"\n" } },
+            "runa-authoring": { "files": { "edit.runa": "from runa import Do\ndef tidy():\n    Do(\"tidy\")\n" } },
         },
     })
     .to_string()
@@ -48,7 +48,7 @@ fn build_cookbook_compiles_the_program_alone() {
     let report = report(&Api::build_cookbook_json(&sample()));
     assert_eq!(report["ok"], true, "{report:#}");
     let runa_bin = &report["runa_bin"];
-    assert_eq!(runa_bin["version"], 2);
+    assert_eq!(runa_bin["version"], 5);
     let list_names: Vec<&str> = runa_bin["sources"]
         .as_array()
         .unwrap()
@@ -73,19 +73,20 @@ fn build_cookbook_compiles_the_program_alone() {
 fn outline_cookbook_gives_each_file_with_its_module_and_imports() {
     let report = report(&Api::outline_cookbook_json(&sample()));
     assert_eq!(report["format"], "runa-cc-outline");
-    assert_eq!(report["version"], 2);
+    assert_eq!(report["version"], 4);
     assert_eq!(report["entry"], "main.runa");
     assert_eq!(report["start"]["task"], "main");
     let main = &report["files"]["main.runa"];
     assert_eq!(main["module"], "main");
-    assert_eq!(main["imports"][0]["module"], "optimize.diagnose");
-    assert_eq!(main["imports"][0]["as"], "diag");
-    assert_eq!(main["imports"][0]["names"], Value::Null);
-    assert_eq!(main["imports"][0]["relative"], 0);
-    assert_eq!(main["imports"][0]["resolved"], "optimize/diagnose.runa");
-    assert_eq!(main["imports"][1]["names"][0]["name"], "ship");
-    assert_eq!(main["imports"][1]["names"][0]["resolved"], "deliver.runa");
-    assert_eq!(main["imports"][2]["resolved"], "@runa-authoring/edit.runa");
+    assert_eq!(main["imports"][0]["module"], "runa");
+    assert_eq!(main["imports"][1]["module"], "optimize.diagnose");
+    assert_eq!(main["imports"][1]["as"], "diag");
+    assert_eq!(main["imports"][1]["names"], Value::Null);
+    assert_eq!(main["imports"][1]["relative"], 0);
+    assert_eq!(main["imports"][1]["resolved"], "optimize/diagnose.runa");
+    assert_eq!(main["imports"][2]["names"][0]["name"], "ship");
+    assert_eq!(main["imports"][2]["names"][0]["resolved"], "deliver.runa");
+    assert_eq!(main["imports"][3]["resolved"], "@runa-authoring/edit.runa");
     let call = &main["tasks"][0]["body"][0]["call"];
     assert_eq!(call["task"], "diag.check");
     assert_eq!(call["target"], json!(["check"]));
@@ -93,6 +94,10 @@ fn outline_cookbook_gives_each_file_with_its_module_and_imports() {
     assert_eq!(
         main["tasks"][0]["body"][3]["text"]["refs"][0]["name"],
         "diag"
+    );
+    assert_eq!(
+        main["tasks"][0]["body"][3]["text"]["refs"][0]["field"],
+        "THRESHOLD"
     );
     assert_eq!(report["files"]["stray.runa"]["module"], "stray");
     assert!(report["files"].get("@runa-authoring/edit.runa").is_some());
@@ -103,8 +108,8 @@ fn outline_cookbook_gives_each_file_with_its_module_and_imports() {
 fn a_relative_import_and_an_unresolved_one_outline_as_such() {
     let report = report(&Api::outline_cookbook_json(
         &json!({ "files": {
-            "main.runa": "from . import a\nimport nowhere\ntask main\n  run a.t\n  run nowhere.t\n",
-            "a.runa": "task t\n  do \"t\"\n",
+            "main.runa": "from . import a\nimport nowhere\n\ndef main():\n    a.t()\n    nowhere.t()\n",
+            "a.runa": "from runa import Do\ndef t():\n    Do(\"t\")\n",
         }})
         .to_string(),
     ));
@@ -138,14 +143,15 @@ fn a_cookbook_that_is_not_json_of_files_is_an_internal_error() {
 }
 
 #[test]
-fn the_single_source_outline_keeps_version_1() {
-    let source = runa_cc::source::SourceFile::new(None, "import a\ntask t\n  run a.x\n");
+fn the_single_source_outline_is_version_3_without_files() {
+    let source =
+        runa_cc::source::SourceFile::new(None, "def t():\n    u()\n\ndef u():\n    pass\n");
     let report = report(&Api::outline_json(&source));
-    assert_eq!(report["version"], 1);
+    assert_eq!(report["version"], 3);
     assert!(report.get("files").is_none());
     assert_eq!(
         report["program"]["tasks"][0]["body"][0]["call"]["task"],
-        "a.x"
+        "u"
     );
     assert!(
         report["program"]["tasks"][0]["body"][0]["call"]
@@ -203,15 +209,24 @@ fn a_directory_finds_its_dependencies_given_then_beside_then_at_home() {
             ),
             (
                 "cb/main.runa",
-                "import given.g\nimport beside.b\nimport at_home.h\ntask main\n  run given.g.t\n  run beside.b.t\n  run at_home.h.t\n",
+                "import given.g\nimport beside.b\nimport at_home.h\n\ndef main():\n    given.g.t()\n    beside.b.t()\n    at_home.h.t()\n",
             ),
-            ("cb/.cookbooks/beside/b.runa", "task t\n  do \"beside\"\n"),
+            (
+                "cb/.cookbooks/beside/b.runa",
+                "from runa import Do\ndef t():\n    Do(\"beside\")\n",
+            ),
             (
                 "cb/.cookbooks/given/g.runa",
-                "task t\n  do \"not this one\"\n  run x\n",
+                "from runa import Do\ndef t():\n    Do(\"not this one\")\n    x()\n",
             ),
-            ("elsewhere/given/g.runa", "task t\n  do \"given\"\n"),
-            ("home/at-home/h.runa", "task t\n  do \"home\"\n"),
+            (
+                "elsewhere/given/g.runa",
+                "from runa import Do\ndef t():\n    Do(\"given\")\n",
+            ),
+            (
+                "home/at-home/h.runa",
+                "from runa import Do\ndef t():\n    Do(\"home\")\n",
+            ),
         ],
     );
     let cookbook = Cookbook::from_directory(
@@ -259,13 +274,16 @@ fn a_lone_file_finds_its_imports_in_its_own_directory() {
         &[
             (
                 "flow/release-notes.runa",
-                "import helpers\nfrom tools.fmt import tidy\ntask main\n  run helpers.say\n  run tidy\n",
+                "import helpers\nfrom tools.fmt import tidy\n\ndef main():\n    helpers.say()\n    tidy()\n",
             ),
-            ("flow/helpers.runa", "task say\n  do \"hi\"\n"),
-            ("flow/unrelated.runa", "task broken\n  run nothing\n"),
+            (
+                "flow/helpers.runa",
+                "from runa import Do\ndef say():\n    Do(\"hi\")\n",
+            ),
+            ("flow/unrelated.runa", "def broken():\n    nothing()\n"),
             (
                 "flow/.cookbooks/tools/fmt.runa",
-                "task tidy\n  do \"tidy\"\n",
+                "from runa import Do\ndef tidy():\n    Do(\"tidy\")\n",
             ),
         ],
     );

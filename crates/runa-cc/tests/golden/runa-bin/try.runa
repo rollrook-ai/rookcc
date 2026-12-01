@@ -1,0 +1,27 @@
+from runa import AskText, Do, Failure, Warn
+
+
+def verify_all(lead_ids: list[str]) -> int:
+    added = 0
+    for lead_id in lead_ids:
+        try:
+            verdict = verify(lead_id)
+        except (KeyError, ValueError) as failure:
+            Warn(f"could not read {lead_id}: {failure}")
+            continue
+        except Failure as failure:
+            Warn(f"could not verify {lead_id}: {failure}")
+            raise
+        else:
+            Do(f"Add {lead_id} as a {verdict} event.")
+            added += 1
+        finally:
+            print(f"checked {lead_id}")
+    return added
+
+
+def verify(lead_id: str) -> str:
+    try:
+        return AskText(f"What kind is {lead_id}?").strip().lower()
+    finally:
+        print("asked")

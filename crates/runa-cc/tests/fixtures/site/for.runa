@@ -1,3 +1,6 @@
-task review
-  for branch in ["api", "web", "docs"]
-    do "Review the branch {branch}."
+from runa import Do
+
+
+def review():
+    for branch in ["api", "web", "docs"]:
+        Do(f"Review the branch {branch}.")

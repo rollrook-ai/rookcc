@@ -1,0 +1,1626 @@
+{
+  "format": "runa-bin",
+  "version": 5,
+  "compiler": "runa-cc 0.2.0",
+  "sources": [
+    {
+      "name": "values.runa",
+      "hash": "sha256:95825dc7d37a35cc395ce8a5eea5d2f14dfcc0c38daacf0c3773d8178733b895",
+      "length": 889,
+      "text": "from runa import Ask, AskChoice, AskList, Do, GetWindow, Sh\n\nKINDS = [\"solved\", \"improved bound\", \"competition\"]\nLIMITS = {kind: len(kind) for kind in KINDS}\n\n\ndef compute(scores: dict[str, int]) -> str:\n    names = sorted(scores)\n    best = max(scores.values(), default=0)\n    lines = [f\"{name}: {scores[name]:>4}\" for name in names if scores[name] > 0]\n    ratio = best / max(len(names), 1)\n    n = 0\n    while n < 3:\n        n += 1\n    kind = AskChoice(\"Which kind?\", KINDS)\n    window = GetWindow(\"Mail\", title=\"Inbox\")\n    if window is not None and Ask(\"Is the inbox empty?\", on=window):\n        Do(f\"Archive {len(lines)} lines at {ratio:.1%}, kind {kind!r}.\", on=[window])\n    picked = [item.strip() for item in AskList(\"Which?\") if item]\n    count = len(Sh(\"git ls-files\").out.splitlines()) + LIMITS[KINDS[0]]\n    return \"\\n\".join(lines) + f\" {picked[0] if picked else ''} {count}\"\n"
+    }
+  ],
+  "globals": [
+    {
+      "name": "KINDS",
+      "value": {
+        "type": "list",
+        "items": [
+          {
+            "type": "str",
+            "value": "solved"
+          },
+          {
+            "type": "str",
+            "value": "improved bound"
+          },
+          {
+            "type": "str",
+            "value": "competition"
+          }
+        ]
+      },
+      "file": 0,
+      "span": {
+        "start": {
+          "line": 3,
+          "column": 1,
+          "offset": 61
+        },
+        "end": {
+          "line": 3,
+          "column": 52,
+          "offset": 112
+        }
+      }
+    },
+    {
+      "name": "LIMITS",
+      "value": {
+        "type": "dict",
+        "entries": [
+          [
+            {
+              "type": "str",
+              "value": "solved"
+            },
+            {
+              "type": "int",
+              "value": 6
+            }
+          ],
+          [
+            {
+              "type": "str",
+              "value": "improved bound"
+            },
+            {
+              "type": "int",
+              "value": 14
+            }
+          ],
+          [
+            {
+              "type": "str",
+              "value": "competition"
+            },
+            {
+              "type": "int",
+              "value": 11
+            }
+          ]
+        ]
+      },
+      "file": 0,
+      "span": {
+        "start": {
+          "line": 4,
+          "column": 1,
+          "offset": 113
+        },
+        "end": {
+          "line": 4,
+          "column": 45,
+          "offset": 157
+        }
+      }
+    }
+  ],
+  "rules": [],
+  "start": null,
+  "handlers": [],
+  "functions": [
+    {
+      "id": 0,
+      "kind": "task",
+      "name": "compute",
+      "module": "",
+      "file": 0,
+      "path": [
+        "compute"
+      ],
+      "parent": null,
+      "rules": [],
+      "param_count": 1,
+      "params": [
+        {
+          "name": "scores",
+          "type": {
+            "type": "dict",
+            "key": {
+              "type": "str"
+            },
+            "value": {
+              "type": "int"
+            }
+          },
+          "default": null
+        }
+      ],
+      "returns": {
+        "type": "str"
+      },
+      "doc": null,
+      "slot_count": 19,
+      "regions": [],
+      "try_regions": [],
+      "instructions": [
+        {
+          "id": 0,
+          "op": "assign",
+          "target": {
+            "kind": "slot",
+            "slot": 6
+          },
+          "value": {
+            "kind": "call",
+            "function": "sorted",
+            "args": [
+              {
+                "kind": "slot",
+                "slot": 0
+              }
+            ]
+          }
+        },
+        {
+          "id": 1,
+          "op": "assign",
+          "target": {
+            "kind": "slot",
+            "slot": 1
+          },
+          "value": {
+            "kind": "call",
+            "function": "max",
+            "args": [
+              {
+                "kind": "method",
+                "receiver": {
+                  "kind": "slot",
+                  "slot": 0
+                },
+                "method": "values",
+                "args": []
+              }
+            ],
+            "kwargs": [
+              {
+                "name": "default",
+                "value": {
+                  "kind": "const",
+                  "value": {
+                    "type": "int",
+                    "value": 0
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": 2,
+          "op": "assign",
+          "target": {
+            "kind": "slot",
+            "slot": 4
+          },
+          "value": {
+            "kind": "list_comp",
+            "element": {
+              "kind": "format",
+              "parts": [
+                {
+                  "field": {
+                    "value": {
+                      "kind": "slot",
+                      "slot": 10
+                    }
+                  }
+                },
+                {
+                  "text": ": "
+                },
+                {
+                  "field": {
+                    "value": {
+                      "kind": "index",
+                      "value": {
+                        "kind": "slot",
+                        "slot": 0
+                      },
+                      "index": {
+                        "kind": "slot",
+                        "slot": 10
+                      }
+                    },
+                    "spec": [
+                      {
+                        "text": ">4"
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            "generators": [
+              {
+                "target": {
+                  "kind": "slot",
+                  "slot": 10
+                },
+                "iterable": {
+                  "kind": "slot",
+                  "slot": 6
+                },
+                "conditions": [
+                  {
+                    "kind": "compare",
+                    "left": {
+                      "kind": "index",
+                      "value": {
+                        "kind": "slot",
+                        "slot": 0
+                      },
+                      "index": {
+                        "kind": "slot",
+                        "slot": 10
+                      }
+                    },
+                    "comparisons": [
+                      {
+                        "op": "gt",
+                        "right": {
+                          "kind": "const",
+                          "value": {
+                            "type": "int",
+                            "value": 0
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": 3,
+          "op": "assign",
+          "target": {
+            "kind": "slot",
+            "slot": 8
+          },
+          "value": {
+            "kind": "binary",
+            "op": "div",
+            "left": {
+              "kind": "slot",
+              "slot": 1
+            },
+            "right": {
+              "kind": "call",
+              "function": "max",
+              "args": [
+                {
+                  "kind": "call",
+                  "function": "len",
+                  "args": [
+                    {
+                      "kind": "slot",
+                      "slot": 6
+                    }
+                  ]
+                },
+                {
+                  "kind": "const",
+                  "value": {
+                    "type": "int",
+                    "value": 1
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": 4,
+          "op": "assign",
+          "target": {
+            "kind": "slot",
+            "slot": 5
+          },
+          "value": {
+            "kind": "const",
+            "value": {
+              "type": "int",
+              "value": 0
+            }
+          }
+        },
+        {
+          "id": 5,
+          "op": "branch",
+          "test": {
+            "kind": "compare",
+            "left": {
+              "kind": "slot",
+              "slot": 5
+            },
+            "comparisons": [
+              {
+                "op": "lt",
+                "right": {
+                  "kind": "const",
+                  "value": {
+                    "type": "int",
+                    "value": 3
+                  }
+                }
+              }
+            ]
+          },
+          "then": 6,
+          "else": 8
+        },
+        {
+          "id": 6,
+          "op": "assign",
+          "target": {
+            "kind": "slot",
+            "slot": 5
+          },
+          "value": {
+            "kind": "binary",
+            "op": "add",
+            "left": {
+              "kind": "slot",
+              "slot": 5
+            },
+            "right": {
+              "kind": "const",
+              "value": {
+                "type": "int",
+                "value": 1
+              }
+            }
+          }
+        },
+        {
+          "id": 7,
+          "op": "jump",
+          "target": 5
+        },
+        {
+          "id": 8,
+          "op": "ask",
+          "form": "choice",
+          "question": {
+            "kind": "const",
+            "value": {
+              "type": "str",
+              "value": "Which kind?"
+            }
+          },
+          "options": {
+            "kind": "global",
+            "global": 0
+          },
+          "dest": 11
+        },
+        {
+          "id": 9,
+          "op": "assign",
+          "target": {
+            "kind": "slot",
+            "slot": 3
+          },
+          "value": {
+            "kind": "slot",
+            "slot": 11
+          }
+        },
+        {
+          "id": 10,
+          "op": "windows",
+          "query": "window",
+          "app": {
+            "kind": "const",
+            "value": {
+              "type": "str",
+              "value": "Mail"
+            }
+          },
+          "title": {
+            "kind": "const",
+            "value": {
+              "type": "str",
+              "value": "Inbox"
+            }
+          },
+          "dest": 12
+        },
+        {
+          "id": 11,
+          "op": "assign",
+          "target": {
+            "kind": "slot",
+            "slot": 9
+          },
+          "value": {
+            "kind": "slot",
+            "slot": 12
+          }
+        },
+        {
+          "id": 12,
+          "op": "branch",
+          "test": {
+            "kind": "compare",
+            "left": {
+              "kind": "slot",
+              "slot": 9
+            },
+            "comparisons": [
+              {
+                "op": "is_not",
+                "right": {
+                  "kind": "const",
+                  "value": {
+                    "type": "none"
+                  }
+                }
+              }
+            ]
+          },
+          "then": 13,
+          "else": 17
+        },
+        {
+          "id": 13,
+          "op": "ask",
+          "form": "yes",
+          "question": {
+            "kind": "const",
+            "value": {
+              "type": "str",
+              "value": "Is the inbox empty?"
+            }
+          },
+          "on": {
+            "kind": "slot",
+            "slot": 9
+          },
+          "dest": 13
+        },
+        {
+          "id": 14,
+          "op": "branch",
+          "test": {
+            "kind": "slot",
+            "slot": 13
+          },
+          "then": 15,
+          "else": 17
+        },
+        {
+          "id": 15,
+          "op": "do",
+          "text": {
+            "kind": "format",
+            "parts": [
+              {
+                "text": "Archive "
+              },
+              {
+                "field": {
+                  "value": {
+                    "kind": "call",
+                    "function": "len",
+                    "args": [
+                      {
+                        "kind": "slot",
+                        "slot": 4
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "text": " lines at "
+              },
+              {
+                "field": {
+                  "value": {
+                    "kind": "slot",
+                    "slot": 8
+                  },
+                  "spec": [
+                    {
+                      "text": ".1%"
+                    }
+                  ]
+                }
+              },
+              {
+                "text": ", kind "
+              },
+              {
+                "field": {
+                  "value": {
+                    "kind": "slot",
+                    "slot": 3
+                  },
+                  "conversion": "r"
+                }
+              },
+              {
+                "text": "."
+              }
+            ]
+          },
+          "on": {
+            "kind": "list",
+            "items": [
+              {
+                "kind": "slot",
+                "slot": 9
+              }
+            ]
+          }
+        },
+        {
+          "id": 16,
+          "op": "jump",
+          "target": 17
+        },
+        {
+          "id": 17,
+          "op": "assign",
+          "target": {
+            "kind": "slot",
+            "slot": 14
+          },
+          "value": {
+            "kind": "list",
+            "items": []
+          }
+        },
+        {
+          "id": 18,
+          "op": "ask",
+          "form": "list",
+          "question": {
+            "kind": "const",
+            "value": {
+              "type": "str",
+              "value": "Which?"
+            }
+          },
+          "dest": 16
+        },
+        {
+          "id": 19,
+          "op": "iter_start",
+          "dest": 15,
+          "iterable": {
+            "kind": "slot",
+            "slot": 16
+          }
+        },
+        {
+          "id": 20,
+          "op": "iter_next",
+          "iter": 15,
+          "item": {
+            "kind": "slot",
+            "slot": 17
+          },
+          "done": 24
+        },
+        {
+          "id": 21,
+          "op": "branch",
+          "test": {
+            "kind": "slot",
+            "slot": 17
+          },
+          "then": 22,
+          "else": 20
+        },
+        {
+          "id": 22,
+          "op": "eval",
+          "value": {
+            "kind": "method",
+            "receiver": {
+              "kind": "slot",
+              "slot": 14
+            },
+            "method": "append",
+            "args": [
+              {
+                "kind": "method",
+                "receiver": {
+                  "kind": "slot",
+                  "slot": 17
+                },
+                "method": "strip",
+                "args": []
+              }
+            ]
+          }
+        },
+        {
+          "id": 23,
+          "op": "jump",
+          "target": 20
+        },
+        {
+          "id": 24,
+          "op": "assign",
+          "target": {
+            "kind": "slot",
+            "slot": 7
+          },
+          "value": {
+            "kind": "slot",
+            "slot": 14
+          }
+        },
+        {
+          "id": 25,
+          "op": "sh",
+          "command": {
+            "kind": "const",
+            "value": {
+              "type": "str",
+              "value": "git ls-files"
+            }
+          },
+          "dest": 18
+        },
+        {
+          "id": 26,
+          "op": "assign",
+          "target": {
+            "kind": "slot",
+            "slot": 2
+          },
+          "value": {
+            "kind": "binary",
+            "op": "add",
+            "left": {
+              "kind": "call",
+              "function": "len",
+              "args": [
+                {
+                  "kind": "method",
+                  "receiver": {
+                    "kind": "field",
+                    "value": {
+                      "kind": "slot",
+                      "slot": 18
+                    },
+                    "field": "out"
+                  },
+                  "method": "splitlines",
+                  "args": []
+                }
+              ]
+            },
+            "right": {
+              "kind": "index",
+              "value": {
+                "kind": "global",
+                "global": 1
+              },
+              "index": {
+                "kind": "index",
+                "value": {
+                  "kind": "global",
+                  "global": 0
+                },
+                "index": {
+                  "kind": "const",
+                  "value": {
+                    "type": "int",
+                    "value": 0
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": 27,
+          "op": "return",
+          "value": {
+            "kind": "binary",
+            "op": "add",
+            "left": {
+              "kind": "method",
+              "receiver": {
+                "kind": "const",
+                "value": {
+                  "type": "str",
+                  "value": "\n"
+                }
+              },
+              "method": "join",
+              "args": [
+                {
+                  "kind": "slot",
+                  "slot": 4
+                }
+              ]
+            },
+            "right": {
+              "kind": "format",
+              "parts": [
+                {
+                  "text": " "
+                },
+                {
+                  "field": {
+                    "value": {
+                      "kind": "if",
+                      "test": {
+                        "kind": "slot",
+                        "slot": 7
+                      },
+                      "then": {
+                        "kind": "index",
+                        "value": {
+                          "kind": "slot",
+                          "slot": 7
+                        },
+                        "index": {
+                          "kind": "const",
+                          "value": {
+                            "type": "int",
+                            "value": 0
+                          }
+                        }
+                      },
+                      "else": {
+                        "kind": "const",
+                        "value": {
+                          "type": "str",
+                          "value": ""
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "text": " "
+                },
+                {
+                  "field": {
+                    "value": {
+                      "kind": "slot",
+                      "slot": 2
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": 28,
+          "op": "end"
+        }
+      ]
+    }
+  ],
+  "source_map": {
+    "functions": [
+      {
+        "function": 0,
+        "span": {
+          "start": {
+            "line": 7,
+            "column": 1,
+            "offset": 160
+          },
+          "end": {
+            "line": 21,
+            "column": 72,
+            "offset": 888
+          }
+        },
+        "statements": [
+          {
+            "id": 0,
+            "kind": "assign",
+            "span": {
+              "start": {
+                "line": 8,
+                "column": 5,
+                "offset": 208
+              },
+              "end": {
+                "line": 8,
+                "column": 27,
+                "offset": 230
+              }
+            },
+            "entries": [
+              0
+            ]
+          },
+          {
+            "id": 1,
+            "kind": "assign",
+            "span": {
+              "start": {
+                "line": 9,
+                "column": 5,
+                "offset": 235
+              },
+              "end": {
+                "line": 9,
+                "column": 43,
+                "offset": 273
+              }
+            },
+            "entries": [
+              1
+            ]
+          },
+          {
+            "id": 2,
+            "kind": "assign",
+            "span": {
+              "start": {
+                "line": 10,
+                "column": 5,
+                "offset": 278
+              },
+              "end": {
+                "line": 10,
+                "column": 81,
+                "offset": 354
+              }
+            },
+            "entries": [
+              2
+            ]
+          },
+          {
+            "id": 3,
+            "kind": "assign",
+            "span": {
+              "start": {
+                "line": 11,
+                "column": 5,
+                "offset": 359
+              },
+              "end": {
+                "line": 11,
+                "column": 38,
+                "offset": 392
+              }
+            },
+            "entries": [
+              3
+            ]
+          },
+          {
+            "id": 4,
+            "kind": "assign",
+            "span": {
+              "start": {
+                "line": 12,
+                "column": 5,
+                "offset": 397
+              },
+              "end": {
+                "line": 12,
+                "column": 10,
+                "offset": 402
+              }
+            },
+            "entries": [
+              4
+            ]
+          },
+          {
+            "id": 5,
+            "kind": "while",
+            "span": {
+              "start": {
+                "line": 13,
+                "column": 5,
+                "offset": 407
+              },
+              "end": {
+                "line": 13,
+                "column": 17,
+                "offset": 419
+              }
+            },
+            "entries": [
+              5,
+              5
+            ]
+          },
+          {
+            "id": 6,
+            "kind": "assign",
+            "span": {
+              "start": {
+                "line": 14,
+                "column": 9,
+                "offset": 428
+              },
+              "end": {
+                "line": 14,
+                "column": 15,
+                "offset": 434
+              }
+            },
+            "entries": [
+              6
+            ]
+          },
+          {
+            "id": 7,
+            "kind": "assign",
+            "span": {
+              "start": {
+                "line": 15,
+                "column": 5,
+                "offset": 439
+              },
+              "end": {
+                "line": 15,
+                "column": 43,
+                "offset": 477
+              }
+            },
+            "entries": [
+              8
+            ]
+          },
+          {
+            "id": 8,
+            "kind": "assign",
+            "span": {
+              "start": {
+                "line": 16,
+                "column": 5,
+                "offset": 482
+              },
+              "end": {
+                "line": 16,
+                "column": 46,
+                "offset": 523
+              }
+            },
+            "entries": [
+              10
+            ]
+          },
+          {
+            "id": 9,
+            "kind": "if",
+            "span": {
+              "start": {
+                "line": 17,
+                "column": 5,
+                "offset": 528
+              },
+              "end": {
+                "line": 17,
+                "column": 69,
+                "offset": 592
+              }
+            },
+            "entries": [
+              12
+            ]
+          },
+          {
+            "id": 10,
+            "kind": "do",
+            "span": {
+              "start": {
+                "line": 18,
+                "column": 9,
+                "offset": 601
+              },
+              "end": {
+                "line": 18,
+                "column": 86,
+                "offset": 678
+              }
+            },
+            "entries": [
+              15
+            ]
+          },
+          {
+            "id": 11,
+            "kind": "assign",
+            "span": {
+              "start": {
+                "line": 19,
+                "column": 5,
+                "offset": 683
+              },
+              "end": {
+                "line": 19,
+                "column": 66,
+                "offset": 744
+              }
+            },
+            "entries": [
+              17
+            ]
+          },
+          {
+            "id": 12,
+            "kind": "assign",
+            "span": {
+              "start": {
+                "line": 20,
+                "column": 5,
+                "offset": 749
+              },
+              "end": {
+                "line": 20,
+                "column": 72,
+                "offset": 816
+              }
+            },
+            "entries": [
+              25
+            ]
+          },
+          {
+            "id": 13,
+            "kind": "return",
+            "span": {
+              "start": {
+                "line": 21,
+                "column": 5,
+                "offset": 821
+              },
+              "end": {
+                "line": 21,
+                "column": 72,
+                "offset": 888
+              }
+            },
+            "entries": [
+              27
+            ]
+          },
+          {
+            "id": 14,
+            "kind": "end",
+            "span": {
+              "start": {
+                "line": 21,
+                "column": 72,
+                "offset": 888
+              },
+              "end": {
+                "line": 21,
+                "column": 72,
+                "offset": 888
+              }
+            },
+            "entries": [
+              28
+            ]
+          }
+        ],
+        "instructions": [
+          {
+            "span": {
+              "start": {
+                "line": 8,
+                "column": 5,
+                "offset": 208
+              },
+              "end": {
+                "line": 8,
+                "column": 27,
+                "offset": 230
+              }
+            },
+            "statement": 0
+          },
+          {
+            "span": {
+              "start": {
+                "line": 9,
+                "column": 5,
+                "offset": 235
+              },
+              "end": {
+                "line": 9,
+                "column": 43,
+                "offset": 273
+              }
+            },
+            "statement": 1
+          },
+          {
+            "span": {
+              "start": {
+                "line": 10,
+                "column": 5,
+                "offset": 278
+              },
+              "end": {
+                "line": 10,
+                "column": 81,
+                "offset": 354
+              }
+            },
+            "statement": 2
+          },
+          {
+            "span": {
+              "start": {
+                "line": 11,
+                "column": 5,
+                "offset": 359
+              },
+              "end": {
+                "line": 11,
+                "column": 38,
+                "offset": 392
+              }
+            },
+            "statement": 3
+          },
+          {
+            "span": {
+              "start": {
+                "line": 12,
+                "column": 5,
+                "offset": 397
+              },
+              "end": {
+                "line": 12,
+                "column": 10,
+                "offset": 402
+              }
+            },
+            "statement": 4
+          },
+          {
+            "span": {
+              "start": {
+                "line": 13,
+                "column": 5,
+                "offset": 407
+              },
+              "end": {
+                "line": 13,
+                "column": 17,
+                "offset": 419
+              }
+            },
+            "statement": 5
+          },
+          {
+            "span": {
+              "start": {
+                "line": 14,
+                "column": 9,
+                "offset": 428
+              },
+              "end": {
+                "line": 14,
+                "column": 15,
+                "offset": 434
+              }
+            },
+            "statement": 6
+          },
+          {
+            "span": {
+              "start": {
+                "line": 13,
+                "column": 5,
+                "offset": 407
+              },
+              "end": {
+                "line": 13,
+                "column": 17,
+                "offset": 419
+              }
+            },
+            "statement": 5
+          },
+          {
+            "span": {
+              "start": {
+                "line": 15,
+                "column": 12,
+                "offset": 446
+              },
+              "end": {
+                "line": 15,
+                "column": 43,
+                "offset": 477
+              }
+            },
+            "statement": 7
+          },
+          {
+            "span": {
+              "start": {
+                "line": 15,
+                "column": 5,
+                "offset": 439
+              },
+              "end": {
+                "line": 15,
+                "column": 43,
+                "offset": 477
+              }
+            },
+            "statement": 7
+          },
+          {
+            "span": {
+              "start": {
+                "line": 16,
+                "column": 14,
+                "offset": 491
+              },
+              "end": {
+                "line": 16,
+                "column": 46,
+                "offset": 523
+              }
+            },
+            "statement": 8
+          },
+          {
+            "span": {
+              "start": {
+                "line": 16,
+                "column": 5,
+                "offset": 482
+              },
+              "end": {
+                "line": 16,
+                "column": 46,
+                "offset": 523
+              }
+            },
+            "statement": 8
+          },
+          {
+            "span": {
+              "start": {
+                "line": 17,
+                "column": 5,
+                "offset": 528
+              },
+              "end": {
+                "line": 17,
+                "column": 69,
+                "offset": 592
+              }
+            },
+            "statement": 9
+          },
+          {
+            "span": {
+              "start": {
+                "line": 17,
+                "column": 31,
+                "offset": 554
+              },
+              "end": {
+                "line": 17,
+                "column": 68,
+                "offset": 591
+              }
+            },
+            "statement": 9
+          },
+          {
+            "span": {
+              "start": {
+                "line": 17,
+                "column": 5,
+                "offset": 528
+              },
+              "end": {
+                "line": 17,
+                "column": 69,
+                "offset": 592
+              }
+            },
+            "statement": 9
+          },
+          {
+            "span": {
+              "start": {
+                "line": 18,
+                "column": 9,
+                "offset": 601
+              },
+              "end": {
+                "line": 18,
+                "column": 86,
+                "offset": 678
+              }
+            },
+            "statement": 10
+          },
+          {
+            "span": {
+              "start": {
+                "line": 17,
+                "column": 5,
+                "offset": 528
+              },
+              "end": {
+                "line": 17,
+                "column": 69,
+                "offset": 592
+              }
+            },
+            "statement": 9
+          },
+          {
+            "span": {
+              "start": {
+                "line": 19,
+                "column": 5,
+                "offset": 683
+              },
+              "end": {
+                "line": 19,
+                "column": 66,
+                "offset": 744
+              }
+            },
+            "statement": 11
+          },
+          {
+            "span": {
+              "start": {
+                "line": 19,
+                "column": 40,
+                "offset": 718
+              },
+              "end": {
+                "line": 19,
+                "column": 57,
+                "offset": 735
+              }
+            },
+            "statement": 11
+          },
+          {
+            "span": {
+              "start": {
+                "line": 19,
+                "column": 5,
+                "offset": 683
+              },
+              "end": {
+                "line": 19,
+                "column": 66,
+                "offset": 744
+              }
+            },
+            "statement": 11
+          },
+          {
+            "span": {
+              "start": {
+                "line": 19,
+                "column": 5,
+                "offset": 683
+              },
+              "end": {
+                "line": 19,
+                "column": 66,
+                "offset": 744
+              }
+            },
+            "statement": 11
+          },
+          {
+            "span": {
+              "start": {
+                "line": 19,
+                "column": 5,
+                "offset": 683
+              },
+              "end": {
+                "line": 19,
+                "column": 66,
+                "offset": 744
+              }
+            },
+            "statement": 11
+          },
+          {
+            "span": {
+              "start": {
+                "line": 19,
+                "column": 5,
+                "offset": 683
+              },
+              "end": {
+                "line": 19,
+                "column": 66,
+                "offset": 744
+              }
+            },
+            "statement": 11
+          },
+          {
+            "span": {
+              "start": {
+                "line": 19,
+                "column": 5,
+                "offset": 683
+              },
+              "end": {
+                "line": 19,
+                "column": 66,
+                "offset": 744
+              }
+            },
+            "statement": 11
+          },
+          {
+            "span": {
+              "start": {
+                "line": 19,
+                "column": 5,
+                "offset": 683
+              },
+              "end": {
+                "line": 19,
+                "column": 66,
+                "offset": 744
+              }
+            },
+            "statement": 11
+          },
+          {
+            "span": {
+              "start": {
+                "line": 20,
+                "column": 17,
+                "offset": 761
+              },
+              "end": {
+                "line": 20,
+                "column": 35,
+                "offset": 779
+              }
+            },
+            "statement": 12
+          },
+          {
+            "span": {
+              "start": {
+                "line": 20,
+                "column": 5,
+                "offset": 749
+              },
+              "end": {
+                "line": 20,
+                "column": 72,
+                "offset": 816
+              }
+            },
+            "statement": 12
+          },
+          {
+            "span": {
+              "start": {
+                "line": 21,
+                "column": 5,
+                "offset": 821
+              },
+              "end": {
+                "line": 21,
+                "column": 72,
+                "offset": 888
+              }
+            },
+            "statement": 13
+          },
+          {
+            "span": {
+              "start": {
+                "line": 21,
+                "column": 72,
+                "offset": 888
+              },
+              "end": {
+                "line": 21,
+                "column": 72,
+                "offset": 888
+              }
+            },
+            "statement": 14
+          }
+        ],
+        "locals": [
+          {
+            "name": "best",
+            "slot": 1,
+            "type": "int",
+            "from": 0,
+            "to": 29
+          },
+          {
+            "name": "count",
+            "slot": 2,
+            "type": "int",
+            "from": 0,
+            "to": 29
+          },
+          {
+            "name": "kind",
+            "slot": 3,
+            "type": "Literal[\"solved\", \"improved bound\", \"competition\"]",
+            "from": 0,
+            "to": 29
+          },
+          {
+            "name": "lines",
+            "slot": 4,
+            "type": "list[str]",
+            "from": 0,
+            "to": 29
+          },
+          {
+            "name": "n",
+            "slot": 5,
+            "type": "int",
+            "from": 0,
+            "to": 29
+          },
+          {
+            "name": "names",
+            "slot": 6,
+            "type": "list[str]",
+            "from": 0,
+            "to": 29
+          },
+          {
+            "name": "picked",
+            "slot": 7,
+            "type": "list[str]",
+            "from": 0,
+            "to": 29
+          },
+          {
+            "name": "ratio",
+            "slot": 8,
+            "type": "float",
+            "from": 0,
+            "to": 29
+          },
+          {
+            "name": "scores",
+            "slot": 0,
+            "type": "dict[str, int]",
+            "from": 0,
+            "to": 29
+          },
+          {
+            "name": "window",
+            "slot": 9,
+            "type": "Window | None",
+            "from": 0,
+            "to": 29
+          }
+        ],
+        "regions": []
+      }
+    ]
+  }
+}

@@ -1,50 +1,72 @@
 use crate::ast::{
-    Block, Branch, Call, CompareOp, Condition, ElseBranch, Global, Handler, Ident, Import,
-    ImportName, Item, LoopLimit, Program, Reference, Rule, StartItem, Statement, StatementKind,
-    Task, Value,
+    BinOp, Block, Branch, CmpOp, Comprehension, Def, ExceptClause, Expr, ExprKind, FPart, Global,
+    Handler, HandlerEvent, Ident, Import, ImportName, Item, KeywordArg, Param, Program, Rule,
+    Start, Stmt, StmtKind, UnOp,
 };
-use crate::cursor::Cursor;
 use crate::diagnostic::{Code, Diagnostic};
-use crate::lexer::{LogicalLine, Symbol};
-use runa_bin::{AskForm, Event, Span};
-use std::ops::Range;
+use crate::lexer::{Lexer, RawPart, StrToken, Token, TokenKind};
+use crate::source::SourceFile;
+use runa_bin::Span;
 
-/// Parses the statement lines of a program into its syntax tree, reporting every line that does not
-/// parse and going on with the next.
+/// Parses a module's tokens into its syntax tree: Python's grammar, the parts outside Runa's subset
+/// refused by name as they are met, every fault reported and the next statement parsed.
 pub struct Parser<'a> {
-    list_lines: Vec<LogicalLine>,
+    source: &'a SourceFile,
+    list_tokens: Vec<Token>,
+    index: usize,
+    content_end: usize,
     list_diagnostics: &'a mut Vec<Diagnostic>,
 }
 
-impl<'a> Parser<'a> {
-    /// The words Runa keeps for itself, which no task, variable or global may be named.
-    pub const PARSER_KEYWORDS: [&'static str; 35] = [
-        "rule", "on", "task", "start", "let", "do", "ask", "list", "text", "sh", "if", "elif",
-        "else", "for", "in", "while", "max", "break", "continue", "run", "stop", "fail", "return",
-        "defer", "async", "wait", "not", "and", "or", "is", "empty", "contains", "true", "false",
-        "warn",
-    ];
-    /// The most rounds a `while` may be given.
-    pub const PARSER_WHILE_LIMIT: u64 = 10_000;
-    /// The events `on` knows, as written.
-    pub const PARSER_EVENTS: [(&'static str, Event); 5] = [
-        ("start", Event::Start),
-        ("edit", Event::Edit),
-        ("command", Event::Command),
-        ("prompt", Event::Prompt),
-        ("idle", Event::Idle),
-    ];
-    const PARSER_STATEMENTS_NOTE: &'static str = "statements begin with do, let, if, for, while, run, async, wait, break, continue, return, warn, fail or defer";
-    const PARSER_TOP_LEVEL_NOTE: &'static str =
-        "the top level holds rule, on, task, start, let, import and from";
+/// A statement that failed to parse, already reported.
+struct Fault;
 
-    /// A parser over a program's statement lines, reporting into a list of diagnostics.
+impl<'a> Parser<'a> {
+    /// Python's keywords, and the built-in values a program never binds.
+    pub const PARSER_KEYWORDS: [&'static str; 35] = [
+        "False", "None", "True", "and", "as", "assert", "async", "await", "break", "class",
+        "continue", "def", "del", "elif", "else", "except", "finally", "for", "from", "global",
+        "if", "import", "in", "is", "lambda", "nonlocal", "not", "or", "pass", "raise", "return",
+        "try", "while", "with", "yield",
+    ];
+    /// The module names a cookbook's module may not have: Runa's and Python's typing, which every
+    /// module imports by these names.
+    pub const PARSER_RESERVED_MODULES: [&'static str; 2] = ["runa", "typing"];
+    /// The decorators that make a `def` a handler, each with its event.
+    pub const PARSER_HANDLER_DECORATORS: [(&'static str, HandlerEvent); 5] = [
+        ("OnStart", HandlerEvent::Start),
+        ("OnEdit", HandlerEvent::Edit),
+        ("OnCommand", HandlerEvent::Command),
+        ("OnPrompt", HandlerEvent::Prompt),
+        ("OnIdle", HandlerEvent::Idle),
+    ];
+    const PARSER_AUGMENTED: [(&'static str, Option<BinOp>); 13] = [
+        ("+=", Some(BinOp::Add)),
+        ("-=", Some(BinOp::Sub)),
+        ("*=", Some(BinOp::Mul)),
+        ("/=", Some(BinOp::Div)),
+        ("//=", Some(BinOp::FloorDiv)),
+        ("%=", Some(BinOp::Mod)),
+        ("**=", Some(BinOp::Pow)),
+        ("@=", None),
+        ("&=", None),
+        ("|=", None),
+        ("^=", None),
+        ("<<=", None),
+        (">>=", None),
+    ];
+
+    /// A parser of a module's tokens.
     pub fn new(
-        list_lines: Vec<LogicalLine>,
+        source: &'a SourceFile,
+        list_tokens: Vec<Token>,
         list_diagnostics: &'a mut Vec<Diagnostic>,
     ) -> Parser<'a> {
         Parser {
-            list_lines,
+            source,
+            list_tokens,
+            index: 0,
+            content_end: 0,
             list_diagnostics,
         }
     }
@@ -55,7 +77,7 @@ impl<'a> Parser<'a> {
     }
 
     /// Whether a word can name a module or a package: letters, digits and `_`, not starting with a
-    /// digit, and not a keyword.
+    /// digit, not a keyword, and not `runa` or `typing`.
     pub fn is_module_name(word: &str) -> bool {
         let mut list_chars = word.chars();
         list_chars
@@ -63,1007 +85,2308 @@ impl<'a> Parser<'a> {
             .is_some_and(|first| first.is_ascii_alphabetic() || first == '_')
             && list_chars.all(|character| character.is_ascii_alphanumeric() || character == '_')
             && !Self::is_keyword(word)
+            && !Self::PARSER_RESERVED_MODULES.contains(&word)
     }
 
-    /// Parse the program.
+    /// The event of a decorator's name, if it makes a handler.
+    pub fn handler_event(name: &str) -> Option<HandlerEvent> {
+        Self::PARSER_HANDLER_DECORATORS
+            .iter()
+            .find(|(decorator, _)| *decorator == name)
+            .map(|(_, event)| *event)
+    }
+
+    /// The last name of a callee or decorator: `Rule` of `Rule` and of `R.Rule`.
+    pub fn last_name(expr: &Expr) -> Option<&str> {
+        match &expr.kind {
+            ExprKind::Name { name } => Some(name),
+            ExprKind::Attribute { attribute, .. } => Some(&attribute.name),
+            _ => None,
+        }
+    }
+
+    /// Parse the module.
     pub fn parse(mut self) -> Program {
-        let mut list_items = Vec::new();
-        let mut index = 0;
-        while index < self.list_lines.len() {
-            let body_end = self.body_end(index, self.list_lines.len());
-            let line = self.list_lines[index].clone();
-            if line.indent != 0 {
+        let mut list_statements = Vec::new();
+        while !self.at_end() {
+            if self.eat_kind(&TokenKind::Newline) {
+                continue;
+            }
+            if self.check_kind(&TokenKind::Indent) {
+                let span = self.span_here();
                 self.report(
                     Diagnostic::new(
                         Code::IndentedTopLevel,
-                        line.span,
+                        span,
                         "a top-level statement starts at the left margin",
                     )
-                    .with_label("indented"),
+                    .with_note("unindent it, or put it under the def it belongs to"),
                 );
+                self.advance();
+                continue;
             }
-            let mut cursor = Cursor::new(&line, index + 1..body_end);
-            if let Some(item) = self.top_level(&mut cursor) {
-                list_items.push(item);
+            if self.eat_kind(&TokenKind::Dedent) {
+                continue;
             }
-            index = body_end;
+            self.statement(&mut list_statements);
         }
-        Program { list_items }
+        self.module(list_statements)
     }
 
-    fn top_level(&mut self, cursor: &mut Cursor) -> Option<Item> {
-        let keyword = match cursor.word("a statement") {
-            Ok(keyword) => keyword,
-            Err(diagnostic) => {
-                self.report(
+    fn module(&mut self, list_statements: Vec<Stmt>) -> Program {
+        let mut program = Program::default();
+        for (position, statement) in list_statements.into_iter().enumerate() {
+            let span = statement.span;
+            match statement.kind {
+                StmtKind::Import(import) => program.list_items.push(Item::Import(import)),
+                StmtKind::Def(def) => self.top_level_def(*def, &mut program),
+                StmtKind::Assign {
+                    target,
+                    annotation,
+                    value,
+                } => match &target.kind {
+                    ExprKind::Name { name } => program.list_items.push(Item::Global(Global {
+                        name: Ident {
+                            name: name.clone(),
+                            span: target.span,
+                        },
+                        annotation,
+                        value,
+                        span,
+                    })),
+                    _ => self.report(
+                        Diagnostic::new(
+                            Code::NotTopLevelStatement,
+                            target.span,
+                            "a global is one name",
+                        )
+                        .with_note("assign each global on its own line: NAME = value"),
+                    ),
+                },
+                StmtKind::Expr { value } => {
+                    if let ExprKind::Str { value: text, .. } = &value.kind {
+                        if position == 0 {
+                            program.docstring = Some(text.clone());
+                        } else {
+                            self.text_does_nothing(value.span);
+                        }
+                        continue;
+                    }
+                    self.top_level_call(value, span, &mut program);
+                }
+                StmtKind::If { list_branches, .. }
+                    if list_branches
+                        .first()
+                        .is_some_and(|branch| Self::is_main_guard(&branch.condition)) =>
+                {
+                    self.report(
+                        Diagnostic::new(
+                            Code::MainGuard,
+                            span,
+                            "a Runa module runs nothing as it loads",
+                        )
+                        .with_note("write Start(main) at the top level of the entry module"),
+                    );
+                }
+                StmtKind::Declare { .. } => self.report(
                     Diagnostic::new(
                         Code::NotTopLevelStatement,
-                        diagnostic.span,
-                        "a top-level statement begins with a word",
+                        span,
+                        "a global is given its value where it is declared",
                     )
-                    .with_note(Self::PARSER_TOP_LEVEL_NOTE),
-                );
-                return None;
-            }
-        };
-        let result = match keyword.name.as_str() {
-            "rule" => self.rule_item(cursor).map(Item::Rule),
-            "on" => self
-                .handler(cursor)
-                .map(|handler| Item::Handler(Box::new(handler))),
-            "task" => self.task(cursor).map(|task| Item::Task(Box::new(task))),
-            "start" => self.start_item(cursor).map(Item::Start),
-            "let" => self.global(cursor).map(Item::Global),
-            "import" => self.import(cursor, false).map(Item::Import),
-            "from" => self.import(cursor, true).map(Item::Import),
-            other => Err(Diagnostic::new(
-                Code::NotTopLevelStatement,
-                keyword.span,
-                format!("not a top-level statement: {other}"),
-            )
-            .with_note(Self::top_level_note(other))),
-        };
-        match result {
-            Ok(item) => Some(item),
-            Err(diagnostic) => {
-                self.report(diagnostic);
-                None
-            }
-        }
-    }
-
-    fn top_level_note(keyword: &str) -> String {
-        if Self::is_keyword(keyword) {
-            format!("{keyword} goes in the body of a task or a handler")
-        } else {
-            Self::PARSER_TOP_LEVEL_NOTE.to_string()
-        }
-    }
-
-    fn rule_item(&mut self, cursor: &mut Cursor) -> Result<Rule, Diagnostic> {
-        let text = cursor.text("a quoted text")?;
-        cursor.end()?;
-        self.no_body(cursor.body());
-        Ok(Rule {
-            text,
-            span: cursor.line_span(),
-        })
-    }
-
-    fn start_item(&mut self, cursor: &mut Cursor) -> Result<StartItem, Diagnostic> {
-        let task = cursor.word("a task's name")?;
-        cursor.end()?;
-        self.no_body(cursor.body());
-        Ok(StartItem {
-            task,
-            span: cursor.line_span(),
-        })
-    }
-
-    fn global(&mut self, cursor: &mut Cursor) -> Result<Global, Diagnostic> {
-        let name = cursor.word("a name")?;
-        cursor.symbol(Symbol::Equals)?;
-        let value = if cursor.is_at_symbol(Symbol::OpenBracket) {
-            self.list_value(cursor)?
-        } else if cursor.is_at_text() {
-            Value::Text(cursor.text("a quoted text")?)
-        } else {
-            let diagnostic = match cursor.peek() {
-                Some(token) => Diagnostic::new(
-                    Code::ExpectedToken,
-                    token.span,
-                    format!(
-                        "expected a quoted text or a list, found {}",
-                        Cursor::describe(token)
-                    ),
+                    .with_note("write NAME: T = value"),
                 ),
-                None => cursor.missing("a quoted text or a list"),
-            };
-            return Err(diagnostic.with_note(
-                "a global at the top level is a text or a list; set other values inside a task",
-            ));
-        };
-        cursor.end()?;
-        self.no_body(cursor.body());
-        Ok(Global {
-            name,
-            value,
-            span: cursor.line_span(),
-        })
-    }
-
-    /// `import <module> [as <name>]`, or, after `from`, `<module> import <name> [as <name>], ...`.
-    fn import(&mut self, cursor: &mut Cursor, is_from: bool) -> Result<Import, Diagnostic> {
-        let mut level = 0;
-        let mut module_start = None;
-        if is_from {
-            while let Some(span) = cursor.take_symbol(Symbol::Dot) {
-                level += 1;
-                module_start.get_or_insert(span);
+                _ => self.report(
+                    Diagnostic::new(
+                        Code::NotTopLevelStatement,
+                        span,
+                        "this does not belong at the top level of a module",
+                    )
+                    .with_note("a module declares imports, globals, rules, tasks, handlers and Start; steps go in a def"),
+                ),
             }
         }
-        let mut list_path = Vec::new();
-        if level == 0 || cursor.peek_word().is_some_and(|word| word != "import") {
-            loop {
-                let name = cursor.word("a module's name")?;
-                Self::module_name(&name)?;
-                module_start.get_or_insert(name.span);
-                list_path.push(name);
-                if cursor.take_symbol(Symbol::Dot).is_none() {
-                    break;
-                }
-            }
-        }
-        let module_span = module_start.map_or(cursor.line_span(), |start| cursor.span_from(start));
-        let mut list_names = None;
-        let mut alias = None;
-        if is_from {
-            cursor.expect_word("import")?;
-            let mut list_bound = Vec::new();
-            loop {
-                let name = cursor.word("a name to import")?;
-                let alias = Self::alias(cursor)?;
-                list_bound.push(ImportName { name, alias });
-                if cursor.take_symbol(Symbol::Comma).is_none() {
-                    break;
-                }
-            }
-            list_names = Some(list_bound);
-        } else {
-            alias = Self::alias(cursor)?;
-        }
-        cursor.end()?;
-        self.no_body(cursor.body());
-        Ok(Import {
-            level,
-            list_path,
-            list_names,
-            alias,
-            module_span,
-            span: cursor.line_span(),
-        })
+        program
     }
 
-    /// `as <name>` after what an import binds, if it is there.
-    fn alias(cursor: &mut Cursor) -> Result<Option<Ident>, Diagnostic> {
-        if cursor.take_word("as").is_none() {
-            return Ok(None);
-        }
-        cursor.word("the name to bind it by").map(Some)
-    }
-
-    /// Check that a name in an import's module can name a module.
-    fn module_name(name: &Ident) -> Result<(), Diagnostic> {
-        if Self::is_module_name(&name.name) {
-            return Ok(());
-        }
-        let diagnostic = Diagnostic::new(
-            Code::NotModuleName,
-            name.span,
-            format!("{} cannot name a module", name.name),
+    fn text_does_nothing(&mut self, span: Span) {
+        self.report(
+            Diagnostic::new(Code::TextDoesNothing, span, "this text does nothing").with_note(
+                "did you mean Do(\"…\")? Only the text opening a module or a def is its docstring",
+            ),
         );
-        Err(if Self::is_keyword(&name.name) {
-            diagnostic.with_note(format!("{} is a keyword", name.name))
-        } else if name.name.contains('-') {
-            diagnostic.with_note(format!(
-                "a module's name is letters, digits and _; a dependency named with - is imported with _, as {}",
-                name.name.replace('-', "_")
-            ))
-        } else {
-            diagnostic.with_note("a module's name is letters, digits and _")
-        })
     }
 
-    fn handler(&mut self, cursor: &mut Cursor) -> Result<Handler, Diagnostic> {
-        let event_word = cursor.word("an event")?;
-        let Some(event) = Self::PARSER_EVENTS
-            .iter()
-            .find(|(name, _)| *name == event_word.name)
-            .map(|(_, event)| *event)
-        else {
-            self.parse_orphan_body(cursor.body());
-            return Err(Diagnostic::new(
-                Code::UnknownEvent,
-                event_word.span,
-                format!("no such event: {}", event_word.name),
-            )
-            .with_note("the events are start, edit, command, prompt and idle"));
-        };
-        let pattern = match event {
-            Event::Edit | Event::Command => Some(cursor.text("a quoted pattern")?),
-            Event::Prompt if cursor.is_at_text() => Some(cursor.text("a quoted text")?),
-            Event::Start | Event::Idle if cursor.is_at_text() => {
-                let text = cursor.text("a quoted text")?;
-                return Err(Diagnostic::new(
-                    Code::PatternNotTaken,
-                    text.span,
-                    format!("on {} takes no pattern", event_word.name),
-                ));
+    fn top_level_call(&mut self, value: Expr, span: Span, program: &mut Program) {
+        if let ExprKind::Call {
+            function,
+            list_args,
+            list_keywords,
+        } = &value.kind
+        {
+            match Self::last_name(function) {
+                Some("Rule") if list_args.len() == 1 && list_keywords.is_empty() => {
+                    program.list_items.push(Item::Rule(Rule {
+                        text: list_args[0].clone(),
+                        span,
+                    }));
+                    return;
+                }
+                Some("Start") if list_keywords.is_empty() => {
+                    match list_args.as_slice() {
+                        [
+                            Expr {
+                                kind: ExprKind::Name { name },
+                                span: name_span,
+                            },
+                        ] => program.list_items.push(Item::Start(Start {
+                            task: Ident {
+                                name: name.clone(),
+                                span: *name_span,
+                            },
+                            span,
+                        })),
+                        _ => self.report(
+                            Diagnostic::new(
+                                Code::UnknownStartTask,
+                                value.span,
+                                "Start names one top-level task of this module",
+                            )
+                            .with_note("write Start(main)"),
+                        ),
+                    }
+                    return;
+                }
+                Some("Rule") => {
+                    self.report(
+                        Diagnostic::new(Code::ArityMismatch, value.span, "Rule takes one text")
+                            .with_note("write Rule(\"…\")"),
+                    );
+                    return;
+                }
+                _ => {}
             }
-            _ => None,
+        }
+        self.report(
+            Diagnostic::new(
+                Code::NotTopLevelStatement,
+                span,
+                "a module runs nothing as it loads",
+            )
+            .with_note("put the steps in a def, and name the entry's task with Start(main)"),
+        );
+    }
+
+    fn top_level_def(&mut self, mut def: Def, program: &mut Program) {
+        let Some(decorator) = def.list_decorators.first().cloned() else {
+            program.list_items.push(Item::Task(Box::new(def)));
+            return;
         };
-        let condition = if cursor.take_word("if").is_some() {
-            Some(self.condition(cursor)?)
-        } else {
-            None
+        let (callee, list_args, list_keywords) = match &decorator.kind {
+            ExprKind::Call {
+                function,
+                list_args,
+                list_keywords,
+            } => (function.as_ref(), list_args.clone(), list_keywords.clone()),
+            _ => (&decorator, Vec::new(), Vec::new()),
         };
-        cursor.end()?;
-        let body = self.required_block(cursor);
-        Ok(Handler {
+        let event = Self::last_name(callee).and_then(Self::handler_event);
+        let Some(event) = event else {
+            let name = Self::last_name(callee).unwrap_or("this");
+            let note = if name == "Defer" {
+                "a @Defer block belongs inside a task"
+            } else {
+                "a def at the top level is a task, or a handler decorated @OnStart, @OnEdit, @OnCommand, @OnPrompt or @OnIdle"
+            };
+            self.report(
+                Diagnostic::new(
+                    Code::NotInRuna,
+                    decorator.span,
+                    format!("{name} is not a decorator Runa knows here"),
+                )
+                .with_note(note),
+            );
+            return;
+        };
+        if def.list_decorators.len() > 1 {
+            self.report(
+                Diagnostic::new(
+                    Code::NotInRuna,
+                    def.list_decorators[1].span,
+                    "a handler has one decorator",
+                )
+                .with_note("write one handler per event"),
+            );
+        }
+        let mut pattern = None;
+        let mut list_rest = list_args.into_iter();
+        if let Some(first) = list_rest.next() {
+            pattern = Some(first);
+        }
+        for extra in list_rest {
+            self.report(Diagnostic::new(
+                Code::ArityMismatch,
+                extra.span,
+                "a handler's decorator takes one pattern",
+            ));
+        }
+        let mut condition = None;
+        for keyword in list_keywords {
+            if keyword.name.name == "when" {
+                condition = Some(keyword.value);
+            } else {
+                self.report(
+                    Diagnostic::new(
+                        Code::ArityMismatch,
+                        keyword.name.span,
+                        format!("a handler's decorator takes no {}=", keyword.name.name),
+                    )
+                    .with_note("it takes its pattern and when="),
+                );
+            }
+        }
+        let decorator_span = decorator.span;
+        def.list_decorators.clear();
+        program.list_items.push(Item::Handler(Box::new(Handler {
             event,
-            event_span: event_word.span,
             pattern,
             condition,
-            body,
-            span: cursor.line_span(),
-            full_span: self.full_span(cursor),
-        })
+            decorator_span,
+            def,
+        })));
     }
 
-    fn task(&mut self, cursor: &mut Cursor) -> Result<Task, Diagnostic> {
-        let header = cursor.word("a task's name").and_then(|name| {
-            let list_params = Self::params(cursor)?;
-            cursor.end().map(|()| (name, list_params))
+    fn is_main_guard(condition: &Expr) -> bool {
+        let mut is_main = false;
+        condition.visit(&mut |expr| {
+            if expr.as_name() == Some("__name__") {
+                is_main = true;
+            }
         });
-        let (name, list_params) = match header {
-            Ok(header) => header,
-            Err(diagnostic) => {
-                self.parse_orphan_body(cursor.body());
-                return Err(diagnostic);
+        is_main
+    }
+
+    fn peek(&self) -> &TokenKind {
+        self.list_tokens
+            .get(self.index)
+            .map_or(&TokenKind::End, |token| &token.kind)
+    }
+
+    fn peek_at(&self, offset: usize) -> &TokenKind {
+        self.list_tokens
+            .get(self.index + offset)
+            .map_or(&TokenKind::End, |token| &token.kind)
+    }
+
+    fn at_end(&self) -> bool {
+        matches!(self.peek(), TokenKind::End)
+    }
+
+    fn advance(&mut self) -> Option<Token> {
+        let token = self.list_tokens.get(self.index).cloned();
+        if let Some(token) = &token {
+            if !self.at_end() {
+                self.index += 1;
             }
-        };
-        if cursor.body().is_empty() {
-            return Err(Self::missing_body(cursor.line_span()));
-        }
-        let mut task = Task {
-            name,
-            list_params,
-            list_rules: Vec::new(),
-            list_tasks: Vec::new(),
-            body: Block {
-                list_statements: Vec::new(),
-            },
-            span: cursor.line_span(),
-            full_span: self.full_span(cursor),
-        };
-        task.body = self.block(cursor.body(), Some(&mut task));
-        let has_statement_lines = self.level_lines(cursor.body()).any(|index| {
-            let word = self.list_lines[index].list_tokens.first().map(|token| &token.kind);
-            !matches!(word, Some(crate::lexer::TokenKind::Word(word)) if word == "rule" || word == "task")
-        });
-        if !has_statement_lines {
-            self.report(
-                Diagnostic::new(
-                    Code::EmptyTask,
-                    task.name.span,
-                    format!(
-                        "task {} has rules and tasks but nothing to do",
-                        task.name.name
-                    ),
-                )
-                .with_note("a task needs at least one statement besides its rules and tasks"),
+            let is_layout = matches!(
+                token.kind,
+                TokenKind::Newline | TokenKind::Indent | TokenKind::Dedent | TokenKind::End
             );
+            if !is_layout {
+                self.content_end = token.end;
+            }
         }
-        Ok(task)
+        token
     }
 
-    /// The lines at the first level of a body.
-    fn level_lines(&self, body: Range<usize>) -> impl Iterator<Item = usize> + '_ {
-        let end = body.end;
-        let mut index = body.start;
-        std::iter::from_fn(move || {
-            if index >= end {
-                return None;
-            }
-            let current = index;
-            index = self.body_end(current, end);
-            Some(current)
-        })
+    fn start(&self) -> usize {
+        self.list_tokens
+            .get(self.index)
+            .map_or(self.source.text().len(), |token| token.start)
     }
 
-    /// The statements of a block, the lines of a body; at the first level of a task, the rules and
-    /// tasks among them go to the task.
-    fn block(&mut self, body: Range<usize>, mut task: Option<&mut Task>) -> Block {
-        let mut list_statements: Vec<Statement> = Vec::new();
-        let Some(first) = self.list_lines.get(body.start) else {
-            return Block { list_statements };
-        };
-        let indent = first.indent;
-        let list_level: Vec<usize> = self.level_lines(body.clone()).collect();
-        for index in list_level {
-            let body_end = self.body_end(index, body.end);
-            let line = self.list_lines[index].clone();
-            if line.indent != indent {
-                self.report(
-                    Diagnostic::new(
-                        Code::InconsistentIndent,
-                        line.span,
-                        "this line is not indented as the ones before it",
-                    )
-                    .with_note(format!(
-                        "the block's first line is indented by {indent} spaces, this one by {}",
-                        line.indent
-                    )),
-                );
-            }
-            let mut cursor = Cursor::new(&line, index + 1..body_end);
-            let keyword = cursor.peek_word().unwrap_or_default().to_string();
-            match (keyword.as_str(), task.as_deref_mut()) {
-                ("rule", Some(task)) => {
-                    let _ = cursor.word("rule");
-                    match self.rule_item(&mut cursor) {
-                        Ok(rule) => task.list_rules.push(rule),
-                        Err(diagnostic) => self.report(diagnostic),
-                    }
-                }
-                ("task", Some(task)) => {
-                    let _ = cursor.word("task");
-                    match self.task(&mut cursor) {
-                        Ok(inner) => task.list_tasks.push(inner),
-                        Err(diagnostic) => self.report(diagnostic),
-                    }
-                }
-                ("elif" | "else", _) => self.branch(&mut list_statements, &mut cursor),
-                _ => {
-                    if let Some(statement) = self.statement(&mut cursor) {
-                        list_statements.push(statement);
-                    }
-                }
-            }
-        }
-        Block { list_statements }
+    fn previous_end(&self) -> usize {
+        self.index
+            .checked_sub(1)
+            .and_then(|index| self.list_tokens.get(index))
+            .map_or(0, |token| token.end)
     }
 
-    /// The body of a block opener, which must not be empty.
-    fn required_block(&mut self, cursor: &Cursor) -> Block {
-        if cursor.body().is_empty() {
-            self.report(Self::missing_body(cursor.line_span()));
-        }
-        self.block(cursor.body(), None)
+    fn span(&self, start: usize, end: usize) -> Span {
+        self.source.span(start..end.max(start))
     }
 
-    /// Parse a body whose opener did not parse, for the faults inside it, and drop it.
-    fn parse_orphan_body(&mut self, body: Range<usize>) {
-        if !body.is_empty() {
-            let _ = self.block(body, None);
-        }
+    fn span_from(&self, start: usize) -> Span {
+        self.span(start, self.previous_end())
     }
 
-    fn missing_body(opener: Span) -> Diagnostic {
-        Diagnostic::new(
-            Code::MissingBody,
-            opener,
-            "this statement needs a body indented under it",
-        )
-    }
-
-    fn branch(&mut self, list_statements: &mut [Statement], cursor: &mut Cursor) {
-        let keyword = match cursor.word("elif or else") {
-            Ok(keyword) => keyword,
-            Err(diagnostic) => return self.report(diagnostic),
-        };
-        let is_else = keyword.name == "else";
-        let condition = if is_else {
-            if let Err(diagnostic) = cursor.end() {
-                self.report(diagnostic);
-            }
-            None
-        } else {
-            Some(self.header_condition(cursor))
-        };
-        let body = self.required_block(cursor);
-        let open_if = list_statements
-            .last_mut()
-            .and_then(|statement| match &mut statement.kind {
-                StatementKind::If {
-                    list_branches,
-                    otherwise: otherwise @ None,
-                } => Some((list_branches, otherwise)),
-                _ => None,
-            });
-        let Some((list_branches, otherwise)) = open_if else {
-            return self.report(
-                Diagnostic::new(
-                    Code::OrphanBranch,
-                    keyword.span,
-                    format!("{} follows an if", keyword.name),
-                )
-                .with_note("an elif or an else goes right after the body of an if or an elif, at its indentation"),
-            );
-        };
-        let span = cursor.line_span();
-        match condition {
-            Some(condition) => list_branches.push(Branch {
-                condition,
-                body,
-                span,
-            }),
-            None => *otherwise = Some(ElseBranch { body, span }),
+    fn span_here(&self) -> Span {
+        let token = self.list_tokens.get(self.index);
+        match token {
+            Some(token) => self.span(token.start, token.end),
+            None => self.span(self.source.text().len(), self.source.text().len()),
         }
-    }
-
-    fn statement(&mut self, cursor: &mut Cursor) -> Option<Statement> {
-        let keyword = match cursor.word("a statement") {
-            Ok(keyword) => keyword,
-            Err(diagnostic) => {
-                self.report(
-                    Diagnostic::new(
-                        Code::NotStatement,
-                        diagnostic.span,
-                        "a statement begins with a word",
-                    )
-                    .with_note(Self::PARSER_STATEMENTS_NOTE),
-                );
-                return None;
-            }
-        };
-        let is_block_opener = matches!(keyword.name.as_str(), "if" | "for" | "while")
-            || (keyword.name == "defer" && cursor.is_at_end());
-        match self.statement_kind(&keyword, cursor) {
-            Ok(kind) => {
-                if !is_block_opener {
-                    self.no_body(cursor.body());
-                }
-                Some(Statement {
-                    kind,
-                    span: cursor.line_span(),
-                })
-            }
-            Err(diagnostic) => {
-                self.report(diagnostic);
-                if is_block_opener {
-                    self.parse_orphan_body(cursor.body());
-                }
-                None
-            }
-        }
-    }
-
-    fn statement_kind(
-        &mut self,
-        keyword: &Ident,
-        cursor: &mut Cursor,
-    ) -> Result<StatementKind, Diagnostic> {
-        match keyword.name.as_str() {
-            "do" => {
-                let text = cursor.text("a quoted text")?;
-                cursor.end()?;
-                Ok(StatementKind::Do { text })
-            }
-            "let" => {
-                let name = cursor.word("a name")?;
-                cursor.symbol(Symbol::Equals)?;
-                let value = match self
-                    .value(cursor, true)
-                    .and_then(|value| cursor.end().map(|()| value))
-                {
-                    Ok(value) => Some(value),
-                    Err(diagnostic) => {
-                        self.report(diagnostic);
-                        None
-                    }
-                };
-                Ok(StatementKind::Let { name, value })
-            }
-            "if" => {
-                let condition = self.header_condition(cursor);
-                let body = self.required_block(cursor);
-                Ok(StatementKind::If {
-                    list_branches: vec![Branch {
-                        condition,
-                        body,
-                        span: cursor.line_span(),
-                    }],
-                    otherwise: None,
-                })
-            }
-            "for" => {
-                let name = cursor.word("a name")?;
-                cursor.expect_word("in")?;
-                let iterable = self.value(cursor, false)?;
-                cursor.end()?;
-                let body = self.required_block(cursor);
-                Ok(StatementKind::For {
-                    name,
-                    iterable,
-                    body,
-                })
-            }
-            "while" => {
-                let header = self.condition(cursor).and_then(|condition| {
-                    let max = if cursor.take_word("max").is_some() {
-                        Some(Self::loop_limit(cursor)?)
-                    } else {
-                        None
-                    };
-                    cursor.end().map(|()| (condition, max))
-                });
-                let (condition, max) = match header {
-                    Ok(header) => header,
-                    Err(diagnostic) => {
-                        self.report(diagnostic);
-                        (Self::placeholder_condition(cursor), None)
-                    }
-                };
-                let body = self.required_block(cursor);
-                Ok(StatementKind::While {
-                    condition,
-                    max,
-                    body,
-                })
-            }
-            "run" => {
-                let call = self.call(cursor)?;
-                cursor.end()?;
-                Ok(StatementKind::Run(call))
-            }
-            "async" => {
-                cursor.expect_word("run")?;
-                let call = self.call(cursor)?;
-                cursor.end()?;
-                Ok(StatementKind::Async(call))
-            }
-            "wait" => {
-                let mut list_names = Vec::new();
-                while !cursor.is_at_end() {
-                    list_names.push(cursor.word("a name")?);
-                }
-                Ok(StatementKind::Wait { list_names })
-            }
-            "break" | "continue" => {
-                cursor.end()?;
-                Ok(if keyword.name == "break" {
-                    StatementKind::Break
-                } else {
-                    StatementKind::Continue
-                })
-            }
-            "stop" => Err(Diagnostic::new(
-                Code::StopRemoved,
-                keyword.span,
-                "stop is gone: end a task or a handler with return",
-            )
-            .with_note(
-                "return ends the task or handler as it stands; return <value> also gives a value",
-            )),
-            "warn" => {
-                let text = cursor.text("a quoted text")?;
-                cursor.end()?;
-                Ok(StatementKind::Warn { text })
-            }
-            "fail" => {
-                let reason = cursor.text("a quoted text")?;
-                cursor.end()?;
-                Ok(StatementKind::Fail { reason })
-            }
-            "return" => {
-                let value = if cursor.is_at_end() {
-                    None
-                } else {
-                    Some(self.value(cursor, false)?)
-                };
-                cursor.end()?;
-                Ok(StatementKind::Return { value })
-            }
-            "defer" => self.defer(cursor),
-            "import" | "from" => Err(Diagnostic::new(
-                Code::ImportNotTopLevel,
-                keyword.span,
-                format!("{} goes at the top level", keyword.name),
-            )
-            .with_note("a module imports at its top level, for every task and handler in it")),
-            "rule" | "task" => Err(Diagnostic::new(
-                Code::MisplacedRuleOrTask,
-                keyword.span,
-                format!(
-                    "a {} goes at the top level or at the first level of a task",
-                    keyword.name
-                ),
-            )),
-            other => Err(Diagnostic::new(
-                Code::NotStatement,
-                keyword.span,
-                format!("not a statement: {other}"),
-            )
-            .with_note(Self::statement_note(other))),
-        }
-    }
-
-    /// The condition of an `if` or `elif` line; when it does not parse, the fault is reported and a
-    /// condition that always holds stands in for it, so the body is still checked.
-    fn header_condition(&mut self, cursor: &mut Cursor) -> Condition {
-        match self
-            .condition(cursor)
-            .and_then(|condition| cursor.end().map(|()| condition))
-        {
-            Ok(condition) => condition,
-            Err(diagnostic) => {
-                self.report(diagnostic);
-                Self::placeholder_condition(cursor)
-            }
-        }
-    }
-
-    fn placeholder_condition(cursor: &Cursor) -> Condition {
-        Condition::Literal {
-            truth: true,
-            span: cursor.line_span(),
-        }
-    }
-
-    fn loop_limit(cursor: &mut Cursor) -> Result<LoopLimit, Diagnostic> {
-        let (count, span) = cursor.number("a number")?;
-        let limit = u32::try_from(count)
-            .ok()
-            .filter(|count| (1..=Self::PARSER_WHILE_LIMIT).contains(&u64::from(*count)));
-        match limit {
-            Some(count) => Ok(LoopLimit { count, span }),
-            None => Err(Diagnostic::new(
-                Code::LoopLimitOutOfRange,
-                span,
-                format!(
-                    "a loop runs at least once and at most {} times",
-                    Self::PARSER_WHILE_LIMIT
-                ),
-            )),
-        }
-    }
-
-    fn statement_note(word: &str) -> String {
-        match word {
-            "on" | "start" => format!("{word} goes at the top level"),
-            _ => Self::PARSER_STATEMENTS_NOTE.to_string(),
-        }
-    }
-
-    fn defer(&mut self, cursor: &mut Cursor) -> Result<StatementKind, Diagnostic> {
-        if cursor.is_at_end() {
-            let body = self.required_block(cursor);
-            return Ok(StatementKind::Defer {
-                body,
-                is_inline: false,
-            });
-        }
-        let inner = cursor.word("do or run")?;
-        if inner.name != "do" && inner.name != "run" {
-            return Err(Diagnostic::new(
-                Code::DeferOneLiner,
-                inner.span,
-                "defer runs a do or a run on its line, or the block under it",
-            ));
-        }
-        let kind = self.statement_kind(&inner, cursor)?;
-        Ok(StatementKind::Defer {
-            body: Block {
-                list_statements: vec![Statement {
-                    kind,
-                    span: inner.span.to(cursor.line_span()),
-                }],
-            },
-            is_inline: true,
-        })
-    }
-
-    /// A task's parameters: `(<name>, ...)` after its name, or none when there are no parentheses.
-    fn params(cursor: &mut Cursor) -> Result<Vec<Ident>, Diagnostic> {
-        let mut list_params = Vec::new();
-        if cursor.take_symbol(Symbol::OpenParen).is_none() {
-            return Ok(list_params);
-        }
-        if cursor.take_symbol(Symbol::CloseParen).is_some() {
-            return Ok(list_params);
-        }
-        loop {
-            list_params.push(cursor.word("a parameter's name")?);
-            if cursor.take_symbol(Symbol::CloseParen).is_some() {
-                return Ok(list_params);
-            }
-            cursor.symbol(Symbol::Comma)?;
-        }
-    }
-
-    /// A call: a task's name, after its module's names when it has them, and `(<value>, ...)` when
-    /// it is given arguments.
-    fn call(&mut self, cursor: &mut Cursor) -> Result<Call, Diagnostic> {
-        let mut list_qualifier = Vec::new();
-        let mut task = cursor.word("a task's name")?;
-        while cursor.take_symbol(Symbol::Dot).is_some() {
-            list_qualifier.push(task);
-            task = cursor.word("a task's name")?;
-        }
-        let start = list_qualifier.first().map_or(task.span, |first| first.span);
-        let mut list_args = Vec::new();
-        if cursor.take_symbol(Symbol::OpenParen).is_some()
-            && cursor.take_symbol(Symbol::CloseParen).is_none()
-        {
-            loop {
-                list_args.push(self.value(cursor, false)?);
-                if cursor.take_symbol(Symbol::CloseParen).is_some() {
-                    break;
-                }
-                cursor.symbol(Symbol::Comma)?;
-            }
-        }
-        let span = cursor.span_from(start);
-        Ok(Call {
-            list_qualifier,
-            task,
-            list_args,
-            span,
-        })
-    }
-
-    /// A value; `run` and `async run` are one only where `allow_call` says so, as the value of a
-    /// `let`.
-    fn value(&mut self, cursor: &mut Cursor, allow_call: bool) -> Result<Value, Diagnostic> {
-        if cursor.is_at_text() {
-            return Ok(Value::Text(cursor.text("a quoted text")?));
-        }
-        if cursor.is_at_symbol(Symbol::OpenBracket) {
-            return self.list_value(cursor);
-        }
-        let Some(token) = cursor.peek() else {
-            return Err(cursor.missing("a value"));
-        };
-        let Some(word) = cursor.peek_word() else {
-            return Err(Diagnostic::new(
-                Code::NotValue,
-                token.span,
-                format!("not a value: {}", Cursor::describe(token)),
-            ));
-        };
-        let start = token.span;
-        match word {
-            "ask" => {
-                cursor.word("ask")?;
-                let form = if cursor.take_word("list").is_some() {
-                    AskForm::List
-                } else if cursor.take_word("text").is_some() {
-                    AskForm::Text
-                } else {
-                    AskForm::Yes
-                };
-                let question = cursor.text("a quoted question")?;
-                Ok(Value::Ask {
-                    form,
-                    question,
-                    span: cursor.span_from(start),
-                })
-            }
-            "sh" => {
-                cursor.word("sh")?;
-                let command = cursor.text("a quoted command")?;
-                Ok(Value::Sh {
-                    command,
-                    span: cursor.span_from(start),
-                })
-            }
-            "run" | "async" => {
-                let is_async = word == "async";
-                cursor.word(word)?;
-                if is_async {
-                    cursor.expect_word("run")?;
-                }
-                let call = self.call(cursor)?;
-                if !allow_call {
-                    return Err(Diagnostic::new(
-                        Code::CallNotValue,
-                        cursor.span_from(start),
-                        "run and async run give a value only as the whole of a let",
-                    )
-                    .with_note("let result = run task(...), then use result"));
-                }
-                Ok(if is_async {
-                    Value::Async(call)
-                } else {
-                    Value::Run(call)
-                })
-            }
-            other if Self::is_keyword(other) => Err(Diagnostic::new(
-                Code::NotValue,
-                start,
-                format!("not a value: {other}"),
-            )),
-            _ => {
-                let mut list_names = vec![cursor.word("a name")?];
-                while cursor.take_symbol(Symbol::Dot).is_some() {
-                    list_names.push(cursor.word("a field's name")?);
-                }
-                let span = cursor.span_from(start);
-                Reference::from_names(list_names, span)
-                    .map(Value::Ref)
-                    .ok_or_else(|| cursor.missing("a name"))
-            }
-        }
-    }
-
-    fn list_value(&mut self, cursor: &mut Cursor) -> Result<Value, Diagnostic> {
-        let start = cursor.symbol(Symbol::OpenBracket)?;
-        let mut list_items = Vec::new();
-        if cursor.take_symbol(Symbol::CloseBracket).is_none() {
-            loop {
-                list_items.push(cursor.text("a quoted text")?);
-                if cursor.take_symbol(Symbol::CloseBracket).is_some() {
-                    break;
-                }
-                cursor.symbol(Symbol::Comma)?;
-            }
-        }
-        Ok(Value::List {
-            list_items,
-            span: cursor.span_from(start),
-        })
-    }
-
-    fn condition(&mut self, cursor: &mut Cursor) -> Result<Condition, Diagnostic> {
-        let mut list_operands = vec![self.and_condition(cursor)?];
-        while cursor.take_word("or").is_some() {
-            list_operands.push(self.and_condition(cursor)?);
-        }
-        Ok(Self::joined(list_operands, true))
-    }
-
-    fn and_condition(&mut self, cursor: &mut Cursor) -> Result<Condition, Diagnostic> {
-        let mut list_operands = vec![self.not_condition(cursor)?];
-        while cursor.take_word("and").is_some() {
-            list_operands.push(self.not_condition(cursor)?);
-        }
-        Ok(Self::joined(list_operands, false))
-    }
-
-    fn joined(mut list_operands: Vec<Condition>, is_or: bool) -> Condition {
-        if list_operands.len() == 1 {
-            if let Some(only) = list_operands.pop() {
-                return only;
-            }
-        }
-        let span = list_operands[0]
-            .span()
-            .to(list_operands[list_operands.len() - 1].span());
-        if is_or {
-            Condition::Or {
-                list_operands,
-                span,
-            }
-        } else {
-            Condition::And {
-                list_operands,
-                span,
-            }
-        }
-    }
-
-    fn not_condition(&mut self, cursor: &mut Cursor) -> Result<Condition, Diagnostic> {
-        if let Some(start) = cursor.take_word("not") {
-            let operand = self.not_condition(cursor)?;
-            let span = start.to(operand.span());
-            return Ok(Condition::Not {
-                operand: Box::new(operand),
-                span,
-            });
-        }
-        self.atom(cursor)
-    }
-
-    fn atom(&mut self, cursor: &mut Cursor) -> Result<Condition, Diagnostic> {
-        if cursor.take_symbol(Symbol::OpenParen).is_some() {
-            let condition = self.condition(cursor)?;
-            cursor.symbol(Symbol::CloseParen)?;
-            return Ok(condition);
-        }
-        for (word, truth) in [("true", true), ("false", false)] {
-            if let Some(span) = cursor.take_word(word) {
-                return Ok(Condition::Literal { truth, span });
-            }
-        }
-        let value = self.value(cursor, false)?;
-        if let Value::Ask {
-            form: form @ (AskForm::List | AskForm::Text),
-            span,
-            ..
-        } = &value
-        {
-            let form_word = if *form == AskForm::List {
-                "list"
-            } else {
-                "text"
-            };
-            return Err(Diagnostic::new(
-                Code::AskFormInCondition,
-                *span,
-                format!("ask {form_word} gives no yes or no; set it with let first"),
-            )
-            .with_note(format!(
-                "let answer = ask {form_word} \"...\", then test the answer"
-            )));
-        }
-        let start = value.span();
-        if cursor.take_word("is").is_some() {
-            cursor.expect_word("empty")?;
-            return Ok(Condition::Empty {
-                value,
-                span: cursor.span_from(start),
-            });
-        }
-        let op = if cursor.take_symbol(Symbol::EqualsEquals).is_some() {
-            Some(CompareOp::Equals)
-        } else if cursor.take_symbol(Symbol::NotEquals).is_some() {
-            Some(CompareOp::NotEquals)
-        } else if cursor.take_word("contains").is_some() {
-            Some(CompareOp::Contains)
-        } else {
-            None
-        };
-        match op {
-            Some(op) => {
-                let text = cursor.text("a quoted text")?;
-                Ok(Condition::Compare {
-                    op,
-                    value,
-                    text,
-                    span: cursor.span_from(start),
-                })
-            }
-            None => Ok(Condition::Value { value }),
-        }
-    }
-
-    /// Report a body under a statement that takes none.
-    fn no_body(&mut self, body: Range<usize>) {
-        if let Some(first) = self.list_lines.get(body.start).filter(|_| !body.is_empty()) {
-            let span = first.span;
-            self.report(
-                Diagnostic::new(
-                    Code::UnexpectedBody,
-                    span,
-                    "this line is indented under a statement that takes no body",
-                )
-                .with_label("indented too far"),
-            );
-        }
-    }
-
-    /// The line after the body of the line at `index`: the first one indented as far as it or less.
-    fn body_end(&self, index: usize, end: usize) -> usize {
-        let indent = self.list_lines[index].indent;
-        let mut body_end = index + 1;
-        while body_end < end && self.list_lines[body_end].indent > indent {
-            body_end += 1;
-        }
-        body_end
-    }
-
-    /// The statement of a cursor as written, its body included.
-    fn full_span(&self, cursor: &Cursor) -> Span {
-        let opener = cursor.line_span();
-        cursor
-            .body()
-            .last()
-            .and_then(|last| self.list_lines.get(last))
-            .map_or(opener, |last| opener.to(last.span))
     }
 
     fn report(&mut self, diagnostic: Diagnostic) {
         self.list_diagnostics.push(diagnostic);
+    }
+
+    fn check_op(&self, operator: &str) -> bool {
+        matches!(self.peek(), TokenKind::Op(found) if *found == operator)
+    }
+
+    fn check_word(&self, word: &str) -> bool {
+        matches!(self.peek(), TokenKind::Name(found) if found == word)
+    }
+
+    fn check_kind(&self, kind: &TokenKind) -> bool {
+        std::mem::discriminant(self.peek()) == std::mem::discriminant(kind)
+    }
+
+    fn eat_op(&mut self, operator: &str) -> bool {
+        let is_there = self.check_op(operator);
+        if is_there {
+            self.advance();
+        }
+        is_there
+    }
+
+    fn eat_word(&mut self, word: &str) -> bool {
+        let is_there = self.check_word(word);
+        if is_there {
+            self.advance();
+        }
+        is_there
+    }
+
+    fn eat_kind(&mut self, kind: &TokenKind) -> bool {
+        let is_there = self.check_kind(kind);
+        if is_there {
+            self.advance();
+        }
+        is_there
+    }
+
+    fn describe(kind: &TokenKind) -> String {
+        match kind {
+            TokenKind::Name(name) => name.clone(),
+            TokenKind::Int(_) | TokenKind::Float(_) => "a number".to_string(),
+            TokenKind::Str(_) => "a text".to_string(),
+            TokenKind::Op(operator) => (*operator).to_string(),
+            TokenKind::Newline => "the end of the line".to_string(),
+            TokenKind::Indent => "an indented line".to_string(),
+            TokenKind::Dedent => "the end of the block".to_string(),
+            TokenKind::End => "the end of the file".to_string(),
+        }
+    }
+
+    fn expect_op(&mut self, operator: &str) -> Result<(), Fault> {
+        if self.eat_op(operator) {
+            return Ok(());
+        }
+        let found = Self::describe(self.peek());
+        let span = self.span_here();
+        self.report(Diagnostic::new(
+            Code::ExpectedToken,
+            span,
+            format!("expected {operator} here, found {found}"),
+        ));
+        Err(Fault)
+    }
+
+    fn expect_name(&mut self, what: &str) -> Result<Ident, Fault> {
+        if let TokenKind::Name(name) = self.peek().clone() {
+            if !Self::is_keyword(&name) {
+                let span = self.span_here();
+                self.advance();
+                return Ok(Ident { name, span });
+            }
+        }
+        let found = Self::describe(self.peek());
+        let span = self.span_here();
+        self.report(Diagnostic::new(
+            Code::ExpectedToken,
+            span,
+            format!("expected {what} here, found {found}"),
+        ));
+        Err(Fault)
+    }
+
+    /// Skip the rest of a logical line, and a block under it.
+    fn synchronize(&mut self) {
+        while !self.at_end() && !self.check_kind(&TokenKind::Newline) {
+            self.advance();
+        }
+        self.eat_kind(&TokenKind::Newline);
+        if self.check_kind(&TokenKind::Indent) {
+            self.skip_block();
+        }
+    }
+
+    fn skip_block(&mut self) {
+        if !self.eat_kind(&TokenKind::Indent) {
+            return;
+        }
+        let mut depth = 1;
+        while depth > 0 && !self.at_end() {
+            match self.peek() {
+                TokenKind::Indent => depth += 1,
+                TokenKind::Dedent => depth -= 1,
+                _ => {}
+            }
+            self.advance();
+        }
+    }
+
+    fn end_of_line(&mut self) {
+        if self.eat_kind(&TokenKind::Newline) || self.at_end() {
+            return;
+        }
+        if self.check_kind(&TokenKind::Dedent) || self.check_kind(&TokenKind::Indent) {
+            return;
+        }
+        let span = self.span_here();
+        self.report(
+            Diagnostic::new(
+                Code::TrailingToken,
+                span,
+                "the statement has ended, but the line goes on",
+            )
+            .with_label("unexpected here"),
+        );
+        self.synchronize();
+    }
+
+    /// Parse one statement, or the simple statements of one line, into a list.
+    fn statement(&mut self, list_statements: &mut Vec<Stmt>) {
+        let start = self.start();
+        let result = match self.peek().clone() {
+            TokenKind::Op("@") => self.decorated(start).map(|statement| vec![statement]),
+            TokenKind::Name(word) => match word.as_str() {
+                "if" => self.if_statement(start).map(|statement| vec![statement]),
+                "while" => self.while_statement(start).map(|statement| vec![statement]),
+                "for" => self.for_statement(start).map(|statement| vec![statement]),
+                "try" => self.try_statement(start).map(|statement| vec![statement]),
+                "def" => self
+                    .def(start, Vec::new())
+                    .map(|def| vec![self.def_statement(def)]),
+                "class" => self.refuse_block(
+                    start,
+                    Code::NotSupported,
+                    "Runa has no classes",
+                    "use a dict, or a tuple",
+                ),
+                "with" => self.refuse_block(
+                    start,
+                    Code::NotSupported,
+                    "Runa has no with",
+                    "use try … finally, or Defer",
+                ),
+                "async" => self.refuse_block(
+                    start,
+                    Code::AsyncSyntax,
+                    "Runa has no async def, async for or async with",
+                    "a job is a separate agent: Async(task, …), then Wait(job)",
+                ),
+                "elif" | "else" | "except" | "finally" => {
+                    let span = self.span_here();
+                    let opener = if word == "elif" || word == "else" {
+                        "if"
+                    } else {
+                        "try"
+                    };
+                    self.report(
+                        Diagnostic::new(
+                            Code::OrphanBranch,
+                            span,
+                            format!("{word} with no {opener} before it"),
+                        )
+                        .with_note(format!(
+                            "{word} follows the body of an {opener} at the same indentation"
+                        )),
+                    );
+                    self.synchronize();
+                    Err(Fault)
+                }
+                "match" if self.is_match_statement() => self.refuse_block(
+                    start,
+                    Code::NotSupported,
+                    "Runa has no match",
+                    "write if … elif … else",
+                ),
+                _ => self.simple_statements(),
+            },
+            _ => self.simple_statements(),
+        };
+        if let Ok(list_parsed) = result {
+            list_statements.extend(list_parsed);
+        }
+    }
+
+    fn def_statement(&self, def: Def) -> Stmt {
+        let span = def.span;
+        Stmt {
+            kind: StmtKind::Def(Box::new(def)),
+            span,
+        }
+    }
+
+    fn is_match_statement(&self) -> bool {
+        let is_operand = !matches!(
+            self.peek_at(1),
+            TokenKind::Op(
+                "=" | "."
+                    | "("
+                    | "["
+                    | ","
+                    | ")"
+                    | ":"
+                    | "+="
+                    | "-="
+                    | "*="
+                    | "/="
+                    | "+"
+                    | "-"
+                    | "*"
+                    | "/"
+                    | "=="
+                    | "!="
+            ) | TokenKind::Newline
+                | TokenKind::End
+        );
+        if !is_operand {
+            return false;
+        }
+        let mut offset = 1;
+        loop {
+            match self.peek_at(offset) {
+                TokenKind::Newline | TokenKind::End => {
+                    return matches!(self.peek_at(offset - 1), TokenKind::Op(":"));
+                }
+                _ => offset += 1,
+            }
+        }
+    }
+
+    fn refuse_block(
+        &mut self,
+        start: usize,
+        code: Code,
+        message: &str,
+        note: &str,
+    ) -> Result<Vec<Stmt>, Fault> {
+        while !self.at_end() && !self.check_kind(&TokenKind::Newline) {
+            self.advance();
+        }
+        let span = self.span_from(start);
+        self.report(Diagnostic::new(code, span, message).with_note(note));
+        self.synchronize();
+        Err(Fault)
+    }
+
+    fn decorated(&mut self, start: usize) -> Result<Stmt, Fault> {
+        let mut list_decorators = Vec::new();
+        while self.eat_op("@") {
+            let decorator = self.expression();
+            list_decorators.push(decorator);
+            if !self.eat_kind(&TokenKind::Newline) {
+                let span = self.span_here();
+                self.report(Diagnostic::new(
+                    Code::ExpectedToken,
+                    span,
+                    "a decorator stands on its own line",
+                ));
+                self.synchronize();
+                return Err(Fault);
+            }
+        }
+        if self.check_word("def") {
+            let def = self.def(start, list_decorators)?;
+            return Ok(self.def_statement(def));
+        }
+        if self.check_word("class") {
+            self.refuse_block(
+                start,
+                Code::NotSupported,
+                "Runa has no classes",
+                "use a dict, or a tuple",
+            )?;
+        }
+        if self.check_word("async") {
+            self.refuse_block(
+                start,
+                Code::AsyncSyntax,
+                "Runa has no async def",
+                "a job is a separate agent: Async(task, …), then Wait(job)",
+            )?;
+        }
+        let span = self.span_here();
+        self.report(Diagnostic::new(
+            Code::ExpectedToken,
+            span,
+            "a decorator is followed by a def",
+        ));
+        self.synchronize();
+        Err(Fault)
+    }
+
+    fn def(&mut self, start: usize, list_decorators: Vec<Expr>) -> Result<Def, Fault> {
+        let def_start = self.start();
+        self.advance();
+        let name = match self.expect_name("the task's name") {
+            Ok(name) => name,
+            Err(fault) => {
+                self.synchronize();
+                return Err(fault);
+            }
+        };
+        if self.expect_op("(").is_err() {
+            self.synchronize();
+            return Err(Fault);
+        }
+        let list_params = self.params();
+        let returns = if self.eat_op("->") {
+            Some(self.expression())
+        } else {
+            None
+        };
+        if self.expect_op(":").is_err() {
+            self.synchronize();
+            return Err(Fault);
+        }
+        let span = self.span_from(def_start);
+        let mut list_body = self.block();
+        let docstring = Self::take_docstring(&mut list_body);
+        let full_span = self.span(start, self.content_end);
+        Ok(Def {
+            name,
+            list_decorators,
+            list_params,
+            returns,
+            docstring,
+            list_body,
+            span,
+            full_span,
+        })
+    }
+
+    fn take_docstring(list_body: &mut Vec<Stmt>) -> Option<String> {
+        let first = list_body.first()?;
+        let StmtKind::Expr { value } = &first.kind else {
+            return None;
+        };
+        let text = value.as_str()?.to_string();
+        list_body.remove(0);
+        Some(text)
+    }
+
+    fn params(&mut self) -> Vec<Param> {
+        let mut list_params = Vec::new();
+        while !self.check_op(")") && !self.at_end() && !self.check_kind(&TokenKind::Newline) {
+            let start = self.start();
+            if self.check_op("*") || self.check_op("**") || self.check_op("/") {
+                let marker = Self::describe(self.peek());
+                self.advance();
+                if matches!(self.peek(), TokenKind::Name(_)) {
+                    self.advance();
+                }
+                if self.eat_op(":") {
+                    self.expression();
+                }
+                let span = self.span_from(start);
+                self.report(
+                    Diagnostic::new(
+                        Code::ParameterForm,
+                        span,
+                        format!("Runa has no {marker} parameters"),
+                    )
+                    .with_note("a task takes named parameters, each with an optional default"),
+                );
+            } else {
+                let Ok(name) = self.expect_name("a parameter's name") else {
+                    while !self.check_op(")") && !self.check_op(",") && !self.at_end() {
+                        if self.check_kind(&TokenKind::Newline) {
+                            break;
+                        }
+                        self.advance();
+                    }
+                    if !self.eat_op(",") {
+                        break;
+                    }
+                    continue;
+                };
+                let annotation = if self.eat_op(":") {
+                    Some(self.expression())
+                } else {
+                    None
+                };
+                let default = if self.eat_op("=") {
+                    Some(self.expression())
+                } else {
+                    None
+                };
+                list_params.push(Param {
+                    name,
+                    annotation,
+                    default,
+                });
+            }
+            if !self.eat_op(",") {
+                break;
+            }
+        }
+        if self.expect_op(")").is_err() {
+            while !self.check_op(":") && !self.at_end() && !self.check_kind(&TokenKind::Newline) {
+                self.advance();
+            }
+        }
+        list_params
+    }
+
+    /// A block after a `:`: the simple statements on the same line, or the indented lines under it.
+    fn block(&mut self) -> Vec<Stmt> {
+        let mut list_body = Vec::new();
+        if !self.check_kind(&TokenKind::Newline) {
+            if let Ok(list_parsed) = self.simple_statements() {
+                list_body.extend(list_parsed);
+            }
+            return list_body;
+        }
+        let newline_at = self.start();
+        self.advance();
+        if !self.eat_kind(&TokenKind::Indent) {
+            let span = self.span(newline_at, newline_at);
+            self.report(
+                Diagnostic::new(
+                    Code::MissingBody,
+                    span,
+                    "a block is opened here but has no body",
+                )
+                .with_note("indent its body under it; write pass for an empty one"),
+            );
+            return list_body;
+        }
+        while !self.at_end() && !self.check_kind(&TokenKind::Dedent) {
+            if self.eat_kind(&TokenKind::Newline) {
+                continue;
+            }
+            if self.check_kind(&TokenKind::Indent) {
+                let span = self.span_here();
+                self.report(
+                    Diagnostic::new(
+                        Code::UnexpectedBody,
+                        span,
+                        "this line is indented as if under a block, but nothing above opens one",
+                    )
+                    .with_note("indent it as the lines before it"),
+                );
+                self.advance();
+                continue;
+            }
+            self.statement(&mut list_body);
+        }
+        self.eat_kind(&TokenKind::Dedent);
+        list_body
+    }
+
+    fn simple_statements(&mut self) -> Result<Vec<Stmt>, Fault> {
+        let mut list_statements = Vec::new();
+        loop {
+            let start = self.start();
+            match self.simple_statement(start) {
+                Ok(Some(statement)) => list_statements.push(statement),
+                Ok(None) => {}
+                Err(fault) => {
+                    self.synchronize();
+                    return if list_statements.is_empty() {
+                        Err(fault)
+                    } else {
+                        Ok(list_statements)
+                    };
+                }
+            }
+            if self.check_op(";") {
+                let span = self.span_here();
+                self.report(
+                    Diagnostic::new(Code::NotInRuna, span, "one statement a line")
+                        .with_note("put the next statement on a line of its own"),
+                );
+                self.advance();
+                if self.check_kind(&TokenKind::Newline) || self.at_end() {
+                    break;
+                }
+                continue;
+            }
+            break;
+        }
+        self.end_of_line();
+        Ok(list_statements)
+    }
+
+    fn simple_statement(&mut self, start: usize) -> Result<Option<Stmt>, Fault> {
+        let word = match self.peek() {
+            TokenKind::Name(word) => word.clone(),
+            _ => String::new(),
+        };
+        let kind = match word.as_str() {
+            "pass" => {
+                self.advance();
+                StmtKind::Pass
+            }
+            "break" => {
+                self.advance();
+                StmtKind::Break
+            }
+            "continue" => {
+                self.advance();
+                StmtKind::Continue
+            }
+            "return" => {
+                self.advance();
+                let value = if self.is_expression_start() {
+                    Some(self.tuple_expression())
+                } else {
+                    None
+                };
+                StmtKind::Return { value }
+            }
+            "raise" => {
+                self.advance();
+                let mut value = None;
+                let mut cause = None;
+                if self.is_expression_start() {
+                    value = Some(self.expression());
+                    if self.eat_word("from") {
+                        cause = Some(self.expression());
+                    }
+                }
+                StmtKind::Raise { value, cause }
+            }
+            "import" | "from" => StmtKind::Import(self.import(start)?),
+            "global" | "nonlocal" => {
+                self.skip_line();
+                let span = self.span_from(start);
+                self.report(
+                    Diagnostic::new(Code::NotSupported, span, format!("Runa has no {word}"))
+                        .with_note(
+                            "globals are constants; pass values to tasks and return results",
+                        ),
+                );
+                return Ok(None);
+            }
+            "del" => {
+                self.skip_line();
+                let span = self.span_from(start);
+                self.report(
+                    Diagnostic::new(Code::NotSupported, span, "Runa has no del")
+                        .with_note("take a key out of a dict with d.pop(key), an item of a list with items.pop(index)"),
+                );
+                return Ok(None);
+            }
+            "assert" => {
+                self.skip_line();
+                let span = self.span_from(start);
+                self.report(
+                    Diagnostic::new(Code::NotSupported, span, "Runa has no assert")
+                        .with_note("write if not …: Fail(\"…\")"),
+                );
+                return Ok(None);
+            }
+            _ => return self.expression_statement(start).map(Some),
+        };
+        Ok(Some(Stmt {
+            kind,
+            span: self.span_from(start),
+        }))
+    }
+
+    fn skip_line(&mut self) {
+        while !self.at_end() && !self.check_kind(&TokenKind::Newline) && !self.check_op(";") {
+            self.advance();
+        }
+    }
+
+    fn is_expression_start(&self) -> bool {
+        !matches!(
+            self.peek(),
+            TokenKind::Newline
+                | TokenKind::End
+                | TokenKind::Dedent
+                | TokenKind::Indent
+                | TokenKind::Op(";" | ")" | "]" | "}" | "=" | ":")
+        )
+    }
+
+    fn expression_statement(&mut self, start: usize) -> Result<Stmt, Fault> {
+        if !self.is_expression_start() {
+            let found = Self::describe(self.peek());
+            let span = self.span_here();
+            self.report(Diagnostic::new(
+                Code::NotValue,
+                span,
+                format!("expected a statement here, found {found}"),
+            ));
+            return Err(Fault);
+        }
+        let first = self.tuple_expression();
+        if self.check_op(":") {
+            self.advance();
+            let annotation = self.expression();
+            if self.eat_op("=") {
+                let value = self.tuple_expression();
+                return Ok(Stmt {
+                    kind: StmtKind::Assign {
+                        target: first,
+                        annotation: Some(annotation),
+                        value,
+                    },
+                    span: self.span_from(start),
+                });
+            }
+            return Ok(Stmt {
+                kind: StmtKind::Declare {
+                    target: first,
+                    annotation,
+                },
+                span: self.span_from(start),
+            });
+        }
+        if self.check_op("=") {
+            let mut list_targets = vec![first];
+            let mut value = None;
+            while self.eat_op("=") {
+                let next = self.tuple_expression();
+                if let Some(previous) = value.replace(next) {
+                    list_targets.push(previous);
+                }
+            }
+            let value = value.unwrap_or(Expr {
+                kind: ExprKind::Error,
+                span: self.span_here(),
+            });
+            if list_targets.len() > 1 {
+                let span = self.span_from(start);
+                self.report(
+                    Diagnostic::new(Code::AssignmentForm, span, "Runa has no chained assignment")
+                        .with_note("assign each name on its own line"),
+                );
+            }
+            let target = list_targets.remove(0);
+            return Ok(Stmt {
+                kind: StmtKind::Assign {
+                    target,
+                    annotation: None,
+                    value,
+                },
+                span: self.span_from(start),
+            });
+        }
+        for (operator, op) in Self::PARSER_AUGMENTED {
+            if self.check_op(operator) {
+                let operator_span = self.span_here();
+                self.advance();
+                let value = self.tuple_expression();
+                let Some(op) = op else {
+                    self.report(
+                        Diagnostic::new(
+                            Code::NotYetSupported,
+                            operator_span,
+                            format!("Runa has no {operator}"),
+                        )
+                        .with_note("Runa has no bitwise operators yet"),
+                    );
+                    return Err(Fault);
+                };
+                return Ok(Stmt {
+                    kind: StmtKind::AugAssign {
+                        target: first,
+                        op,
+                        value,
+                    },
+                    span: self.span_from(start),
+                });
+            }
+        }
+        Ok(Stmt {
+            kind: StmtKind::Expr { value: first },
+            span: self.span_from(start),
+        })
+    }
+
+    fn import(&mut self, start: usize) -> Result<Import, Fault> {
+        let is_from = self.check_word("from");
+        self.advance();
+        let module_start = self.start();
+        let mut level = 0;
+        while self.check_op(".") || self.check_op("...") {
+            level += if self.check_op("...") { 3 } else { 1 };
+            self.advance();
+        }
+        let mut list_path = Vec::new();
+        if !(is_from && level > 0 && self.check_word("import")) {
+            list_path.push(self.module_name()?);
+            while self.eat_op(".") {
+                list_path.push(self.module_name()?);
+            }
+        }
+        let module_span = self.span_from(module_start);
+        if !is_from {
+            let alias = if self.eat_word("as") {
+                Some(self.expect_name("a name")?)
+            } else {
+                None
+            };
+            if self.check_op(",") {
+                let span = self.span_here();
+                self.report(
+                    Diagnostic::new(Code::NotInRuna, span, "one module an import")
+                        .with_note("import each module on its own line"),
+                );
+                return Err(Fault);
+            }
+            return Ok(Import {
+                level,
+                list_path,
+                module_span,
+                alias,
+                list_names: None,
+                span: self.span_from(start),
+            });
+        }
+        if !self.eat_word("import") {
+            let span = self.span_here();
+            self.report(Diagnostic::new(
+                Code::ExpectedToken,
+                span,
+                "expected import after the module's name",
+            ));
+            return Err(Fault);
+        }
+        let is_parenthesised = self.eat_op("(");
+        let mut list_names = Vec::new();
+        if self.check_op("*") {
+            let span = self.span_here();
+            self.advance();
+            self.report(
+                Diagnostic::new(Code::NotInRuna, span, "Runa has no import *")
+                    .with_note("name what you use: from runa import Do, Ask"),
+            );
+        } else {
+            loop {
+                let name = self.expect_name("a name to import")?;
+                let alias = if self.eat_word("as") {
+                    Some(self.expect_name("a name")?)
+                } else {
+                    None
+                };
+                list_names.push(ImportName { name, alias });
+                if !self.eat_op(",") {
+                    break;
+                }
+                if is_parenthesised && self.check_op(")") {
+                    break;
+                }
+            }
+        }
+        if is_parenthesised {
+            self.expect_op(")")?;
+        }
+        Ok(Import {
+            level,
+            list_path,
+            module_span,
+            alias: None,
+            list_names: Some(list_names),
+            span: self.span_from(start),
+        })
+    }
+
+    fn module_name(&mut self) -> Result<Ident, Fault> {
+        if let TokenKind::Name(name) = self.peek().clone() {
+            let span = self.span_here();
+            self.advance();
+            if !Self::is_module_name(&name) {
+                let note = if Self::PARSER_RESERVED_MODULES.contains(&name.as_str()) {
+                    format!("{name} is Runa's own; import it whole, not from a package")
+                } else {
+                    "a module's name is letters, digits and _, not a keyword".to_string()
+                };
+                if !Self::PARSER_RESERVED_MODULES.contains(&name.as_str()) {
+                    self.report(
+                        Diagnostic::new(
+                            Code::NotModuleName,
+                            span,
+                            format!("{name} cannot name a module"),
+                        )
+                        .with_note(note),
+                    );
+                }
+            }
+            return Ok(Ident { name, span });
+        }
+        self.expect_name("a module's name")
+    }
+
+    fn if_statement(&mut self, start: usize) -> Result<Stmt, Fault> {
+        self.advance();
+        let condition = self.named_expression();
+        self.expect_colon()?;
+        let span = self.span_from(start);
+        let list_body = self.block();
+        let mut list_branches = vec![Branch {
+            condition,
+            list_body,
+            span,
+        }];
+        let mut otherwise = None;
+        loop {
+            let branch_start = self.start();
+            if self.eat_word("elif") {
+                let condition = self.named_expression();
+                self.expect_colon()?;
+                let span = self.span_from(branch_start);
+                let list_body = self.block();
+                list_branches.push(Branch {
+                    condition,
+                    list_body,
+                    span,
+                });
+                continue;
+            }
+            if self.eat_word("else") {
+                self.expect_colon()?;
+                let span = self.span_from(branch_start);
+                let list_body = self.block();
+                otherwise = Some(Block { list_body, span });
+            }
+            break;
+        }
+        Ok(Stmt {
+            kind: StmtKind::If {
+                list_branches,
+                otherwise,
+            },
+            span,
+        })
+    }
+
+    fn expect_colon(&mut self) -> Result<(), Fault> {
+        if self.expect_op(":").is_err() {
+            self.synchronize();
+            return Err(Fault);
+        }
+        Ok(())
+    }
+
+    fn loop_else(&mut self) {
+        let start = self.start();
+        if self.eat_word("else") {
+            if self.expect_colon().is_err() {
+                return;
+            }
+            let span = self.span_from(start);
+            self.block();
+            self.report(
+                Diagnostic::new(Code::LoopElse, span, "Runa has no else on a loop")
+                    .with_note("keep a flag, or test after the loop"),
+            );
+        }
+    }
+
+    fn while_statement(&mut self, start: usize) -> Result<Stmt, Fault> {
+        self.advance();
+        let condition = self.named_expression();
+        self.expect_colon()?;
+        let span = self.span_from(start);
+        let list_body = self.block();
+        self.loop_else();
+        Ok(Stmt {
+            kind: StmtKind::While {
+                condition,
+                list_body,
+            },
+            span,
+        })
+    }
+
+    fn for_statement(&mut self, start: usize) -> Result<Stmt, Fault> {
+        self.advance();
+        let target = self.target_list();
+        if !self.eat_word("in") {
+            let span = self.span_here();
+            self.report(Diagnostic::new(
+                Code::ExpectedToken,
+                span,
+                "expected in after the for loop's target",
+            ));
+            self.synchronize();
+            return Err(Fault);
+        }
+        let iterable = self.tuple_expression();
+        self.expect_colon()?;
+        let span = self.span_from(start);
+        let list_body = self.block();
+        self.loop_else();
+        Ok(Stmt {
+            kind: StmtKind::For {
+                target,
+                iterable,
+                list_body,
+            },
+            span,
+        })
+    }
+
+    /// The targets of a `for`, before its `in`: names, items and tuples of them.
+    fn target_list(&mut self) -> Expr {
+        let start = self.start();
+        let first = self.bitwise_or();
+        if !self.check_op(",") {
+            return first;
+        }
+        let mut list_items = vec![first];
+        while self.eat_op(",") {
+            if self.check_word("in") {
+                break;
+            }
+            list_items.push(self.bitwise_or());
+        }
+        Expr {
+            kind: ExprKind::Tuple { list_items },
+            span: self.span_from(start),
+        }
+    }
+
+    fn try_statement(&mut self, start: usize) -> Result<Stmt, Fault> {
+        self.advance();
+        self.expect_colon()?;
+        let span = self.span_from(start);
+        let list_body = self.block();
+        let mut list_handlers = Vec::new();
+        let mut otherwise = None;
+        let mut finally = None;
+        loop {
+            let clause_start = self.start();
+            if !self.eat_word("except") {
+                break;
+            }
+            if self.check_op("*") {
+                let star = self.span_here();
+                self.advance();
+                self.report(
+                    Diagnostic::new(Code::NotSupported, star, "Runa has no except*")
+                        .with_note("catch Failure, or the kind you expect"),
+                );
+            }
+            let mut kinds = None;
+            let mut name = None;
+            if !self.check_op(":") {
+                kinds = Some(self.expression());
+                if self.eat_word("as") {
+                    name = self.expect_name("a name").ok();
+                }
+            }
+            self.expect_colon()?;
+            let span = self.span_from(clause_start);
+            let list_clause = self.block();
+            list_handlers.push(ExceptClause {
+                kinds,
+                name,
+                list_body: list_clause,
+                span,
+            });
+        }
+        let else_start = self.start();
+        if self.eat_word("else") {
+            self.expect_colon()?;
+            let span = self.span_from(else_start);
+            otherwise = Some(Block {
+                list_body: self.block(),
+                span,
+            });
+        }
+        let finally_start = self.start();
+        if self.eat_word("finally") {
+            self.expect_colon()?;
+            let span = self.span_from(finally_start);
+            finally = Some(Block {
+                list_body: self.block(),
+                span,
+            });
+        }
+        if list_handlers.is_empty() && finally.is_none() {
+            self.report(
+                Diagnostic::new(
+                    Code::ExpectedToken,
+                    span,
+                    "a try needs an except or a finally",
+                )
+                .with_note("add except Failure as failure: or finally:"),
+            );
+        }
+        Ok(Stmt {
+            kind: StmtKind::Try {
+                list_body,
+                list_handlers,
+                otherwise,
+                finally,
+            },
+            span,
+        })
+    }
+
+    /// An expression list: one expression, or a tuple of several without parentheses.
+    fn tuple_expression(&mut self) -> Expr {
+        let start = self.start();
+        let first = self.star_or_expression();
+        if !self.check_op(",") {
+            return first;
+        }
+        let mut list_items = vec![first];
+        while self.eat_op(",") {
+            if !self.is_expression_start() {
+                break;
+            }
+            list_items.push(self.star_or_expression());
+        }
+        Expr {
+            kind: ExprKind::Tuple { list_items },
+            span: self.span_from(start),
+        }
+    }
+
+    fn star_or_expression(&mut self) -> Expr {
+        if self.check_op("*") {
+            let start = self.start();
+            self.advance();
+            self.bitwise_or();
+            let span = self.span_from(start);
+            self.report(
+                Diagnostic::new(Code::AssignmentForm, span, "Runa has no starred values")
+                    .with_note("index or slice the sequence: first, rest = items[0], items[1:]"),
+            );
+            return Expr {
+                kind: ExprKind::Error,
+                span,
+            };
+        }
+        self.named_expression()
+    }
+
+    /// An expression where `:=` could stand, which Runa refuses.
+    fn named_expression(&mut self) -> Expr {
+        let start = self.start();
+        let expr = self.expression();
+        if self.check_op(":=") {
+            self.advance();
+            self.expression();
+            let span = self.span_from(start);
+            self.report(
+                Diagnostic::new(Code::AssignmentForm, span, "Runa has no :=")
+                    .with_note("assign the value on the line before"),
+            );
+            return Expr {
+                kind: ExprKind::Error,
+                span,
+            };
+        }
+        expr
+    }
+
+    /// An expression: a conditional expression, or a `lambda`, refused.
+    pub fn expression(&mut self) -> Expr {
+        let start = self.start();
+        if self.check_word("lambda") {
+            self.advance();
+            while !self.check_op(":") && !self.at_end() && !self.check_kind(&TokenKind::Newline) {
+                self.advance();
+            }
+            self.eat_op(":");
+            self.expression();
+            let span = self.span_from(start);
+            self.report(
+                Diagnostic::new(Code::NotSupported, span, "Runa has no lambda")
+                    .with_note("Runa has no function values; sort tuples, or write a loop"),
+            );
+            return Expr {
+                kind: ExprKind::Error,
+                span,
+            };
+        }
+        if self.check_word("yield") {
+            self.advance();
+            if self.is_expression_start() {
+                self.tuple_expression();
+            }
+            let span = self.span_from(start);
+            self.report(
+                Diagnostic::new(Code::NotSupported, span, "Runa has no generators")
+                    .with_note("return a list; use a comprehension"),
+            );
+            return Expr {
+                kind: ExprKind::Error,
+                span,
+            };
+        }
+        let then = self.disjunction();
+        if self.check_word("if") {
+            self.advance();
+            let test = self.disjunction();
+            if !self.eat_word("else") {
+                let span = self.span_here();
+                self.report(Diagnostic::new(
+                    Code::ExpectedToken,
+                    span,
+                    "expected else in the conditional expression",
+                ));
+                return Expr {
+                    kind: ExprKind::Error,
+                    span: self.span_from(start),
+                };
+            }
+            let otherwise = self.expression();
+            return Expr {
+                kind: ExprKind::IfExp {
+                    test: Box::new(test),
+                    then: Box::new(then),
+                    otherwise: Box::new(otherwise),
+                },
+                span: self.span_from(start),
+            };
+        }
+        then
+    }
+
+    fn disjunction(&mut self) -> Expr {
+        let start = self.start();
+        let first = self.conjunction();
+        if !self.check_word("or") {
+            return first;
+        }
+        let mut list_operands = vec![first];
+        while self.eat_word("or") {
+            list_operands.push(self.conjunction());
+        }
+        Expr {
+            kind: ExprKind::BoolOp {
+                is_and: false,
+                list_operands,
+            },
+            span: self.span_from(start),
+        }
+    }
+
+    fn conjunction(&mut self) -> Expr {
+        let start = self.start();
+        let first = self.inversion();
+        if !self.check_word("and") {
+            return first;
+        }
+        let mut list_operands = vec![first];
+        while self.eat_word("and") {
+            list_operands.push(self.inversion());
+        }
+        Expr {
+            kind: ExprKind::BoolOp {
+                is_and: true,
+                list_operands,
+            },
+            span: self.span_from(start),
+        }
+    }
+
+    fn inversion(&mut self) -> Expr {
+        let start = self.start();
+        if self.eat_word("not") {
+            let operand = self.inversion();
+            return Expr {
+                kind: ExprKind::Unary {
+                    op: UnOp::Not,
+                    operand: Box::new(operand),
+                },
+                span: self.span_from(start),
+            };
+        }
+        self.comparison()
+    }
+
+    fn comparison(&mut self) -> Expr {
+        let start = self.start();
+        let left = self.bitwise_or();
+        let mut list_comparisons = Vec::new();
+        loop {
+            let op = match self.peek() {
+                TokenKind::Op("==") => CmpOp::Eq,
+                TokenKind::Op("!=") => CmpOp::Ne,
+                TokenKind::Op("<") => CmpOp::Lt,
+                TokenKind::Op("<=") => CmpOp::Le,
+                TokenKind::Op(">") => CmpOp::Gt,
+                TokenKind::Op(">=") => CmpOp::Ge,
+                TokenKind::Name(word) if word == "in" => CmpOp::In,
+                TokenKind::Name(word) if word == "is" => {
+                    if matches!(self.peek_at(1), TokenKind::Name(next) if next == "not") {
+                        self.advance();
+                        CmpOp::IsNot
+                    } else {
+                        CmpOp::Is
+                    }
+                }
+                TokenKind::Name(word)
+                    if word == "not"
+                        && matches!(self.peek_at(1), TokenKind::Name(next) if next == "in") =>
+                {
+                    self.advance();
+                    CmpOp::NotIn
+                }
+                _ => break,
+            };
+            self.advance();
+            let right = self.bitwise_or();
+            list_comparisons.push((op, right));
+        }
+        if list_comparisons.is_empty() {
+            return left;
+        }
+        Expr {
+            kind: ExprKind::Compare {
+                left: Box::new(left),
+                list_comparisons,
+            },
+            span: self.span_from(start),
+        }
+    }
+
+    /// `a | b`: kept as a union for annotations; refused as a value by the checker.
+    fn bitwise_or(&mut self) -> Expr {
+        let start = self.start();
+        let mut left = self.bitwise_other();
+        while self.check_op("|") {
+            self.advance();
+            let right = self.bitwise_other();
+            left = Expr {
+                kind: ExprKind::Binary {
+                    op: BinOp::BitOr,
+                    left: Box::new(left),
+                    right: Box::new(right),
+                },
+                span: self.span_from(start),
+            };
+        }
+        left
+    }
+
+    fn bitwise_other(&mut self) -> Expr {
+        let start = self.start();
+        let mut left = self.arithmetic();
+        while let TokenKind::Op(operator @ ("^" | "&" | "<<" | ">>")) = self.peek().clone() {
+            self.advance();
+            self.arithmetic();
+            let span = self.span_from(start);
+            self.report(
+                Diagnostic::new(
+                    Code::NotYetSupported,
+                    span,
+                    format!("Runa has no {operator}"),
+                )
+                .with_note("Runa has no bitwise operators yet"),
+            );
+            left = Expr {
+                kind: ExprKind::Error,
+                span,
+            };
+        }
+        left
+    }
+
+    fn arithmetic(&mut self) -> Expr {
+        let start = self.start();
+        let mut left = self.term();
+        loop {
+            let op = match self.peek() {
+                TokenKind::Op("+") => BinOp::Add,
+                TokenKind::Op("-") => BinOp::Sub,
+                _ => break,
+            };
+            self.advance();
+            let right = self.term();
+            left = Expr {
+                kind: ExprKind::Binary {
+                    op,
+                    left: Box::new(left),
+                    right: Box::new(right),
+                },
+                span: self.span_from(start),
+            };
+        }
+        left
+    }
+
+    fn term(&mut self) -> Expr {
+        let start = self.start();
+        let mut left = self.factor();
+        loop {
+            let op = match self.peek() {
+                TokenKind::Op("*") => BinOp::Mul,
+                TokenKind::Op("/") => BinOp::Div,
+                TokenKind::Op("//") => BinOp::FloorDiv,
+                TokenKind::Op("%") => BinOp::Mod,
+                TokenKind::Op("@") => {
+                    let span = self.span_here();
+                    self.report(
+                        Diagnostic::new(Code::NotYetSupported, span, "Runa has no @ operator")
+                            .with_note("Runa has no matrices"),
+                    );
+                    BinOp::Mul
+                }
+                _ => break,
+            };
+            self.advance();
+            let right = self.factor();
+            left = Expr {
+                kind: ExprKind::Binary {
+                    op,
+                    left: Box::new(left),
+                    right: Box::new(right),
+                },
+                span: self.span_from(start),
+            };
+        }
+        left
+    }
+
+    fn factor(&mut self) -> Expr {
+        let start = self.start();
+        let op = match self.peek() {
+            TokenKind::Op("-") => Some(UnOp::Neg),
+            TokenKind::Op("+") => Some(UnOp::Pos),
+            TokenKind::Op("~") => {
+                self.advance();
+                self.factor();
+                let span = self.span_from(start);
+                self.report(
+                    Diagnostic::new(Code::NotYetSupported, span, "Runa has no ~")
+                        .with_note("Runa has no bitwise operators yet"),
+                );
+                return Expr {
+                    kind: ExprKind::Error,
+                    span,
+                };
+            }
+            _ => None,
+        };
+        if let Some(op) = op {
+            self.advance();
+            let operand = self.factor();
+            if let (UnOp::Neg, ExprKind::Int { value }) = (op, &operand.kind) {
+                return Expr {
+                    kind: ExprKind::Int {
+                        value: value.wrapping_neg(),
+                    },
+                    span: self.span_from(start),
+                };
+            }
+            return Expr {
+                kind: ExprKind::Unary {
+                    op,
+                    operand: Box::new(operand),
+                },
+                span: self.span_from(start),
+            };
+        }
+        self.power()
+    }
+
+    fn power(&mut self) -> Expr {
+        let start = self.start();
+        let base = self.await_primary();
+        if self.eat_op("**") {
+            let exponent = self.factor();
+            return Expr {
+                kind: ExprKind::Binary {
+                    op: BinOp::Pow,
+                    left: Box::new(base),
+                    right: Box::new(exponent),
+                },
+                span: self.span_from(start),
+            };
+        }
+        base
+    }
+
+    fn await_primary(&mut self) -> Expr {
+        let start = self.start();
+        if self.eat_word("await") {
+            self.primary();
+            let span = self.span_from(start);
+            self.report(
+                Diagnostic::new(Code::AsyncSyntax, span, "Runa has no await")
+                    .with_note("a job is a separate agent: Async(task, …), then Wait(job)"),
+            );
+            return Expr {
+                kind: ExprKind::Error,
+                span,
+            };
+        }
+        self.primary()
+    }
+
+    fn primary(&mut self) -> Expr {
+        let start = self.start();
+        let mut value = self.atom();
+        loop {
+            if self.eat_op(".") {
+                let Ok(attribute) = self.expect_name("a name after .") else {
+                    return Expr {
+                        kind: ExprKind::Error,
+                        span: self.span_from(start),
+                    };
+                };
+                value = Expr {
+                    kind: ExprKind::Attribute {
+                        value: Box::new(value),
+                        attribute,
+                    },
+                    span: self.span_from(start),
+                };
+            } else if self.eat_op("(") {
+                let (list_args, list_keywords) = self.arguments();
+                value = Expr {
+                    kind: ExprKind::Call {
+                        function: Box::new(value),
+                        list_args,
+                        list_keywords,
+                    },
+                    span: self.span_from(start),
+                };
+            } else if self.eat_op("[") {
+                let index = self.subscript();
+                if self.expect_op("]").is_err() {
+                    return Expr {
+                        kind: ExprKind::Error,
+                        span: self.span_from(start),
+                    };
+                }
+                value = Expr {
+                    kind: ExprKind::Subscript {
+                        value: Box::new(value),
+                        index: Box::new(index),
+                    },
+                    span: self.span_from(start),
+                };
+            } else {
+                break;
+            }
+        }
+        value
+    }
+
+    fn arguments(&mut self) -> (Vec<Expr>, Vec<KeywordArg>) {
+        let mut list_args = Vec::new();
+        let mut list_keywords: Vec<KeywordArg> = Vec::new();
+        while !self.check_op(")") && !self.at_end() {
+            let start = self.start();
+            if self.check_op("*") || self.check_op("**") {
+                let marker = Self::describe(self.peek());
+                self.advance();
+                self.expression();
+                let span = self.span_from(start);
+                self.report(
+                    Diagnostic::new(
+                        Code::AssignmentForm,
+                        span,
+                        format!("Runa has no {marker} in a call"),
+                    )
+                    .with_note("pass each argument by itself"),
+                );
+            } else if matches!(self.peek(), TokenKind::Name(_))
+                && matches!(self.peek_at(1), TokenKind::Op("="))
+            {
+                let Ok(name) = self.expect_name("a keyword") else {
+                    break;
+                };
+                self.advance();
+                let value = self.expression();
+                list_keywords.push(KeywordArg { name, value });
+            } else {
+                let value = self.named_expression();
+                if self.check_word("for") {
+                    let list_generators = self.comprehension_clauses();
+                    list_args.push(Expr {
+                        kind: ExprKind::Generator {
+                            element: Box::new(value),
+                            list_generators,
+                        },
+                        span: self.span_from(start),
+                    });
+                } else {
+                    if !list_keywords.is_empty() {
+                        self.report(Diagnostic::new(
+                            Code::ExpectedToken,
+                            value.span,
+                            "a positional argument comes before the keyword arguments",
+                        ));
+                    }
+                    list_args.push(value);
+                }
+            }
+            if !self.eat_op(",") {
+                break;
+            }
+        }
+        if self.expect_op(")").is_err() {
+            while !self.check_op(")") && !self.at_end() && !self.check_kind(&TokenKind::Newline) {
+                self.advance();
+            }
+            self.eat_op(")");
+        }
+        (list_args, list_keywords)
+    }
+
+    fn subscript(&mut self) -> Expr {
+        let start = self.start();
+        let first = self.slice_item();
+        if !self.check_op(",") {
+            return first;
+        }
+        let mut list_items = vec![first];
+        while self.eat_op(",") {
+            if self.check_op("]") {
+                break;
+            }
+            list_items.push(self.slice_item());
+        }
+        Expr {
+            kind: ExprKind::Tuple { list_items },
+            span: self.span_from(start),
+        }
+    }
+
+    fn slice_item(&mut self) -> Expr {
+        let start = self.start();
+        let lower = if self.check_op(":") {
+            None
+        } else {
+            let value = self.expression();
+            if !self.check_op(":") {
+                return value;
+            }
+            Some(Box::new(value))
+        };
+        self.advance();
+        let upper = if self.check_op(":") || self.check_op("]") || self.check_op(",") {
+            None
+        } else {
+            Some(Box::new(self.expression()))
+        };
+        let step = if self.eat_op(":") {
+            if self.check_op("]") || self.check_op(",") {
+                None
+            } else {
+                Some(Box::new(self.expression()))
+            }
+        } else {
+            None
+        };
+        Expr {
+            kind: ExprKind::Slice { lower, upper, step },
+            span: self.span_from(start),
+        }
+    }
+
+    fn comprehension_clauses(&mut self) -> Vec<Comprehension> {
+        let mut list_generators = Vec::new();
+        while self.check_word("for") || self.check_word("async") {
+            let start = self.start();
+            if self.eat_word("async") {
+                let span = self.span_from(start);
+                self.report(
+                    Diagnostic::new(Code::AsyncSyntax, span, "Runa has no async for")
+                        .with_note("a job is a separate agent: Async(task, …), then Wait(job)"),
+                );
+            }
+            self.advance();
+            let target = self.target_list();
+            if !self.eat_word("in") {
+                let span = self.span_here();
+                self.report(Diagnostic::new(
+                    Code::ExpectedToken,
+                    span,
+                    "expected in after the comprehension's target",
+                ));
+                break;
+            }
+            let iterable = self.disjunction();
+            let mut list_conditions = Vec::new();
+            while self.eat_word("if") {
+                list_conditions.push(self.disjunction());
+            }
+            list_generators.push(Comprehension {
+                target,
+                iterable,
+                list_conditions,
+            });
+        }
+        list_generators
+    }
+
+    fn atom(&mut self) -> Expr {
+        let start = self.start();
+        let token = self.peek().clone();
+        let kind = match token {
+            TokenKind::Name(name) => match name.as_str() {
+                "None" => {
+                    self.advance();
+                    ExprKind::None
+                }
+                "True" | "False" => {
+                    self.advance();
+                    ExprKind::Bool {
+                        value: name == "True",
+                    }
+                }
+                _ if Self::is_keyword(&name) => {
+                    let span = self.span_here();
+                    self.report(Diagnostic::new(
+                        Code::NotValue,
+                        span,
+                        format!("{name} is a keyword, not a value"),
+                    ));
+                    if !matches!(name.as_str(), "else" | "in" | "for" | "if") {
+                        self.advance();
+                    }
+                    ExprKind::Error
+                }
+                _ => {
+                    self.advance();
+                    ExprKind::Name { name }
+                }
+            },
+            TokenKind::Int(value) => {
+                self.advance();
+                ExprKind::Int { value }
+            }
+            TokenKind::Float(value) => {
+                self.advance();
+                ExprKind::Float { value }
+            }
+            TokenKind::Str(_) => return self.strings(),
+            TokenKind::Op("...") => {
+                self.advance();
+                ExprKind::Ellipsis
+            }
+            TokenKind::Op("(") => return self.parenthesised(),
+            TokenKind::Op("[") => return self.list_display(),
+            TokenKind::Op("{") => return self.brace_display(),
+            other => {
+                let found = Self::describe(&other);
+                let span = self.span_here();
+                self.report(Diagnostic::new(
+                    Code::NotValue,
+                    span,
+                    format!("expected a value here, found {found}"),
+                ));
+                if !matches!(
+                    other,
+                    TokenKind::Newline | TokenKind::End | TokenKind::Dedent | TokenKind::Indent
+                ) && !matches!(other, TokenKind::Op(")" | "]" | "}" | ":" | ","))
+                {
+                    self.advance();
+                }
+                ExprKind::Error
+            }
+        };
+        Expr {
+            kind,
+            span: self.span_from(start),
+        }
+    }
+
+    fn parenthesised(&mut self) -> Expr {
+        let start = self.start();
+        self.advance();
+        if self.eat_op(")") {
+            return Expr {
+                kind: ExprKind::Tuple {
+                    list_items: Vec::new(),
+                },
+                span: self.span_from(start),
+            };
+        }
+        let first = self.star_or_expression();
+        if self.check_word("for") {
+            let list_generators = self.comprehension_clauses();
+            self.expect_op(")").ok();
+            return Expr {
+                kind: ExprKind::Generator {
+                    element: Box::new(first),
+                    list_generators,
+                },
+                span: self.span_from(start),
+            };
+        }
+        if self.eat_op(")") {
+            return Expr {
+                kind: first.kind,
+                span: self.span_from(start),
+            };
+        }
+        let mut list_items = vec![first];
+        while self.eat_op(",") {
+            if self.check_op(")") {
+                break;
+            }
+            list_items.push(self.star_or_expression());
+        }
+        if self.expect_op(")").is_err() {
+            return Expr {
+                kind: ExprKind::Error,
+                span: self.span_from(start),
+            };
+        }
+        Expr {
+            kind: ExprKind::Tuple { list_items },
+            span: self.span_from(start),
+        }
+    }
+
+    fn list_display(&mut self) -> Expr {
+        let start = self.start();
+        self.advance();
+        let mut list_items = Vec::new();
+        if !self.check_op("]") {
+            let first = self.star_or_expression();
+            if self.check_word("for") {
+                let list_generators = self.comprehension_clauses();
+                self.expect_op("]").ok();
+                return Expr {
+                    kind: ExprKind::ListComp {
+                        element: Box::new(first),
+                        list_generators,
+                    },
+                    span: self.span_from(start),
+                };
+            }
+            list_items.push(first);
+            while self.eat_op(",") {
+                if self.check_op("]") {
+                    break;
+                }
+                list_items.push(self.star_or_expression());
+            }
+        }
+        if self.expect_op("]").is_err() {
+            return Expr {
+                kind: ExprKind::Error,
+                span: self.span_from(start),
+            };
+        }
+        Expr {
+            kind: ExprKind::List { list_items },
+            span: self.span_from(start),
+        }
+    }
+
+    fn brace_display(&mut self) -> Expr {
+        let start = self.start();
+        self.advance();
+        if self.eat_op("}") {
+            return Expr {
+                kind: ExprKind::Dict {
+                    list_entries: Vec::new(),
+                },
+                span: self.span_from(start),
+            };
+        }
+        if self.check_op("**") {
+            self.advance();
+            self.expression();
+            let span = self.span_from(start);
+            self.report(
+                Diagnostic::new(Code::AssignmentForm, span, "Runa has no ** in a dict")
+                    .with_note("copy the dict and update it: merged = dict(a); merged.update(b)"),
+            );
+            self.skip_to_close("}");
+            return Expr {
+                kind: ExprKind::Error,
+                span,
+            };
+        }
+        let first = self.expression();
+        if !self.check_op(":") {
+            if self.check_word("for") {
+                self.comprehension_clauses();
+            }
+            self.skip_to_close("}");
+            let span = self.span_from(start);
+            self.report(
+                Diagnostic::new(Code::NotYetSupported, span, "Runa has no sets yet")
+                    .with_note("use a dict's keys or a list"),
+            );
+            return Expr {
+                kind: ExprKind::Error,
+                span,
+            };
+        }
+        self.advance();
+        let first_value = self.expression();
+        if self.check_word("for") {
+            let list_generators = self.comprehension_clauses();
+            self.expect_op("}").ok();
+            return Expr {
+                kind: ExprKind::DictComp {
+                    key: Box::new(first),
+                    value: Box::new(first_value),
+                    list_generators,
+                },
+                span: self.span_from(start),
+            };
+        }
+        let mut list_entries = vec![(first, first_value)];
+        while self.eat_op(",") {
+            if self.check_op("}") {
+                break;
+            }
+            let key = self.expression();
+            if self.expect_op(":").is_err() {
+                self.skip_to_close("}");
+                return Expr {
+                    kind: ExprKind::Error,
+                    span: self.span_from(start),
+                };
+            }
+            let value = self.expression();
+            list_entries.push((key, value));
+        }
+        if self.expect_op("}").is_err() {
+            return Expr {
+                kind: ExprKind::Error,
+                span: self.span_from(start),
+            };
+        }
+        Expr {
+            kind: ExprKind::Dict { list_entries },
+            span: self.span_from(start),
+        }
+    }
+
+    fn skip_to_close(&mut self, close: &str) {
+        let mut depth = 0usize;
+        while !self.at_end() {
+            match self.peek() {
+                TokenKind::Op("(" | "[" | "{") => depth += 1,
+                TokenKind::Op(found @ (")" | "]" | "}")) => {
+                    if depth == 0 {
+                        if *found == close {
+                            self.advance();
+                        }
+                        return;
+                    }
+                    depth -= 1;
+                }
+                _ => {}
+            }
+            self.advance();
+        }
+    }
+
+    /// Adjacent string literals, joined into one string or f-string.
+    fn strings(&mut self) -> Expr {
+        let start = self.start();
+        let mut list_tokens: Vec<StrToken> = Vec::new();
+        while let TokenKind::Str(token) = self.peek().clone() {
+            list_tokens.push(token);
+            self.advance();
+        }
+        let span = self.span_from(start);
+        let is_fstring = list_tokens.iter().any(|token| token.is_fstring);
+        let is_triple = list_tokens.iter().any(|token| token.is_triple);
+        if !is_fstring {
+            let mut value = String::new();
+            for token in &list_tokens {
+                for part in &token.list_parts {
+                    if let RawPart::Text(text) = part {
+                        value.push_str(text);
+                    }
+                }
+            }
+            return Expr {
+                kind: ExprKind::Str { value, is_triple },
+                span,
+            };
+        }
+        let mut list_parts: Vec<FPart> = Vec::new();
+        for token in &list_tokens {
+            for part in self.fparts(&token.list_parts) {
+                match (list_parts.last_mut(), part) {
+                    (Some(FPart::Text { text: previous }), FPart::Text { text }) => {
+                        previous.push_str(&text);
+                    }
+                    (_, part) => list_parts.push(part),
+                }
+            }
+        }
+        Expr {
+            kind: ExprKind::FString { list_parts },
+            span,
+        }
+    }
+
+    fn fparts(&mut self, list_raw: &[RawPart]) -> Vec<FPart> {
+        let mut list_parts = Vec::new();
+        for raw in list_raw {
+            match raw {
+                RawPart::Text(text) => list_parts.push(FPart::Text { text: text.clone() }),
+                RawPart::Field(field) => {
+                    let list_tokens = Lexer::for_expression(
+                        self.source,
+                        field.expr_start,
+                        field.expr_end,
+                        self.list_diagnostics,
+                    )
+                    .lex();
+                    let mut inner = Parser::new(self.source, list_tokens, self.list_diagnostics);
+                    let value = inner.tuple_expression();
+                    if !inner.at_end() {
+                        let span = inner.span_here();
+                        inner.report(Diagnostic::new(
+                            Code::TrailingToken,
+                            span,
+                            "the f-string field's expression has ended, but it goes on",
+                        ));
+                    }
+                    let span = self.span(field.start, field.end);
+                    let conversion = match field.conversion {
+                        None | Some('r') | Some('s') => field.conversion,
+                        Some('a') => {
+                            self.report(
+                                Diagnostic::new(Code::NotBuiltin, span, "Runa has no !a")
+                                    .with_note("use !r"),
+                            );
+                            None
+                        }
+                        Some(other) => {
+                            self.report(
+                                Diagnostic::new(
+                                    Code::ExpectedToken,
+                                    span,
+                                    format!("!{other} is not a conversion"),
+                                )
+                                .with_note("write !r or !s"),
+                            );
+                            None
+                        }
+                    };
+                    let spec = field.spec.as_ref().map(|list_spec| self.fparts(list_spec));
+                    list_parts.push(FPart::Field {
+                        value,
+                        conversion,
+                        spec,
+                        span,
+                    });
+                }
+            }
+        }
+        list_parts
     }
 }

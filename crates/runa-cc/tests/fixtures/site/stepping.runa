@@ -1,10 +1,15 @@
-task release
-  run build
-  run test
-  do "Tag the release."
+from runa import Do
 
-task build
-  do "Build the app."
 
-task test
-  do "Run the tests."
+def release():
+    build()
+    test()
+    Do("Tag the release.")
+
+
+def build():
+    Do("Build the app.")
+
+
+def test():
+    Do("Run the tests.")

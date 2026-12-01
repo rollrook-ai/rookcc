@@ -1,4 +1,0 @@
-task deploy
-  run push("prod", "2.4")
-task push(env, version)
-  do "Push {version} to {env}."

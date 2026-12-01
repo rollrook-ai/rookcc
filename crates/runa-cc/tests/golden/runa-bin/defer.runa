@@ -1,5 +1,16 @@
-task release
-  defer do "Delete the branch tmp-release."
-  defer do "Tell the user the release is done."
-  do "Cut tmp-release and build it."
-  do "Tag the release."
+from runa import Defer, Do, Sh, Warn
+
+
+def release(branches: list[str]) -> None:
+    Defer(Do, "Delete the branch tmp-release.")
+    for branch in branches:
+        Defer(Do, f"Delete {branch}.")
+
+    @Defer
+    def stop_server():
+        stopped = Sh("kill $(cat server.pid)")
+        if not stopped.ok:
+            Warn(f"the server did not stop: {stopped.out}, because {error}")
+
+    Do("Cut tmp-release and build it.")
+    Do("Tag the release.")

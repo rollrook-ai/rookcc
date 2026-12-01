@@ -1,3 +1,6 @@
-task review-pr-42
-  let base_branch = "main"
-  do "Review the pull request against {base_branch}."
+from runa import Do
+
+
+def review_pr_42():
+    base_branch = "main"
+    Do(f"Review the pull request against {base_branch}.")

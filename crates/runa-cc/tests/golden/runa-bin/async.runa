@@ -1,9 +1,13 @@
-task ship
-  let tests = async run tests
-  do "Write the changelog while the tests run."
-  wait tests
-  do "Tell the user the tests say: {tests.result}"
+from runa import Async, Do, Wait
 
-task tests
-  do "Run every test."
-  return "all pass"
+
+def ship() -> None:
+    tests_job = Async(tests, "web-app")
+    Do("Write the changelog while the tests run.")
+    Wait(tests_job)
+    Do(f"Tell the user the tests say: {tests_job.result}")
+
+
+def tests(repo: str) -> str:
+    Do(f"Run every test of {repo}.")
+    return "all pass"

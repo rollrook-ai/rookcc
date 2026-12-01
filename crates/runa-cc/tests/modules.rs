@@ -3,7 +3,7 @@
 //! modules.md lists, and the manifest.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use runa_bin::{FunctionKind, Op, Operand, Part, RunaBin};
+use runa_bin::{Expr, FormatPart, FunctionKind, Op, RunaBin};
 use runa_cc::compiler::Compiler;
 use runa_cc::cookbook::Cookbook;
 use runa_cc::diagnostic::{Diagnostic, Severity};
@@ -51,7 +51,7 @@ fn assert_reported(unit: &Unit, code: &str, file: &str, line: usize, fragment: &
                 && diagnostic.span.start.line == line
                 && diagnostic.message.contains(fragment)
         }),
-        "expected {code} in {file} at line {line} with {fragment:?}, got {:#?}",
+        "expected {code} in {file} at line {line} with {fragment:?}, got {:?}",
         unit.list_diagnostics
             .iter()
             .map(|diagnostic| (
@@ -93,27 +93,21 @@ fn calls(function: &runa_bin::Function) -> Vec<usize> {
 }
 
 fn globals_read(function: &runa_bin::Function) -> Vec<usize> {
-    function
-        .list_instructions
-        .iter()
-        .filter_map(|instruction| match &instruction.op {
-            Op::Do { text } => Some(text),
-            _ => None,
-        })
-        .flat_map(|text| text.list_parts.iter())
-        .filter_map(|part| match part {
-            Part::Ref(Operand::Global { global }) => Some(global.0),
-            _ => None,
-        })
-        .collect()
+    let mut list_globals = Vec::new();
+    for instruction in &function.list_instructions {
+        if let Op::Do { text, .. } = &instruction.op {
+            text.collect_globals(&mut list_globals);
+        }
+    }
+    list_globals.into_iter().map(|global| global.0).collect()
 }
 
 #[test]
 fn a_qualified_run_and_global_read_reach_the_module_imported() {
     let runa_bin = build(&cookbook(json!({
         "cookbook.toml": MANIFEST,
-        "main.runa": "import optimize.diagnose\ntask main\n  run optimize.diagnose.check(\"k\")\n  do \"Over {optimize.diagnose.threshold}.\"\nstart main\n",
-        "optimize/diagnose.runa": "let threshold = \"0.8\"\ntask check(kernel)\n  do \"Profile {kernel} against {threshold}.\"\n",
+        "main.runa": "import optimize.diagnose\ndef main():\n    optimize.diagnose.check(\"k\")\n    Do(f\"Over {optimize.diagnose.threshold}.\")\nStart(main)\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
+        "optimize/diagnose.runa": "threshold = \"0.8\"\ndef check(kernel):\n    Do(f\"Profile {kernel} against {threshold}.\")\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
     })));
     let names: Vec<&str> = runa_bin
         .list_sources
@@ -139,8 +133,8 @@ fn a_qualified_run_and_global_read_reach_the_module_imported() {
 #[test]
 fn an_alias_binds_the_module_by_its_name() {
     let runa_bin = build(&cookbook(json!({
-        "main.runa": "import optimize.diagnose as diag\ntask main\n  run diag.check\n  let t = diag.threshold\n  do \"{diag.threshold} {t}\"\n",
-        "optimize/diagnose.runa": "let threshold = \"0.8\"\ntask check\n  do \"x\"\n",
+        "main.runa": "import optimize.diagnose as diag\ndef main():\n    diag.check()\n    t = diag.threshold\n    Do(f\"{diag.threshold} {t}\")\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
+        "optimize/diagnose.runa": "threshold = \"0.8\"\ndef check():\n    Do(\"x\")\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
     })));
     let main = function(&runa_bin, "main");
     assert_eq!(
@@ -149,7 +143,7 @@ fn an_alias_binds_the_module_by_its_name() {
     );
     assert!(main.list_instructions.iter().any(|instruction| matches!(
         &instruction.op,
-        Op::Let { value: Operand::Global { global }, .. } if global.0 == 0
+        Op::Assign { value: Expr::Global { global }, .. } if global.0 == 0
     )));
     assert_eq!(globals_read(main), [0]);
 }
@@ -157,8 +151,8 @@ fn an_alias_binds_the_module_by_its_name() {
 #[test]
 fn a_from_import_binds_tasks_and_globals_as_the_modules_own() {
     let runa_bin = build(&cookbook(json!({
-        "main.runa": "from deliver import deliver, write_report as report, channel\ntask main\n  run deliver\n  let r = run report(\"x\")\n  do \"To {channel}: {r}\"\n",
-        "deliver.runa": "let channel = \"slack\"\ntask deliver\n  do \"Ship.\"\ntask write_report(what)\n  return \"{what} done\"\n",
+        "main.runa": "from deliver import deliver, write_report as report, channel\ndef main():\n    deliver()\n    r = report(\"x\")\n    Do(f\"To {channel}: {r}\")\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
+        "deliver.runa": "channel = \"slack\"\ndef deliver():\n    Do(\"Ship.\")\ndef write_report(what):\n    return f\"{what} done\"\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
     })));
     let main = function(&runa_bin, "main");
     assert_eq!(
@@ -174,8 +168,8 @@ fn a_from_import_binds_tasks_and_globals_as_the_modules_own() {
 #[test]
 fn a_local_may_shadow_a_name_imported_by_from() {
     let unit = check(&cookbook(json!({
-        "main.runa": "from deliver import channel\ntask main\n  let channel = \"mail\"\n  do \"{channel}\"\n",
-        "deliver.runa": "let channel = \"slack\"\n",
+        "main.runa": "from deliver import channel\ndef main():\n    channel = \"mail\"\n    Do(f\"{channel}\")\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
+        "deliver.runa": "channel = \"slack\"\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
     })));
     assert!(errors(&unit).is_empty(), "{:#?}", unit.list_diagnostics);
 }
@@ -183,11 +177,11 @@ fn a_local_may_shadow_a_name_imported_by_from() {
 #[test]
 fn relative_imports_start_from_the_modules_package() {
     let runa_bin = build(&cookbook(json!({
-        "main.runa": "import optimize.loop\ntask main\n  run optimize.loop.go\n",
-        "optimize/loop.runa": "from . import diagnose\nfrom .helpers import retry\nfrom ..shared import notes\ntask go\n  run diagnose.check\n  run retry\n  do \"{notes}\"\n",
-        "optimize/diagnose.runa": "task check\n  do \"check\"\n",
-        "optimize/helpers.runa": "task retry\n  do \"retry\"\n",
-        "shared.runa": "let notes = \"n\"\n",
+        "main.runa": "import optimize.loop\ndef main():\n    optimize.loop.go()\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
+        "optimize/loop.runa": "from . import diagnose\nfrom .helpers import retry\nfrom ..shared import notes\ndef go():\n    diagnose.check()\n    retry()\n    Do(f\"{notes}\")\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
+        "optimize/diagnose.runa": "def check():\n    Do(\"check\")\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
+        "optimize/helpers.runa": "def retry():\n    Do(\"retry\")\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
+        "shared.runa": "notes = \"n\"\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
     })));
     let go = function(&runa_bin, "optimize.loop.go");
     assert_eq!(
@@ -204,12 +198,12 @@ fn relative_imports_start_from_the_modules_package() {
 #[test]
 fn a_relative_import_above_the_root_is_refused() {
     let unit = check(&cookbook(json!({
-        "main.runa": "from ..up import x\ntask main\n  do \"x\"\n",
+        "main.runa": "from ..up import x\ndef main():\n    Do(\"x\")\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
     })));
     assert_reported(&unit, "RL0125", "main.runa", 1, "above the cookbook's root");
     let unit = check(&cookbook(json!({
-        "main.runa": "task main\n  do \"x\"\n",
-        "a/b.runa": "from ...c import x\n",
+        "main.runa": "def main():\n    Do(\"x\")\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
+        "a/b.runa": "from ...c import x\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
     })));
     assert_reported(&unit, "RL0125", "a/b.runa", 1, "above");
 }
@@ -219,12 +213,12 @@ fn a_dependency_is_imported_by_its_name_with_dash_read_as_underscore() {
     let runa_bin = build(&cookbook_with(
         json!({
             "cookbook.toml": "[cookbook]\nname = \"demo\"\n\n[dependencies]\nruna-authoring = { path = \"../ra\" }\n",
-            "main.runa": "import runa_authoring.edit\nfrom runa_authoring.edit import tidy as clean\ntask main\n  run runa_authoring.edit.tidy\n  run clean\n",
+            "main.runa": "import runa_authoring.edit\nfrom runa_authoring.edit import tidy as clean\ndef main():\n    runa_authoring.edit.tidy()\n    clean()\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
         }),
         json!({
             "runa-authoring": { "files": {
                 "cookbook.toml": "[cookbook]\nname = \"runa-authoring\"\n",
-                "edit.runa": "rule \"Keep the style.\"\ntask tidy\n  do \"Tidy.\"\n",
+                "edit.runa": "Rule(\"Keep the style.\")\ndef tidy():\n    Do(\"Tidy.\")\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
             }},
         }),
     ));
@@ -240,14 +234,14 @@ fn a_dependency_is_imported_by_its_name_with_dash_read_as_underscore() {
 #[test]
 fn a_dependency_imports_its_own_modules_and_dependencies() {
     let runa_bin = build(&cookbook_with(
-        json!({ "main.runa": "import lib.api\ntask main\n  run lib.api.call\n" }),
+        json!({ "main.runa": "import lib.api\ndef main():\n    lib.api.call()\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n" }),
         json!({
             "lib": {
                 "files": {
-                    "api.runa": "from .inner import work\nimport base.core\ntask call\n  run work\n  run base.core.run_it\n",
-                    "inner.runa": "task work\n  do \"w\"\n",
+                    "api.runa": "from .inner import work\nimport base.core\ndef call():\n    work()\n    base.core.run_it()\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
+                    "inner.runa": "def work():\n    Do(\"w\")\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
                 },
-                "dependencies": { "base": { "files": { "core.runa": "task run_it\n  do \"r\"\n" } } },
+                "dependencies": { "base": { "files": { "core.runa": "def run_it():\n    Do(\"r\")\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n" } } },
             },
         }),
     ));
@@ -265,10 +259,10 @@ fn a_dependency_imports_its_own_modules_and_dependencies() {
 fn a_module_named_as_a_dependency_hides_it_with_a_warning() {
     let unit = check(&cookbook_with(
         json!({
-            "main.runa": "import tools.x\ntask main\n  run tools.x.t\n",
-            "tools/x.runa": "task t\n  do \"own\"\n",
+            "main.runa": "import tools.x\ndef main():\n    tools.x.t()\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
+            "tools/x.runa": "def t():\n    Do(\"own\")\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
         }),
-        json!({ "tools": { "files": { "x.runa": "task t\n  do \"dependency\"\n" } } }),
+        json!({ "tools": { "files": { "x.runa": "def t():\n    Do(\"dependency\")\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n" } } }),
     ));
     assert_reported(
         &unit,
@@ -280,10 +274,10 @@ fn a_module_named_as_a_dependency_hides_it_with_a_warning() {
     assert!(errors(&unit).is_empty());
     let runa_bin = build(&cookbook_with(
         json!({
-            "main.runa": "import tools.x\ntask main\n  run tools.x.t\n",
-            "tools/x.runa": "task t\n  do \"own\"\n",
+            "main.runa": "import tools.x\ndef main():\n    tools.x.t()\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
+            "tools/x.runa": "def t():\n    Do(\"own\")\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
         }),
-        json!({ "tools": { "files": { "x.runa": "task t\n  do \"dependency\"\n" } } }),
+        json!({ "tools": { "files": { "x.runa": "def t():\n    Do(\"dependency\")\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n" } } }),
     ));
     assert_eq!(
         runa_bin.list_sources[1].name.as_deref(),
@@ -294,9 +288,9 @@ fn a_module_named_as_a_dependency_hides_it_with_a_warning() {
 #[test]
 fn modules_may_import_each_other_in_a_cycle() {
     let runa_bin = build(&cookbook(json!({
-        "main.runa": "import a\ntask main\n  run a.ping(\"3\")\nstart main\n",
-        "a.runa": "import b\nimport main\ntask ping(n)\n  run b.pong(n)\ntask back\n  run main.main\n",
-        "b.runa": "from a import ping\ntask pong(n)\n  run ping(n)\n",
+        "main.runa": "import a\ndef main():\n    a.ping(\"3\")\nStart(main)\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
+        "a.runa": "import b\nimport main\ndef ping(n):\n    b.pong(n)\ndef back():\n    main.main()\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
+        "b.runa": "from a import ping\ndef pong(n):\n    ping(n)\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
     })));
     let ping = function(&runa_bin, "a.ping");
     let pong = function(&runa_bin, "b.pong");
@@ -317,11 +311,11 @@ fn modules_may_import_each_other_in_a_cycle() {
 #[test]
 fn the_program_is_ordered_as_first_imported_depth_first() {
     let runa_bin = build(&cookbook(json!({
-        "main.runa": "import a\nimport c\ntask main\n  run a.t\n  run c.t\n",
-        "a.runa": "import b\ntask t\n  run b.t\n",
-        "b.runa": "task t\n  do \"b\"\n",
-        "c.runa": "import b\ntask t\n  do \"c\"\n",
-        "unused.runa": "task t\n  do \"never built\"\n",
+        "main.runa": "import a\nimport c\ndef main():\n    a.t()\n    c.t()\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
+        "a.runa": "import b\ndef t():\n    b.t()\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
+        "b.runa": "def t():\n    Do(\"b\")\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
+        "c.runa": "import b\ndef t():\n    Do(\"c\")\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
+        "unused.runa": "def t():\n    Do(\"never built\")\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
     })));
     let names: Vec<&str> = runa_bin
         .list_sources
@@ -340,8 +334,8 @@ fn the_program_is_ordered_as_first_imported_depth_first() {
 #[test]
 fn each_module_has_globals_of_its_own() {
     let runa_bin = build(&cookbook(json!({
-        "main.runa": "import other\nlet name = \"main\"\ntask main\n  do \"{name} {other.name}\"\n  run other.t\n",
-        "other.runa": "let name = \"other\"\ntask t\n  do \"{name}\"\n",
+        "main.runa": "import other\nname = \"main\"\ndef main():\n    Do(f\"{name} {other.name}\")\n    other.t()\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
+        "other.runa": "name = \"other\"\ndef t():\n    Do(f\"{name}\")\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
     })));
     assert_eq!(globals_read(function(&runa_bin, "main")), [0, 1]);
     assert_eq!(globals_read(function(&runa_bin, "other.t")), [1]);
@@ -351,22 +345,26 @@ fn each_module_has_globals_of_its_own() {
 #[test]
 fn a_modules_rules_are_told_with_each_of_its_tasks() {
     let runa_bin = build(&cookbook(json!({
-        "main.runa": "import other\nrule \"Program rule.\"\ntask main\n  rule \"Main's own.\"\n  run other.outer\n",
-        "other.runa": "let tool = \"perf\"\nrule \"Use {tool}.\"\nrule \"Second.\"\ntask outer\n  rule \"Outer's own.\"\n  run inner\n  task inner\n    do \"x\"\n",
+        "main.runa": "import other\nRule(\"Program rule.\")\ndef main():\n    Rule(\"Main's own.\")\n    other.outer()\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
+        "other.runa": "tool = \"perf\"\nRule(f\"Use {tool}.\")\nRule(\"Second.\")\ndef outer():\n    Rule(\"Outer's own.\")\n    def inner():\n        Do(\"x\")\n    inner()\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
     })));
     let texts = |function: &runa_bin::Function| -> Vec<String> {
         function
             .list_rules
             .iter()
-            .map(|rule| {
-                rule.text
-                    .list_parts
+            .map(|rule| match &rule.text {
+                Expr::Const { value } => match value {
+                    runa_bin::Constant::Str { value } => value.clone(),
+                    other => format!("{other:?}"),
+                },
+                Expr::Format { list_parts } => list_parts
                     .iter()
                     .map(|part| match part {
-                        Part::Text(text) => text.clone(),
-                        Part::Ref(_) => "{}".to_string(),
+                        FormatPart::Text(text) => text.clone(),
+                        FormatPart::Field(_) => "{}".to_string(),
                     })
-                    .collect()
+                    .collect(),
+                other => format!("{other:?}"),
             })
             .collect()
     };
@@ -383,18 +381,21 @@ fn a_modules_rules_are_told_with_each_of_its_tasks() {
     );
     let outer = function(&runa_bin, "other.outer");
     assert!(outer.list_rules.iter().all(|rule| rule.file == 1));
+    let Expr::Format { list_parts } = &outer.list_rules[0].text else {
+        panic!("{:?}", outer.list_rules[0].text)
+    };
     assert!(matches!(
-        outer.list_rules[0].text.list_parts[1],
-        Part::Ref(Operand::Global { global }) if global.0 == 0
+        &list_parts[1],
+        FormatPart::Field(field) if field.value == Expr::Global { global: runa_bin::GlobalId(0) }
     ));
 }
 
 #[test]
 fn handlers_of_every_module_are_installed_entry_first_then_as_first_imported() {
     let runa_bin = build(&cookbook(json!({
-        "main.runa": "import b\nimport a\non idle\n  do \"main\"\ntask main\n  run a.t\n",
-        "a.runa": "on prompt \"a\"\n  do \"a\"\ntask t\n  do \"t\"\n",
-        "b.runa": "on edit \"**\"\n  do \"b\"\non idle\n  do \"b2\"\n",
+        "main.runa": "import b\nimport a\n@OnIdle\ndef on_idle_1():\n    Do(\"main\")\ndef main():\n    a.t()\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
+        "a.runa": "@OnPrompt(\"a\")\ndef on_prompt_1():\n    Do(\"a\")\ndef t():\n    Do(\"t\")\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
+        "b.runa": "@OnEdit(\"**\")\ndef on_edit_1():\n    Do(\"b\")\n@OnIdle\ndef on_idle_2():\n    Do(\"b2\")\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
     })));
     let list_handlers: Vec<(&str, usize)> = runa_bin
         .list_handlers
@@ -412,9 +413,9 @@ fn handlers_of_every_module_are_installed_entry_first_then_as_first_imported() {
 #[test]
 fn two_imports_binding_one_name_are_refused() {
     let unit = check(&cookbook(json!({
-        "main.runa": "from a import t\nfrom b import t\nimport a as x\nimport b as x\ntask main\n  run t\n",
-        "a.runa": "task t\n  do \"a\"\n",
-        "b.runa": "task t\n  do \"b\"\n",
+        "main.runa": "from a import t\nfrom b import t\nimport a as x\nimport b as x\ndef main():\n    t()\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
+        "a.runa": "def t():\n    Do(\"a\")\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
+        "b.runa": "def t():\n    Do(\"b\")\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
     })));
     assert_reported(&unit, "RL0122", "main.runa", 2, "t is already bound");
     assert_reported(&unit, "RL0122", "main.runa", 4, "x is already bound");
@@ -423,33 +424,33 @@ fn two_imports_binding_one_name_are_refused() {
 #[test]
 fn an_import_binding_a_name_of_the_modules_own_is_refused() {
     let unit = check(&cookbook(json!({
-        "main.runa": "from a import t\nimport b\nlet b = \"x\"\ntask t\n  do \"own\"\n",
-        "a.runa": "task t\n  do \"a\"\n",
-        "b.runa": "task u\n  do \"b\"\n",
+        "main.runa": "from a import t\nimport b\nb = \"x\"\ndef t():\n    Do(\"own\")\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
+        "a.runa": "def t():\n    Do(\"a\")\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
+        "b.runa": "def u():\n    Do(\"b\")\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
     })));
     assert_reported(
         &unit,
         "RL0122",
         "main.runa",
         1,
-        "t is already a task or a global",
+        "t is already a task, a handler or a global",
     );
     assert_reported(
         &unit,
         "RL0122",
         "main.runa",
         2,
-        "b is already a task or a global",
+        "b is already a task, a handler or a global",
     );
 }
 
 #[test]
 fn a_module_and_a_name_that_could_read_alike_are_refused_but_two_modules_are_not() {
     let unit = check(&cookbook(json!({
-        "main.runa": "import a.b\nimport a.c\nfrom d import a\ntask main\n  do \"x\"\n",
-        "a/b.runa": "let g = \"b\"\n",
-        "a/c.runa": "let g = \"c\"\n",
-        "d.runa": "let a = \"d\"\n",
+        "main.runa": "import a.b\nimport a.c\nfrom d import a\ndef main():\n    Do(\"x\")\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
+        "a/b.runa": "g = \"b\"\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
+        "a/c.runa": "g = \"c\"\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
+        "d.runa": "a = \"d\"\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
     })));
     let list_errors = errors(&unit);
     assert_eq!(list_errors.len(), 1, "{list_errors:#?}");
@@ -459,57 +460,59 @@ fn a_module_and_a_name_that_could_read_alike_are_refused_but_two_modules_are_not
 #[test]
 fn a_variable_or_parameter_named_as_a_module_is_refused() {
     let unit = check(&cookbook(json!({
-        "main.runa": "import diag\ntask main(diag)\n  let diag = \"x\"\n  for diag in [\"a\"]\n    do \"{diag}\"\n",
-        "diag.runa": "let threshold = \"1\"\n",
+        "main.runa": "import diag\ndef main(diag):\n    diag = \"x\"\n    for diag in [\"a\"]:\n        Do(f\"{diag}\")\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
+        "diag.runa": "threshold = \"1\"\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
     })));
     assert_reported(
         &unit,
         "RL0123",
         "main.runa",
         2,
-        "a parameter cannot be named diag",
+        "diag is a module this module imports",
     );
     assert_reported(
         &unit,
         "RL0123",
         "main.runa",
         3,
-        "a variable cannot be named diag",
+        "diag is a module this module imports",
     );
-    assert_reported(
-        &unit,
-        "RL0123",
-        "main.runa",
-        4,
-        "a variable cannot be named diag",
-    );
+}
+
+#[test]
+fn a_for_variable_named_as_a_module_is_refused() {
+    let unit = check(&cookbook(json!({
+        "main.runa": "import diag\nfrom runa import Do\ndef main():\n    for diag in [\"a\"]:\n        Do(diag)\n",
+        "diag.runa": "THRESHOLD = 1\n",
+    })));
+    assert_reported(&unit, "RL0123", "main.runa", 4, "diag is a module");
 }
 
 #[test]
 fn start_outside_the_entry_is_refused() {
     let unit = check(&cookbook(json!({
-        "main.runa": "import a\ntask main\n  run a.t\nstart main\n",
-        "a.runa": "task t\n  do \"t\"\nstart t\n",
+        "main.runa": "import a\ndef main():\n    a.t()\nStart(main)\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
+        "a.runa": "def t():\n    Do(\"t\")\nStart(t)\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
     })));
     assert_reported(&unit, "RL0124", "a.runa", 3, "only in the entry");
     let unit = check(&cookbook(json!({
-        "main.runa": "from a import t\nstart t\n",
-        "a.runa": "task t\n  do \"t\"\n",
+        "main.runa": "from a import t\nStart(t)\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
+        "a.runa": "def t():\n    Do(\"t\")\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
     })));
     assert_reported(
         &unit,
         "RL0104",
         "main.runa",
         2,
-        "no such task at the top level",
+        "no top-level task named t here",
     );
 }
 
 #[test]
 fn an_import_of_no_module_or_of_a_package_is_refused() {
     let unit = check(&cookbook(json!({
-        "main.runa": "import nowhere\nimport optimize\nfrom optimize import nothing\ntask main\n  run nowhere.t\n  do \"{nowhere.g}\"\n",
-        "optimize/a.runa": "task t\n  do \"t\"\n",
+        "main.runa": "import nowhere\nimport optimize\nfrom optimize import nothing\ndef main():\n    nowhere.t()\n    Do(f\"{nowhere.g}\")\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
+        "optimize/a.runa": "def t():\n    Do(\"t\")\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
     })));
     assert_reported(&unit, "RL0126", "main.runa", 1, "no such module: nowhere");
     assert_reported(&unit, "RL0126", "main.runa", 2, "optimize is a package");
@@ -530,8 +533,8 @@ fn an_import_of_no_module_or_of_a_package_is_refused() {
 #[test]
 fn a_from_import_of_a_name_the_module_lacks_is_refused() {
     let unit = check(&cookbook(json!({
-        "main.runa": "from a import missing\ntask main\n  run missing\n",
-        "a.runa": "task t\n  do \"t\"\n",
+        "main.runa": "from a import missing\ndef main():\n    missing()\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
+        "a.runa": "def t():\n    Do(\"t\")\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
     })));
     assert_reported(
         &unit,
@@ -547,7 +550,7 @@ fn a_from_import_of_a_name_the_module_lacks_is_refused() {
 fn a_declared_dependency_not_fetched_says_so() {
     let unit = check(&cookbook(json!({
         "cookbook.toml": "[cookbook]\nname = \"demo\"\n[dependencies]\nruna-authoring = { git = \"x\", ref = \"v1\" }\n",
-        "main.runa": "import runa_authoring.edit\ntask main\n  do \"x\"\n",
+        "main.runa": "import runa_authoring.edit\ndef main():\n    Do(\"x\")\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
     })));
     let diagnostic = unit
         .list_diagnostics
@@ -560,96 +563,56 @@ fn a_declared_dependency_not_fetched_says_so() {
 #[test]
 fn names_through_no_bound_module_are_refused() {
     let unit = check(&cookbook(json!({
-        "main.runa": "from a import t\ntask main\n  run b.t\n  run t.x\n  do \"{c.d.g}\"\n",
-        "a.runa": "task t\n  do \"t\"\n",
+        "main.runa": "from a import t\ndef main():\n    b.t()\n    t.x()\n    Do(f\"{c.d.g}\")\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
+        "a.runa": "def t():\n    Do(\"t\")\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
     })));
-    assert_reported(
-        &unit,
-        "RL0128",
-        "main.runa",
-        3,
-        "no module is imported as b here",
-    );
-    assert_reported(
-        &unit,
-        "RL0128",
-        "main.runa",
-        4,
-        "no module is imported as t here",
-    );
-    assert_reported(
-        &unit,
-        "RL0128",
-        "main.runa",
-        5,
-        "no module is imported as c.d here",
-    );
+    assert_reported(&unit, "RL0110", "main.runa", 3, "nothing is named b");
+    assert_reported(&unit, "RL0047", "main.runa", 4, "t is a task, not a value");
+    assert_reported(&unit, "RL0110", "main.runa", 5, "nothing is named c");
+}
+
+#[test]
+fn an_unknown_name_is_reported_once() {
+    let unit = check(&cookbook(json!({
+        "main.runa": "from runa import Do\ndef main():\n    b.t()\n    Do(f\"{c.d.g}\")\n",
+    })));
+    assert_eq!(errors(&unit).len(), 2, "{:?}", unit.list_diagnostics);
 }
 
 #[test]
 fn a_task_or_global_a_module_lacks_is_refused() {
     let unit = check(&cookbook(json!({
-        "main.runa": "import a\ntask main\n  run a.tt\n  do \"{a.gg}\"\n  run a.t(\"x\")\n",
-        "a.runa": "let g = \"g\"\ntask t\n  do \"t\"\n",
+        "main.runa": "import a\ndef main():\n    a.tt()\n    Do(f\"{a.gg}\")\n    a.t(\"x\")\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
+        "a.runa": "g = \"g\"\ndef t():\n    Do(\"t\")\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
     })));
-    assert_reported(&unit, "RL0105", "main.runa", 3, "module a has no task tt");
-    assert_reported(&unit, "RL0110", "main.runa", 4, "module a has no global gg");
-    assert_reported(
-        &unit,
-        "RL0119",
-        "main.runa",
-        5,
-        "task a.t takes 0 arguments",
-    );
-    let arity = unit
-        .list_diagnostics
-        .iter()
-        .find(|diagnostic| diagnostic.code.as_str() == "RL0119")
-        .unwrap();
-    assert_eq!(arity.list_notes, ["task a.t takes no arguments"]);
+    assert_reported(&unit, "RL0105", "main.runa", 3, "a has no task named tt");
+    assert_reported(&unit, "RL0110", "main.runa", 4, "a has no gg");
+    assert_reported(&unit, "RL0119", "main.runa", 5, "t takes 0 arguments");
 }
 
 #[test]
 fn an_import_goes_at_the_top_level_and_names_a_module_by_names() {
     let unit = check(&cookbook(json!({
-        "main.runa": "import my-helper\nimport task\ntask main\n  import a\n  from a import t\n  do \"x\"\n",
-        "a.runa": "task t\n  do \"t\"\n",
+        "main.runa": "import my-helper\nimport def\ndef main():\n    import a\n    from a import t\n    Do(\"x\")\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
+        "a.runa": "def t():\n    Do(\"t\")\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
     })));
-    assert_reported(
-        &unit,
-        "RL0026",
-        "main.runa",
-        1,
-        "my-helper cannot name a module",
-    );
-    assert_reported(&unit, "RL0026", "main.runa", 2, "task cannot name a module");
-    assert_reported(
-        &unit,
-        "RL0025",
-        "main.runa",
-        4,
-        "import goes at the top level",
-    );
-    assert_reported(
-        &unit,
-        "RL0025",
-        "main.runa",
-        5,
-        "from goes at the top level",
-    );
+    assert_reported(&unit, "RL0012", "main.runa", 1, "the line goes on");
+    assert_reported(&unit, "RL0026", "main.runa", 2, "def cannot name a module");
+    assert_reported(&unit, "RL0025", "main.runa", 4, "at the top level");
+    assert_reported(&unit, "RL0025", "main.runa", 5, "at the top level");
 }
 
 #[test]
 fn an_inner_task_hiding_an_imported_one_is_refused() {
     let unit = check(&cookbook(json!({
-        "main.runa": "from a import t\ntask main\n  run t\n  task t\n    do \"inner\"\n",
-        "a.runa": "task t\n  do \"t\"\n",
+        "main.runa": "from a import t\ndef main():\n    def t():\n        Do(\"inner\")\n    t()\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
+        "a.runa": "def t():\n    Do(\"t\")\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
     })));
     assert_reported(
         &unit,
         "RL0102",
         "main.runa",
-        4,
+        3,
         "task t is already a task seen here",
     );
 }
@@ -658,13 +621,13 @@ fn an_inner_task_hiding_an_imported_one_is_refused() {
 fn check_reads_every_module_and_build_only_the_program() {
     let cookbook = cookbook(json!({
         "cookbook.toml": MANIFEST,
-        "main.runa": "task main\n  do \"x\"\n",
-        "stray.runa": "task t\n  run nothing\n",
-        "notes/release-notes.runa": "task t\n  do \"x\"\n",
-        ".cookbooks/dep/x.runa": "task broken\n  run nothing\n",
+        "main.runa": "def main():\n    Do(\"x\")\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
+        "stray.runa": "def t():\n    nothing()\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
+        "notes/release-notes.runa": "def t():\n    Do(\"x\")\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
+        ".cookbooks/dep/x.runa": "def broken():\n    nothing()\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
     }));
     let unit = check(&cookbook);
-    assert_reported(&unit, "RL0105", "stray.runa", 2, "no such task");
+    assert_reported(&unit, "RL0110", "stray.runa", 2, "nothing is named nothing");
     assert_reported(
         &unit,
         "RL0905",
@@ -685,8 +648,8 @@ fn check_reads_every_module_and_build_only_the_program() {
 #[test]
 fn every_diagnostic_carries_its_file() {
     let unit = check(&cookbook(json!({
-        "main.runa": "import a\ntask main\n  run a.t\n  do \"{nope}\"\n",
-        "a.runa": "task t\n  do \"{also_nope}\"\n",
+        "main.runa": "import a\ndef main():\n    a.t()\n    Do(f\"{nope}\")\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
+        "a.runa": "def t():\n    Do(f\"{also_nope}\")\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
     })));
     let list_files: Vec<Option<&str>> = unit
         .list_diagnostics
@@ -700,7 +663,7 @@ fn every_diagnostic_carries_its_file() {
 fn the_manifest_names_the_entry_and_its_faults_are_reported() {
     let runa_bin = build(&cookbook(json!({
         "cookbook.toml": "[cookbook]\nname = \"demo\"\nentry = \"flows/run.runa\"\n",
-        "flows/run.runa": "task go\n  do \"x\"\nstart go\n",
+        "flows/run.runa": "def go():\n    Do(\"x\")\nStart(go)\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
     })));
     assert_eq!(
         runa_bin.list_sources[0].name.as_deref(),
@@ -709,7 +672,7 @@ fn the_manifest_names_the_entry_and_its_faults_are_reported() {
     assert!(runa_bin.start.is_some());
     let unit = check(&cookbook(json!({
         "cookbook.toml": "[cookbook]\nname = \"Demo\"\nversion = \"one\"\nauthor = \"me\"\n[tools]\nx = 1\n[dependencies]\nBad_Name = { path = \"x\" }\n",
-        "main.runa": "task main\n  do \"x\"\n",
+        "main.runa": "def main():\n    Do(\"x\")\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
     })));
     assert_reported(
         &unit,
@@ -752,12 +715,12 @@ fn the_manifest_names_the_entry_and_its_faults_are_reported() {
 fn a_manifest_that_does_not_parse_or_names_no_entry_file_is_refused() {
     let unit = check(&cookbook(json!({
         "cookbook.toml": "[cookbook\nname = \"demo\"\n",
-        "main.runa": "task main\n  do \"x\"\n",
+        "main.runa": "def main():\n    Do(\"x\")\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
     })));
     assert_reported(&unit, "RL0027", "cookbook.toml", 1, "does not parse");
     let unit = check(&cookbook(json!({
         "cookbook.toml": "[cookbook]\nname = \"demo\"\nentry = \"missing.runa\"\n",
-        "main.runa": "task main\n  do \"x\"\n",
+        "main.runa": "def main():\n    Do(\"x\")\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
     })));
     assert_reported(
         &unit,
@@ -777,16 +740,18 @@ fn a_manifest_that_does_not_parse_or_names_no_entry_file_is_refused() {
 
 #[test]
 fn a_cookbook_without_a_manifest_runs_main_or_its_only_module() {
-    let runa_bin = build(&cookbook(json!({ "flow.runa": "task go\n  do \"x\"\n" })));
+    let runa_bin = build(&cookbook(
+        json!({ "flow.runa": "def go():\n    Do(\"x\")\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n" }),
+    ));
     assert_eq!(runa_bin.list_sources[0].name.as_deref(), Some("flow.runa"));
     let runa_bin = build(&cookbook(json!({
-        "main.runa": "import other\ntask go\n  run other.t\n",
-        "other.runa": "task t\n  do \"x\"\n",
+        "main.runa": "import other\ndef go():\n    other.t()\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
+        "other.runa": "def t():\n    Do(\"x\")\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
     })));
     assert_eq!(runa_bin.list_sources[0].name.as_deref(), Some("main.runa"));
     let unit = check(&cookbook(json!({
-        "a.runa": "task go\n  do \"x\"\n",
-        "b.runa": "task go\n  do \"x\"\n",
+        "a.runa": "def go():\n    Do(\"x\")\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
+        "b.runa": "def go():\n    Do(\"x\")\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
     })));
     assert!(
         unit.list_diagnostics
@@ -799,7 +764,7 @@ fn a_cookbook_without_a_manifest_runs_main_or_its_only_module() {
 fn a_lone_program_from_a_string_finds_no_import() {
     let analysis = Compiler::analyse(&runa_cc::source::SourceFile::new(
         None,
-        "import other\ntask main\n  run other.t\n",
+        "import other\n\ndef main():\n    other.t()\n",
     ));
     let list_codes: Vec<&str> = analysis
         .list_diagnostics
@@ -813,8 +778,8 @@ fn a_lone_program_from_a_string_finds_no_import() {
 #[test]
 fn a_line_breakpoint_keeps_to_its_file() {
     let runa_bin = build(&cookbook(json!({
-        "main.runa": "import a\ntask main\n  run a.t\n",
-        "a.runa": "task t\n  do \"x\"\n  do \"y\"\n",
+        "main.runa": "import a\ndef main():\n    a.t()\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
+        "a.runa": "def t():\n    Do(\"x\")\n    Do(\"y\")\nfrom runa import Async, Do, Fail, OnEdit, OnIdle, OnPrompt, OnStart, Rule, Start, Wait, Warn\n",
     })));
     let found = runa_bin.statements_on_file_line(1, 3);
     assert_eq!(found.len(), 1);

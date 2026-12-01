@@ -488,7 +488,10 @@ pub enum Constant {
     /// A double; `inf`, `-inf` and `nan` are written as those strings.
     Float {
         /// The number.
-        #[serde(serialize_with = "Constant::write_float", deserialize_with = "Constant::read_float")]
+        #[serde(
+            serialize_with = "Constant::write_float",
+            deserialize_with = "Constant::read_float"
+        )]
         value: f64,
     },
     /// Text.
@@ -782,7 +785,9 @@ impl Constant {
                 Ok(f64::NEG_INFINITY)
             }
             serde_json::Value::String(text) if text == Self::FLOAT_NAN => Ok(f64::NAN),
-            _ => Err(serde::de::Error::custom("a float is a number, inf, -inf or nan")),
+            _ => Err(serde::de::Error::custom(
+                "a float is a number, inf, -inf or nan",
+            )),
         }
     }
 }
@@ -828,7 +833,9 @@ impl Expr {
                 }
             }
             Expr::And { list_operands } | Expr::Or { list_operands } => {
-                list_operands.iter().for_each(|operand| operand.visit(visitor));
+                list_operands
+                    .iter()
+                    .for_each(|operand| operand.visit(visitor));
             }
             Expr::If {
                 test,
@@ -845,7 +852,9 @@ impl Expr {
                 ..
             } => {
                 list_args.iter().for_each(|arg| arg.visit(visitor));
-                list_kwargs.iter().for_each(|kwarg| kwarg.value.visit(visitor));
+                list_kwargs
+                    .iter()
+                    .for_each(|kwarg| kwarg.value.visit(visitor));
             }
             Expr::Isinstance { value, .. } | Expr::Field { value, .. } => value.visit(visitor),
             Expr::Method {
@@ -856,7 +865,9 @@ impl Expr {
             } => {
                 receiver.visit(visitor);
                 list_args.iter().for_each(|arg| arg.visit(visitor));
-                list_kwargs.iter().for_each(|kwarg| kwarg.value.visit(visitor));
+                list_kwargs
+                    .iter()
+                    .for_each(|kwarg| kwarg.value.visit(visitor));
             }
             Expr::Index { value, index } => {
                 value.visit(visitor);
@@ -969,7 +980,9 @@ impl Target {
                 index.visit(visitor);
             }
             Target::Unpack { list_targets } => {
-                list_targets.iter().for_each(|target| target.visit_exprs(visitor));
+                list_targets
+                    .iter()
+                    .for_each(|target| target.visit_exprs(visitor));
             }
         }
     }

@@ -1,4 +1,0 @@
-task a
-  if ask "Done already?"
-    stop
-  do "Work."

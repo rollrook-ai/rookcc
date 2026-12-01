@@ -1,3 +1,6 @@
-task notes
-  let log = sh "git log --oneline"
-  do "Write the notes from {log.out}."
+from runa import Do, Sh
+
+
+def notes():
+    log = Sh("git log --oneline")
+    Do(f"Write the notes from {log.out}.")

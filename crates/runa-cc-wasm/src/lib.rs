@@ -188,16 +188,17 @@ mod tests {
 
     #[test]
     fn check_and_build_give_the_report() {
-        assert!(call(runa_cc_check, "task a\n  run b\n").contains("RL0105"));
-        assert!(call(runa_cc_build, "task a\n  do \"x\"\nstart a\n").contains("\"runa_bin\""));
-        assert!(call(runa_cc_outline, "task a\n  do \"x\"\n").contains("\"runa-cc-outline\""));
+        assert!(call(runa_cc_check, "def a():\n    b()\n").contains("RL0110"));
+        let program = "from runa import Do, Start\n\ndef a():\n    Do(\"x\")\n\nStart(a)\n";
+        assert!(call(runa_cc_build, program).contains("\"runa_bin\""));
+        assert!(call(runa_cc_outline, program).contains("\"runa-cc-outline\""));
     }
 
     #[test]
     fn the_cookbook_entry_points_give_the_report() {
-        let cookbook = "{\"files\": {\"main.runa\": \"import a\\ntask m\\n  run a.t\\n\", \"a.runa\": \"task t\\n  do \\\"t\\\"\\n\"}}";
+        let cookbook = "{\"files\": {\"main.runa\": \"import a\\n\\ndef m():\\n    a.t()\\n\", \"a.runa\": \"from runa import Do\\n\\ndef t():\\n    Do(\\\"t\\\")\\n\"}}";
         assert!(call(runa_cc_check_cookbook, cookbook).contains("\"ok\": true"));
         assert!(call(runa_cc_build_cookbook, cookbook).contains("\"a.t\""));
-        assert!(call(runa_cc_outline_cookbook, cookbook).contains("\"version\": 2"));
+        assert!(call(runa_cc_outline_cookbook, cookbook).contains("\"version\": 4"));
     }
 }

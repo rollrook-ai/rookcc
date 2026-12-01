@@ -1,7 +1,10 @@
-task ship
-  if ask "Do all the tests pass?"
-    do "Open a pull request."
-  elif ask "Are the failures flaky?"
-    do "Re-run the failing tests."
-  else
-    do "Fix the failing tests."
+from runa import Ask, Do
+
+
+def ship():
+    if Ask("Do all the tests pass?"):
+        Do("Open a pull request.")
+    elif Ask("Are the failures flaky?"):
+        Do("Re-run the failing tests.")
+    else:
+        Do("Fix the failing tests.")

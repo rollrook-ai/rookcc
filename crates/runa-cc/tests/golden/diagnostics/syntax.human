@@ -1,65 +1,67 @@
 error[RL0003]: this text never ends: close it with "
- --> syntax.runa:1:6
+ --> syntax.runa:3:6
   |
-1 | rule "unclosed
+3 | Rule("unclosed)
   |      ^ the text begins here
 
-error[RL0005]: a brace in text names a variable, as {name} or {name.field}
- --> syntax.runa:3:11
+error[RL0011]: expected ) here, found the end of the line
+ --> syntax.runa:3:16
   |
-3 |   do "Tag {version" extra
-  |           ^
-  |
-  = note: write \{ or \} for a brace itself
+3 | Rule("unclosed)
+  |                ^
 
-error[RL0012]: unexpected 'extra'
- --> syntax.runa:3:21
+error[RL0005]: this { in an f-string never closes
+ --> syntax.runa:6:14
   |
-3 |   do "Tag {version" extra
-  |                     ^^^^^ the statement ends before this
+6 |     Do(f"Tag {version" extra)
+  |              ^
+  |
+  = note: close the field with }, or write {{ for a brace
 
-error[RL0018]: ask list gives no yes or no; set it with let first
- --> syntax.runa:4:6
+error[RL0011]: expected ) here, found extra
+ --> syntax.runa:6:24
   |
-4 |   if ask list "Which?"
-  |      ^^^^^^^^^^^^^^^^^
-  |
-  = note: let answer = ask list "...", then test the answer
+6 |     Do(f"Tag {version" extra)
+  |                        ^^^^^
 
-error[RL0024]: stop is gone: end a task or a handler with return
- --> syntax.runa:5:5
+error[RL0110]: nothing is named true here
+ --> syntax.runa:9:10
   |
-5 |     stop
-  |     ^^^^
-  |
-  = note: return ends the task or handler as it stands; return <value> also gives a value
+9 |     elif true:
+  |          ^^^^ not defined
 
-error[RL0010]: this statement needs a body indented under it
- --> syntax.runa:6:3
-  |
-6 |   elif true
-  |   ^^^^^^^^^
+error[RL0002]: a tab in the indentation
+  --> syntax.runa:10:1
+   |
+10 | 	Do("tabbed")
+   | ^
+   |
+   = note: indent with spaces; 4 a level is usual
 
-error[RL0002]: indent with spaces, not tabs
- --> syntax.runa:7:1
-  |
-7 | 	do "tabbed"
-  | ^ a tab
+error[RL0110]: nothing is named frobnicate here
+  --> syntax.runa:11:5
+   |
+11 |     frobnicate(1) 2
+   |     ^^^^^^^^^^ not defined
 
-error[RL0014]: not a statement: frobnicate
- --> syntax.runa:8:3
-  |
-8 |   frobnicate
-  |   ^^^^^^^^^^
-  |
-  = note: statements begin with do, let, if, for, while, run, async, wait, break, continue, return, warn, fail or defer
+error[RL0012]: the statement has ended, but the line goes on
+  --> syntax.runa:11:19
+   |
+11 |     frobnicate(1) 2
+   |                   ^ unexpected here
 
-error[RL0015]: no such event: boom
- --> syntax.runa:9:4
-  |
-9 | on boom
-  |    ^^^^
-  |
-  = note: the events are start, edit, command, prompt and idle
+error[RL0006]: a number other than 0 does not begin with 0; write 0o for an octal one
+  --> syntax.runa:12:9
+   |
+12 |     x = 012
+   |         ^^^
 
-error: syntax.runa refused: 9 errors
+error[RL0047]: Runa has no classes
+  --> syntax.runa:14:1
+   |
+14 | class Boom:
+   | ^^^^^^^^^^^
+   |
+   = note: use a dict, or a tuple
+
+error: syntax.runa refused: 10 errors

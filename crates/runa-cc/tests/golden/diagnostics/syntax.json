@@ -3,7 +3,7 @@
   "version": 1,
   "file": "syntax.runa",
   "ok": false,
-  "error_count": 9,
+  "error_count": 10,
   "warning_count": 0,
   "diagnostics": [
     {
@@ -13,187 +13,203 @@
       "file": "syntax.runa",
       "span": {
         "start": {
-          "line": 1,
+          "line": 3,
           "column": 6,
-          "offset": 5
+          "offset": 32
         },
         "end": {
-          "line": 1,
+          "line": 3,
           "column": 7,
-          "offset": 6
+          "offset": 33
         }
       },
       "label": "the text begins here",
       "notes": []
     },
     {
-      "code": "RL0005",
+      "code": "RL0011",
       "severity": "error",
-      "message": "a brace in text names a variable, as {name} or {name.field}",
+      "message": "expected ) here, found the end of the line",
       "file": "syntax.runa",
       "span": {
         "start": {
           "line": 3,
-          "column": 11,
-          "offset": 38
+          "column": 16,
+          "offset": 42
         },
         "end": {
-          "line": 3,
-          "column": 12,
-          "offset": 39
+          "line": 4,
+          "column": 1,
+          "offset": 43
         }
       },
       "label": null,
-      "notes": [
-        "write \\{ or \\} for a brace itself"
-      ]
-    },
-    {
-      "code": "RL0012",
-      "severity": "error",
-      "message": "unexpected 'extra'",
-      "file": "syntax.runa",
-      "span": {
-        "start": {
-          "line": 3,
-          "column": 21,
-          "offset": 48
-        },
-        "end": {
-          "line": 3,
-          "column": 26,
-          "offset": 53
-        }
-      },
-      "label": "the statement ends before this",
       "notes": []
     },
     {
-      "code": "RL0018",
+      "code": "RL0005",
       "severity": "error",
-      "message": "ask list gives no yes or no; set it with let first",
-      "file": "syntax.runa",
-      "span": {
-        "start": {
-          "line": 4,
-          "column": 6,
-          "offset": 59
-        },
-        "end": {
-          "line": 4,
-          "column": 23,
-          "offset": 76
-        }
-      },
-      "label": null,
-      "notes": [
-        "let answer = ask list \"...\", then test the answer"
-      ]
-    },
-    {
-      "code": "RL0024",
-      "severity": "error",
-      "message": "stop is gone: end a task or a handler with return",
-      "file": "syntax.runa",
-      "span": {
-        "start": {
-          "line": 5,
-          "column": 5,
-          "offset": 81
-        },
-        "end": {
-          "line": 5,
-          "column": 9,
-          "offset": 85
-        }
-      },
-      "label": null,
-      "notes": [
-        "return ends the task or handler as it stands; return <value> also gives a value"
-      ]
-    },
-    {
-      "code": "RL0010",
-      "severity": "error",
-      "message": "this statement needs a body indented under it",
+      "message": "this { in an f-string never closes",
       "file": "syntax.runa",
       "span": {
         "start": {
           "line": 6,
-          "column": 3,
-          "offset": 88
+          "column": 14,
+          "offset": 72
         },
         "end": {
           "line": 6,
-          "column": 12,
-          "offset": 97
+          "column": 15,
+          "offset": 73
         }
       },
       "label": null,
+      "notes": [
+        "close the field with }, or write {{ for a brace"
+      ]
+    },
+    {
+      "code": "RL0011",
+      "severity": "error",
+      "message": "expected ) here, found extra",
+      "file": "syntax.runa",
+      "span": {
+        "start": {
+          "line": 6,
+          "column": 24,
+          "offset": 82
+        },
+        "end": {
+          "line": 6,
+          "column": 29,
+          "offset": 87
+        }
+      },
+      "label": null,
+      "notes": []
+    },
+    {
+      "code": "RL0110",
+      "severity": "error",
+      "message": "nothing is named true here",
+      "file": "syntax.runa",
+      "span": {
+        "start": {
+          "line": 9,
+          "column": 10,
+          "offset": 126
+        },
+        "end": {
+          "line": 9,
+          "column": 14,
+          "offset": 130
+        }
+      },
+      "label": "not defined",
       "notes": []
     },
     {
       "code": "RL0002",
       "severity": "error",
-      "message": "indent with spaces, not tabs",
+      "message": "a tab in the indentation",
       "file": "syntax.runa",
       "span": {
         "start": {
-          "line": 7,
+          "line": 10,
           "column": 1,
-          "offset": 98
+          "offset": 132
         },
         "end": {
-          "line": 7,
+          "line": 10,
           "column": 2,
-          "offset": 99
-        }
-      },
-      "label": "a tab",
-      "notes": []
-    },
-    {
-      "code": "RL0014",
-      "severity": "error",
-      "message": "not a statement: frobnicate",
-      "file": "syntax.runa",
-      "span": {
-        "start": {
-          "line": 8,
-          "column": 3,
-          "offset": 113
-        },
-        "end": {
-          "line": 8,
-          "column": 13,
-          "offset": 123
+          "offset": 133
         }
       },
       "label": null,
       "notes": [
-        "statements begin with do, let, if, for, while, run, async, wait, break, continue, return, warn, fail or defer"
+        "indent with spaces; 4 a level is usual"
       ]
     },
     {
-      "code": "RL0015",
+      "code": "RL0110",
       "severity": "error",
-      "message": "no such event: boom",
+      "message": "nothing is named frobnicate here",
       "file": "syntax.runa",
       "span": {
         "start": {
-          "line": 9,
-          "column": 4,
-          "offset": 127
+          "line": 11,
+          "column": 5,
+          "offset": 150
         },
         "end": {
-          "line": 9,
-          "column": 8,
-          "offset": 131
+          "line": 11,
+          "column": 15,
+          "offset": 160
+        }
+      },
+      "label": "not defined",
+      "notes": []
+    },
+    {
+      "code": "RL0012",
+      "severity": "error",
+      "message": "the statement has ended, but the line goes on",
+      "file": "syntax.runa",
+      "span": {
+        "start": {
+          "line": 11,
+          "column": 19,
+          "offset": 164
+        },
+        "end": {
+          "line": 11,
+          "column": 20,
+          "offset": 165
+        }
+      },
+      "label": "unexpected here",
+      "notes": []
+    },
+    {
+      "code": "RL0006",
+      "severity": "error",
+      "message": "a number other than 0 does not begin with 0; write 0o for an octal one",
+      "file": "syntax.runa",
+      "span": {
+        "start": {
+          "line": 12,
+          "column": 9,
+          "offset": 174
+        },
+        "end": {
+          "line": 12,
+          "column": 12,
+          "offset": 177
+        }
+      },
+      "label": null,
+      "notes": []
+    },
+    {
+      "code": "RL0047",
+      "severity": "error",
+      "message": "Runa has no classes",
+      "file": "syntax.runa",
+      "span": {
+        "start": {
+          "line": 14,
+          "column": 1,
+          "offset": 179
+        },
+        "end": {
+          "line": 14,
+          "column": 12,
+          "offset": 190
         }
       },
       "label": null,
       "notes": [
-        "the events are start, edit, command, prompt and idle"
+        "use a dict, or a tuple"
       ]
     }
   ]

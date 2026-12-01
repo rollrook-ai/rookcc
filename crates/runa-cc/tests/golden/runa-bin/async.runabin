@@ -1,13 +1,13 @@
 {
   "format": "runa-bin",
-  "version": 2,
+  "version": 5,
   "compiler": "runa-cc 0.2.0",
   "sources": [
     {
       "name": "async.runa",
-      "hash": "sha256:a356c5bddfc81e39697145ed1a5a86008e3989bb77449ac1fa3e184debe188c9",
-      "length": 207,
-      "text": "task ship\n  let tests = async run tests\n  do \"Write the changelog while the tests run.\"\n  wait tests\n  do \"Tell the user the tests say: {tests.result}\"\n\ntask tests\n  do \"Run every test.\"\n  return \"all pass\"\n"
+      "hash": "sha256:907ad9722ace3948aa15532ce42b50fb5b7737810d6f7519ab8ebc9a89c4194b",
+      "length": 315,
+      "text": "from runa import Async, Do, Wait\n\n\ndef ship() -> None:\n    tests_job = Async(tests, \"web-app\")\n    Do(\"Write the changelog while the tests run.\")\n    Wait(tests_job)\n    Do(f\"Tell the user the tests say: {tests_job.result}\")\n\n\ndef tests(repo: str) -> str:\n    Do(f\"Run every test of {repo}.\")\n    return \"all pass\"\n"
     }
   ],
   "globals": [],
@@ -27,50 +27,89 @@
       "parent": null,
       "rules": [],
       "param_count": 0,
-      "slot_count": 1,
+      "params": [],
+      "returns": {
+        "type": "none"
+      },
+      "doc": null,
+      "slot_count": 2,
       "regions": [],
+      "try_regions": [],
       "instructions": [
         {
           "id": 0,
           "op": "spawn",
           "function": 1,
-          "args": [],
-          "dest": 0
+          "args": [
+            {
+              "kind": "const",
+              "value": {
+                "type": "str",
+                "value": "web-app"
+              }
+            }
+          ],
+          "dest": 1
         },
         {
           "id": 1,
-          "op": "do",
-          "text": [
-            {
-              "text": "Write the changelog while the tests run."
-            }
-          ]
+          "op": "assign",
+          "target": {
+            "kind": "slot",
+            "slot": 0
+          },
+          "value": {
+            "kind": "slot",
+            "slot": 1
+          }
         },
         {
           "id": 2,
-          "op": "wait",
-          "jobs": [
-            0
-          ]
+          "op": "do",
+          "text": {
+            "kind": "const",
+            "value": {
+              "type": "str",
+              "value": "Write the changelog while the tests run."
+            }
+          }
         },
         {
           "id": 3,
-          "op": "do",
-          "text": [
+          "op": "wait",
+          "jobs": [
             {
-              "text": "Tell the user the tests say: "
-            },
-            {
-              "ref": {
-                "kind": "slot",
-                "slot": 0,
-                "field": "result"
-              }
+              "kind": "slot",
+              "slot": 0
             }
           ]
         },
         {
           "id": 4,
+          "op": "do",
+          "text": {
+            "kind": "format",
+            "parts": [
+              {
+                "text": "Tell the user the tests say: "
+              },
+              {
+                "field": {
+                  "value": {
+                    "kind": "field",
+                    "value": {
+                      "kind": "slot",
+                      "slot": 0
+                    },
+                    "field": "result"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": 5,
           "op": "end"
         }
       ]
@@ -86,29 +125,56 @@
       ],
       "parent": null,
       "rules": [],
-      "param_count": 0,
-      "slot_count": 0,
+      "param_count": 1,
+      "params": [
+        {
+          "name": "repo",
+          "type": {
+            "type": "str"
+          },
+          "default": null
+        }
+      ],
+      "returns": {
+        "type": "str"
+      },
+      "doc": null,
+      "slot_count": 1,
       "regions": [],
+      "try_regions": [],
       "instructions": [
         {
           "id": 0,
           "op": "do",
-          "text": [
-            {
-              "text": "Run every test."
-            }
-          ]
+          "text": {
+            "kind": "format",
+            "parts": [
+              {
+                "text": "Run every test of "
+              },
+              {
+                "field": {
+                  "value": {
+                    "kind": "slot",
+                    "slot": 0
+                  }
+                }
+              },
+              {
+                "text": "."
+              }
+            ]
+          }
         },
         {
           "id": 1,
           "op": "return",
           "value": {
-            "kind": "text",
-            "text": [
-              {
-                "text": "all pass"
-              }
-            ]
+            "kind": "const",
+            "value": {
+              "type": "str",
+              "value": "all pass"
+            }
           }
         },
         {
@@ -124,30 +190,30 @@
         "function": 0,
         "span": {
           "start": {
-            "line": 1,
+            "line": 4,
             "column": 1,
-            "offset": 0
+            "offset": 35
           },
           "end": {
-            "line": 5,
-            "column": 51,
-            "offset": 151
+            "line": 8,
+            "column": 59,
+            "offset": 224
           }
         },
         "statements": [
           {
             "id": 0,
-            "kind": "async",
+            "kind": "assign",
             "span": {
               "start": {
-                "line": 2,
-                "column": 3,
-                "offset": 12
+                "line": 5,
+                "column": 5,
+                "offset": 59
               },
               "end": {
-                "line": 2,
-                "column": 30,
-                "offset": 39
+                "line": 5,
+                "column": 40,
+                "offset": 94
               }
             },
             "entries": [
@@ -159,33 +225,14 @@
             "kind": "do",
             "span": {
               "start": {
-                "line": 3,
-                "column": 3,
-                "offset": 42
+                "line": 6,
+                "column": 5,
+                "offset": 99
               },
               "end": {
-                "line": 3,
-                "column": 48,
-                "offset": 87
-              }
-            },
-            "entries": [
-              1
-            ]
-          },
-          {
-            "id": 2,
-            "kind": "wait",
-            "span": {
-              "start": {
-                "line": 4,
-                "column": 3,
-                "offset": 90
-              },
-              "end": {
-                "line": 4,
-                "column": 13,
-                "offset": 100
+                "line": 6,
+                "column": 51,
+                "offset": 145
               }
             },
             "entries": [
@@ -193,18 +240,18 @@
             ]
           },
           {
-            "id": 3,
-            "kind": "do",
+            "id": 2,
+            "kind": "wait",
             "span": {
               "start": {
-                "line": 5,
-                "column": 3,
-                "offset": 103
+                "line": 7,
+                "column": 5,
+                "offset": 150
               },
               "end": {
-                "line": 5,
-                "column": 51,
-                "offset": 151
+                "line": 7,
+                "column": 20,
+                "offset": 165
               }
             },
             "entries": [
@@ -212,22 +259,41 @@
             ]
           },
           {
-            "id": 4,
-            "kind": "end",
+            "id": 3,
+            "kind": "do",
             "span": {
               "start": {
-                "line": 1,
-                "column": 1,
-                "offset": 0
+                "line": 8,
+                "column": 5,
+                "offset": 170
               },
               "end": {
-                "line": 1,
-                "column": 10,
-                "offset": 9
+                "line": 8,
+                "column": 59,
+                "offset": 224
               }
             },
             "entries": [
               4
+            ]
+          },
+          {
+            "id": 4,
+            "kind": "end",
+            "span": {
+              "start": {
+                "line": 8,
+                "column": 59,
+                "offset": 224
+              },
+              "end": {
+                "line": 8,
+                "column": 59,
+                "offset": 224
+              }
+            },
+            "entries": [
+              5
             ]
           }
         ],
@@ -235,14 +301,14 @@
           {
             "span": {
               "start": {
-                "line": 2,
-                "column": 3,
-                "offset": 12
+                "line": 5,
+                "column": 5,
+                "offset": 59
               },
               "end": {
-                "line": 2,
-                "column": 30,
-                "offset": 39
+                "line": 5,
+                "column": 40,
+                "offset": 94
               }
             },
             "statement": 0
@@ -250,14 +316,29 @@
           {
             "span": {
               "start": {
-                "line": 3,
-                "column": 3,
-                "offset": 42
+                "line": 5,
+                "column": 5,
+                "offset": 59
               },
               "end": {
-                "line": 3,
-                "column": 48,
-                "offset": 87
+                "line": 5,
+                "column": 40,
+                "offset": 94
+              }
+            },
+            "statement": 0
+          },
+          {
+            "span": {
+              "start": {
+                "line": 6,
+                "column": 5,
+                "offset": 99
+              },
+              "end": {
+                "line": 6,
+                "column": 51,
+                "offset": 145
               }
             },
             "statement": 1
@@ -265,14 +346,14 @@
           {
             "span": {
               "start": {
-                "line": 4,
-                "column": 3,
-                "offset": 90
+                "line": 7,
+                "column": 5,
+                "offset": 150
               },
               "end": {
-                "line": 4,
-                "column": 13,
-                "offset": 100
+                "line": 7,
+                "column": 20,
+                "offset": 165
               }
             },
             "statement": 2
@@ -280,14 +361,14 @@
           {
             "span": {
               "start": {
-                "line": 5,
-                "column": 3,
-                "offset": 103
+                "line": 8,
+                "column": 5,
+                "offset": 170
               },
               "end": {
-                "line": 5,
-                "column": 51,
-                "offset": 151
+                "line": 8,
+                "column": 59,
+                "offset": 224
               }
             },
             "statement": 3
@@ -295,14 +376,14 @@
           {
             "span": {
               "start": {
-                "line": 1,
-                "column": 1,
-                "offset": 0
+                "line": 8,
+                "column": 59,
+                "offset": 224
               },
               "end": {
-                "line": 1,
-                "column": 10,
-                "offset": 9
+                "line": 8,
+                "column": 59,
+                "offset": 224
               }
             },
             "statement": 4
@@ -310,11 +391,11 @@
         ],
         "locals": [
           {
-            "name": "tests",
+            "name": "tests_job",
             "slot": 0,
-            "kind": "job",
-            "from": 1,
-            "to": 4
+            "type": "Job[str]",
+            "from": 0,
+            "to": 6
           }
         ],
         "regions": []
@@ -323,14 +404,14 @@
         "function": 1,
         "span": {
           "start": {
-            "line": 7,
+            "line": 11,
             "column": 1,
-            "offset": 153
+            "offset": 227
           },
           "end": {
-            "line": 9,
-            "column": 20,
-            "offset": 206
+            "line": 13,
+            "column": 22,
+            "offset": 314
           }
         },
         "statements": [
@@ -339,14 +420,14 @@
             "kind": "do",
             "span": {
               "start": {
-                "line": 8,
-                "column": 3,
-                "offset": 166
+                "line": 12,
+                "column": 5,
+                "offset": 260
               },
               "end": {
-                "line": 8,
-                "column": 23,
-                "offset": 186
+                "line": 12,
+                "column": 37,
+                "offset": 292
               }
             },
             "entries": [
@@ -358,14 +439,14 @@
             "kind": "return",
             "span": {
               "start": {
-                "line": 9,
-                "column": 3,
-                "offset": 189
+                "line": 13,
+                "column": 5,
+                "offset": 297
               },
               "end": {
-                "line": 9,
-                "column": 20,
-                "offset": 206
+                "line": 13,
+                "column": 22,
+                "offset": 314
               }
             },
             "entries": [
@@ -377,14 +458,14 @@
             "kind": "end",
             "span": {
               "start": {
-                "line": 7,
-                "column": 1,
-                "offset": 153
+                "line": 13,
+                "column": 22,
+                "offset": 314
               },
               "end": {
-                "line": 7,
-                "column": 11,
-                "offset": 163
+                "line": 13,
+                "column": 22,
+                "offset": 314
               }
             },
             "entries": [
@@ -396,14 +477,14 @@
           {
             "span": {
               "start": {
-                "line": 8,
-                "column": 3,
-                "offset": 166
+                "line": 12,
+                "column": 5,
+                "offset": 260
               },
               "end": {
-                "line": 8,
-                "column": 23,
-                "offset": 186
+                "line": 12,
+                "column": 37,
+                "offset": 292
               }
             },
             "statement": 0
@@ -411,14 +492,14 @@
           {
             "span": {
               "start": {
-                "line": 9,
-                "column": 3,
-                "offset": 189
+                "line": 13,
+                "column": 5,
+                "offset": 297
               },
               "end": {
-                "line": 9,
-                "column": 20,
-                "offset": 206
+                "line": 13,
+                "column": 22,
+                "offset": 314
               }
             },
             "statement": 1
@@ -426,20 +507,28 @@
           {
             "span": {
               "start": {
-                "line": 7,
-                "column": 1,
-                "offset": 153
+                "line": 13,
+                "column": 22,
+                "offset": 314
               },
               "end": {
-                "line": 7,
-                "column": 11,
-                "offset": 163
+                "line": 13,
+                "column": 22,
+                "offset": 314
               }
             },
             "statement": 2
           }
         ],
-        "locals": [],
+        "locals": [
+          {
+            "name": "repo",
+            "slot": 0,
+            "type": "str",
+            "from": 0,
+            "to": 3
+          }
+        ],
         "regions": []
       }
     ]

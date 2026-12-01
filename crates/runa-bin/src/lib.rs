@@ -15,15 +15,15 @@ pub use expr::{
     FormatField, FormatPart, Generator, Keyword, Target, TypeSpec, UnaryOp, ValueField,
 };
 pub use instruction::{
-    AgentField, AskForm, Field, FunctionId, GlobalId, Instruction, InstructionId, Op, Operand,
-    Part, RegionId, Slot, StatementId, Template, Test,
+    AgentField, AskForm, FunctionId, GlobalId, Instruction, InstructionId, Op, RegionId, Slot,
+    StatementId, WindowQuery,
 };
 pub use program::{
-    Event, Function, FunctionKind, Global, GlobalValue, Handler, Region, Rule, RunaBin, SkillLink,
-    SourceInfo, Start,
+    Clause, Event, Function, FunctionKind, Global, Handler, Param, Region, Rule, RunaBin,
+    SkillLink, SourceInfo, Start, TryRegion,
 };
 pub use source_map::{
     FunctionSourceMap, InstructionSource, Local, RegionSource, SourceMap, StatementInfo,
-    StatementKind, ValueKind,
+    StatementKind,
 };
 pub use span::{Position, Span};

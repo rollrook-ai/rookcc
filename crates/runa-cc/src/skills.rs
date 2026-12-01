@@ -23,6 +23,8 @@ pub struct SkillFolder {
     pub shown_folder: String,
     /// The skill's name: its `SKILL.md`'s `name`, else its folder's, else the alias.
     pub name: String,
+    /// Whether its `SKILL.md`'s front matter gives the name.
+    pub is_named: bool,
 }
 
 /// A skill a module references, and the folder it resolved to.
@@ -93,6 +95,7 @@ impl SkillFolder {
             return Ok(SkillFolder {
                 shown_folder: cookbook.source_name(&folder),
                 name: Self::name_of(&text, &folder, &reference.alias),
+                is_named: Self::front_matter_name(&text).is_some(),
                 folder,
             });
         }
@@ -154,6 +157,18 @@ impl SkillFolder {
     /// A skill's name: the `name` of its `SKILL.md`'s front matter, else its folder's last name,
     /// else a fallback, for the cookbook's root.
     pub fn name_of(skill_file: &str, folder: &str, fallback: &str) -> String {
+        if let Some(name) = Self::front_matter_name(skill_file) {
+            return name;
+        }
+        folder
+            .rsplit('/')
+            .find(|name| !name.is_empty())
+            .unwrap_or(fallback)
+            .to_string()
+    }
+
+    /// The `name` a `SKILL.md`'s front matter gives, if it gives one.
+    pub fn front_matter_name(skill_file: &str) -> Option<String> {
         let mut list_lines = skill_file.lines();
         if list_lines.next().map(str::trim_end) == Some(Self::SKILL_FRONT_MATTER_FENCE) {
             for line in list_lines {
@@ -168,15 +183,11 @@ impl SkillFolder {
                 }
                 let name = value.trim().trim_matches(['"', '\'']).trim();
                 if !name.is_empty() {
-                    return name.to_string();
+                    return Some(name.to_string());
                 }
             }
         }
-        folder
-            .rsplit('/')
-            .find(|name| !name.is_empty())
-            .unwrap_or(fallback)
-            .to_string()
+        None
     }
 }
 

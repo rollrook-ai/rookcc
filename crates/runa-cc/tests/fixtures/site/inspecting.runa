@@ -1,6 +1,10 @@
-task release
-  let version = ask text "Which version is this?"
-  run build(version)
+from runa import AskText, Do
 
-task build(version)
-  do "Build version {version}."
+
+def release():
+    version = AskText("Which version is this?")
+    build(version)
+
+
+def build(version: str):
+    Do(f"Build version {version}.")

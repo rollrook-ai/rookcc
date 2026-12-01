@@ -1,16 +1,16 @@
-//! Skills a module references by folder: where a path may lead and every refusal, the manifest's
-//! old `[skills]`, and what the outline and runa-bin record of a module's linked skills.
+//! Skills a module declares, `name = Skill("./path")`: where a path may lead and every refusal,
+//! the manifest's old `[skills]`, and what the outline and runa-bin record of a module's skills.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use runa_bin::{Position, RunaBin, SkillLink, Span};
+use runa_bin::{Constant, Position, RunaBin, SkillLink, Span};
+use runa_cc::api::Api;
 use runa_cc::compiler::Compiler;
 use runa_cc::cookbook::Cookbook;
 use runa_cc::diagnostic::Diagnostic;
 use runa_cc::lower::Lowerer;
-use runa_cc::modules::{Reach, Unit};
+use runa_cc::modules::Reach;
 use runa_cc::outline::OutlineBuilder;
-use runa_cc::skills::{LinkedSkill, SkillFolder, SkillPathFault, SkillReference};
-use runa_cc::symbols::Symbols;
+use runa_cc::skills::{SkillFolder, SkillPathFault, SkillReference};
 use serde_json::json;
 
 const MANIFEST: &str = "[cookbook]\nname = \"demo\"\nversion = \"0.1.0\"\n";
@@ -21,8 +21,8 @@ fn cookbook() -> Cookbook {
     Cookbook::from_json(
         &json!({ "files": {
             "cookbook.toml": MANIFEST,
-            "main.runa": "from site.build import build\ntask main\n  run build\nstart main\n",
-            "site/build.runa": "task build\n  do \"Write the page.\"\n",
+            "main.runa": "from runa import Start\nfrom site.build import build\n\ndef main():\n    build()\n\nStart(main)\n",
+            "site/build.runa": "from runa import Do\n\ndef build():\n    Do(\"Write the page.\")\n",
             "skills/anthropic/skills/frontend-design/SKILL.md": DESIGN,
             "skills/anthropic/skills/webapp-testing/SKILL.md": "no front matter\n",
             "skills/empty/README.md": "not a skill\n",
@@ -53,17 +53,6 @@ fn code(result: Result<SkillFolder, Diagnostic>) -> String {
     result.unwrap_err().code.as_str().to_string()
 }
 
-fn link(cookbook: &Cookbook, unit: &mut Unit, module_path: &str, alias: &str, path: &str) {
-    let module = unit
-        .list_modules
-        .iter_mut()
-        .find(|module| module.path == module_path)
-        .unwrap();
-    let reference = reference(alias, path);
-    let folder = SkillFolder::resolve(cookbook, module_path, &reference).ok();
-    module.list_skills.push(LinkedSkill { reference, folder });
-}
-
 #[test]
 fn a_skill_folder_resolves_from_the_modules_own_directory() {
     let design = resolve("main.runa", "./skills/anthropic/skills/frontend-design").unwrap();
@@ -77,6 +66,8 @@ fn a_skill_folder_resolves_from_the_modules_own_directory() {
     .unwrap();
     assert_eq!(testing.folder, "skills/anthropic/skills/webapp-testing");
     assert_eq!(testing.name, "webapp-testing");
+    assert!(design.is_named);
+    assert!(!testing.is_named);
 }
 
 #[test]
@@ -120,14 +111,19 @@ fn a_skills_table_in_the_manifest_is_refused() {
         &Cookbook::from_json(
             &json!({ "files": {
                 "cookbook.toml": format!("{MANIFEST}\n[skills]\nxplain = {{ path = \"skills/xplain\" }}\n"),
-                "main.runa": "task main\n  do \"x\"\nstart main\n",
+                "main.runa": "from runa import Do, Start\n\ndef main():\n    Do(\"x\")\n\nStart(main)\n",
             }})
             .to_string(),
         )
         .unwrap(),
         Reach::Cookbook,
     );
-    assert_eq!(unit.list_diagnostics.len(), 1);
+    assert_eq!(
+        unit.list_diagnostics.len(),
+        1,
+        "{:#?}",
+        unit.list_diagnostics
+    );
     let diagnostic = &unit.list_diagnostics[0];
     assert_eq!(diagnostic.code.as_str(), "RL0134");
     assert_eq!(diagnostic.file.as_deref(), Some("cookbook.toml"));
@@ -138,40 +134,45 @@ fn a_skills_table_in_the_manifest_is_refused() {
     assert!(diagnostic.is_error());
 }
 
+fn with_modules(main: &str, build: &str) -> Cookbook {
+    Cookbook::from_json(
+        &json!({ "files": {
+            "cookbook.toml": MANIFEST,
+            "main.runa": main,
+            "site/build.runa": build,
+            "skills/anthropic/skills/frontend-design/SKILL.md": DESIGN,
+            "skills/anthropic/skills/webapp-testing/SKILL.md": "no front matter\n",
+            "skills/empty/README.md": "not a skill\n",
+        }})
+        .to_string(),
+    )
+    .unwrap()
+}
+
+const MAIN: &str = "from runa import Do, Skill, Start\nfrom site.build import build\n\ndesign = Skill(\"./skills/anthropic/skills/frontend-design\")\n\ndef main():\n    Do(f\"Read {design}.\")\n    build()\n\nStart(main)\n";
+const BUILD: &str = "from runa import Do, Skill\n\ndesign = Skill(\"../skills/anthropic/skills/webapp-testing\")\n\ndef build():\n    Do(f\"Read {design}, then write the page.\")\n";
+
 #[test]
-fn a_modules_linked_skills_reach_its_outline_and_its_runa_bin() {
-    let cookbook = cookbook();
-    let mut unit = Compiler::analyse_cookbook(&cookbook, Reach::Program);
+fn a_modules_declared_skills_reach_its_outline_and_its_runa_bin() {
+    let cookbook = with_modules(MAIN, BUILD);
+    let unit = Compiler::analyse_cookbook(&cookbook, Reach::Program);
     assert!(!unit.has_errors(), "{:#?}", unit.list_diagnostics);
-    link(
-        &cookbook,
-        &mut unit,
-        "main.runa",
-        "design",
-        "./skills/anthropic/skills/frontend-design",
-    );
-    link(&cookbook, &mut unit, "main.runa", "gone", "skills/gone");
-    link(
-        &cookbook,
-        &mut unit,
-        "site/build.runa",
-        "design",
-        "../skills/anthropic/skills/webapp-testing",
-    );
-    let mut list_unused = vec![Vec::new(); unit.list_modules.len()];
-    let symbols = Symbols::build(&unit, &unit.list_program, &mut list_unused);
+    let list_warnings: Vec<&str> = unit
+        .list_diagnostics
+        .iter()
+        .map(|diagnostic| diagnostic.code.as_str())
+        .collect();
+    assert_eq!(list_warnings, vec!["RL0908"]);
+    let symbols = Compiler::symbols(&unit, &unit.list_program);
     let main = OutlineBuilder::new(&symbols, unit.list_program[0], true).build_file();
     let outline = serde_json::to_value(&main.list_skills[0]).unwrap();
     assert_eq!(outline["alias"], "design");
+    assert_eq!(outline["path"], "./skills/anthropic/skills/frontend-design");
     assert_eq!(
         outline["resolved"],
         "skills/anthropic/skills/frontend-design"
     );
     assert_eq!(outline["name"], "frontend-design");
-    assert_eq!(
-        serde_json::to_value(&main.list_skills[1]).unwrap()["resolved"],
-        json!(null)
-    );
     let runa_bin = Lowerer::new(&symbols).lower();
     assert_eq!(runa_bin.version, RunaBin::RUNA_BIN_VERSION);
     assert_eq!(
@@ -182,25 +183,60 @@ fn a_modules_linked_skills_reach_its_outline_and_its_runa_bin() {
             name: "frontend-design".to_string(),
         })
     );
-    assert!(runa_bin.skill_of(0, "gone").is_none());
+    assert_eq!(
+        runa_bin.list_globals[0].value,
+        Constant::Skill {
+            name: "frontend-design".to_string(),
+            path: "skills/anthropic/skills/frontend-design".to_string(),
+        }
+    );
     assert_eq!(
         runa_bin.skill_of(1, "design").unwrap().name,
         "webapp-testing"
     );
     let reread = RunaBin::from_json(&runa_bin.to_json().unwrap()).unwrap();
     assert_eq!(reread, runa_bin);
+    let report: serde_json::Value =
+        serde_json::from_str(&Api::outline_cookbook(&cookbook)).unwrap();
+    assert_eq!(
+        report["skills"],
+        json!([
+            {"path": "skills/anthropic/skills/frontend-design", "name": "frontend-design"},
+            {"path": "skills/anthropic/skills/webapp-testing", "name": "webapp-testing"},
+        ])
+    );
 }
 
 #[test]
-fn a_program_without_skills_keeps_its_older_version() {
+fn a_skill_that_names_no_folder_is_refused_where_it_is_declared() {
+    let main = "from runa import Do, Skill, Start\n\ngone = Skill(\"skills/gone\")\nempty = Skill(\"skills/empty\")\n\ndef main():\n    Do(f\"{gone}\")\n\nStart(main)\n";
+    let unit = Compiler::analyse_cookbook(&with_modules(main, BUILD), Reach::Program);
+    let list_codes: Vec<(&str, usize)> = unit
+        .list_diagnostics
+        .iter()
+        .filter(|diagnostic| diagnostic.is_error())
+        .map(|diagnostic| (diagnostic.code.as_str(), diagnostic.span.start.line))
+        .collect();
+    assert_eq!(list_codes, vec![("RL0131", 3), ("RL0132", 4)]);
+}
+
+#[test]
+fn a_skill_is_a_globals_whole_value_with_a_plain_path() {
+    let main = "from runa import Do, Skill, Start\n\nFOLDER = \"skills/empty\"\nlate = Skill(FOLDER)\n\ndef main():\n    design = Skill(\"./skills/anthropic/skills/frontend-design\")\n    Do(f\"{design}\")\n\nStart(main)\n";
+    let unit = Compiler::analyse_cookbook(&with_modules(main, BUILD), Reach::Program);
+    let list_codes: Vec<(&str, usize)> = unit
+        .list_diagnostics
+        .iter()
+        .filter(|diagnostic| diagnostic.is_error())
+        .map(|diagnostic| (diagnostic.code.as_str(), diagnostic.span.start.line))
+        .collect();
+    assert_eq!(list_codes, vec![("RL0138", 4), ("RL0138", 7)]);
+}
+
+#[test]
+fn a_program_without_skills_records_none() {
     let runa_bin = Compiler::build_cookbook(&cookbook()).runa_bin.unwrap();
-    assert_eq!(runa_bin.version, RunaBin::RUNA_BIN_VERSION_2);
+    assert_eq!(runa_bin.version, RunaBin::RUNA_BIN_VERSION);
     assert!(!runa_bin.to_json().unwrap().contains("\"skills\""));
-    let mut older = runa_bin.clone();
-    older.list_sources[0].list_skills.push(SkillLink {
-        alias: "design".into(),
-        path: "skills/design".into(),
-        name: "design".into(),
-    });
-    assert!(older.validate().is_err());
+    assert!(!runa_bin.references_skills());
 }

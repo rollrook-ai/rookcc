@@ -1,4 +1,7 @@
-task ship
-  let tests = sh "make test"
-  if tests.ok and ask "Are the release notes ready?"
-    do "Deploy the release."
+from runa import Ask, Do, Sh
+
+
+def ship():
+    tests = Sh("make test")
+    if tests.ok and Ask("Are the release notes ready?"):
+        Do("Deploy the release.")

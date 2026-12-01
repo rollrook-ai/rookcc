@@ -1,2 +1,5 @@
-task tidy
-  do "Tidy the edits."
+from runa import Do
+
+
+def tidy():
+    Do("Tidy the edits.")

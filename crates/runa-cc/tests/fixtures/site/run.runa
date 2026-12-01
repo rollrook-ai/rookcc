@@ -1,7 +1,11 @@
-task release
-  let notes = run changelog("2.4")
-  do "Tag version 2.4 with these notes: {notes}"
+from runa import AskText, Do
 
-task changelog(version)
-  let notes = ask text "What changed in {version}?"
-  return notes
+
+def release():
+    notes = changelog("2.4")
+    Do(f"Tag version 2.4 with these notes: {notes}")
+
+
+def changelog(version: str) -> str:
+    notes = AskText(f"What changed in {version}?")
+    return notes

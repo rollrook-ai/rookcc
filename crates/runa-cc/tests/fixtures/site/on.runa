@@ -1,2 +1,6 @@
-on edit "src/**"
-  do "Run the tests."
+from runa import Do, OnEdit
+
+
+@OnEdit("src/**")
+def test_on_edit():
+    Do("Run the tests.")

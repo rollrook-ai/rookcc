@@ -1,4 +1,0 @@
-task a
-  if not ask "Are the docs current?"
-    warn "the docs may be stale"
-  do "Release."

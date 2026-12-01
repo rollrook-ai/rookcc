@@ -1,4 +1,7 @@
-task release
-  if ask "Did the tests pass?"
-    do "Tag the release."
-  do "Tell the user."
+from runa import Ask, Do
+
+
+def release():
+    if Ask("Did the tests pass?"):
+        Do("Tag the release.")
+    Do("Tell the user.")

@@ -1,9 +1,0 @@
-task ship
-  let tests = async run tests
-  do "Write the changelog while the tests run."
-  wait tests
-  do "Tell the user the tests say: {tests.result}"
-
-task tests
-  do "Run every test."
-  return "all pass"

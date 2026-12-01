@@ -9,21 +9,21 @@
     {
       "code": "RL0110",
       "severity": "error",
-      "message": "no variable or global named vrsion here",
+      "message": "nothing is named vrsion here",
       "file": "names.runa",
       "span": {
         "start": {
-          "line": 6,
-          "column": 21,
-          "offset": 142
+          "line": 9,
+          "column": 25,
+          "offset": 197
         },
         "end": {
-          "line": 6,
-          "column": 29,
-          "offset": 150
+          "line": 9,
+          "column": 31,
+          "offset": 203
         }
       },
-      "label": "not set here",
+      "label": "not defined",
       "notes": [
         "did you mean version?"
       ]
@@ -31,87 +31,87 @@
     {
       "code": "RL0111",
       "severity": "error",
-      "message": "tests has no field output",
+      "message": "a ShResult has no output",
       "file": "names.runa",
       "span": {
         "start": {
-          "line": 7,
-          "column": 32,
-          "offset": 184
+          "line": 10,
+          "column": 35,
+          "offset": 242
         },
         "end": {
-          "line": 7,
-          "column": 38,
-          "offset": 190
+          "line": 10,
+          "column": 41,
+          "offset": 248
         }
       },
       "label": null,
       "notes": [
-        "a command result has the fields ok, out and code"
+        "a ShResult has ok, out and code"
       ]
     },
     {
       "code": "RL0112",
       "severity": "error",
-      "message": "for walks a list, and this is a command result",
+      "message": "a ShResult cannot be walked",
       "file": "names.runa",
       "span": {
         "start": {
-          "line": 8,
-          "column": 15,
-          "offset": 208
+          "line": 11,
+          "column": 17,
+          "offset": 269
         },
         "end": {
-          "line": 8,
-          "column": 20,
-          "offset": 213
+          "line": 11,
+          "column": 22,
+          "offset": 274
         }
       },
       "label": null,
       "notes": [
-        "walk a list literal, a list global, or the answer to an ask list"
+        "walk its lines: for line in result.out.splitlines()"
       ]
     },
     {
       "code": "RL0113",
       "severity": "error",
-      "message": "wait waits for a job, and tests is a command result",
+      "message": "a ShResult is not a job",
       "file": "names.runa",
       "span": {
         "start": {
-          "line": 10,
-          "column": 8,
-          "offset": 245
+          "line": 13,
+          "column": 10,
+          "offset": 315
         },
         "end": {
-          "line": 10,
-          "column": 13,
-          "offset": 250
+          "line": 13,
+          "column": 15,
+          "offset": 320
         }
       },
       "label": null,
       "notes": [
-        "set the name with let name = async run <task>"
+        "Wait takes the jobs Async gave; Wait() waits for every one"
       ]
     },
     {
-      "code": "RL0105",
+      "code": "RL0110",
       "severity": "error",
-      "message": "no such task seen here: chek",
+      "message": "nothing is named chek here",
       "file": "names.runa",
       "span": {
         "start": {
-          "line": 11,
-          "column": 7,
-          "offset": 257
+          "line": 14,
+          "column": 5,
+          "offset": 326
         },
         "end": {
-          "line": 11,
-          "column": 11,
-          "offset": 261
+          "line": 14,
+          "column": 9,
+          "offset": 330
         }
       },
-      "label": null,
+      "label": "not defined",
       "notes": [
         "did you mean check?"
       ]
@@ -119,22 +119,24 @@
     {
       "code": "RL0104",
       "severity": "error",
-      "message": "no such task at the top level: releas",
+      "message": "no top-level task named releas here",
       "file": "names.runa",
       "span": {
         "start": {
-          "line": 16,
+          "line": 21,
           "column": 7,
-          "offset": 304
+          "offset": 390
         },
         "end": {
-          "line": 16,
+          "line": 21,
           "column": 13,
-          "offset": 310
+          "offset": 396
         }
       },
       "label": null,
-      "notes": []
+      "notes": [
+        "Start names a task defined at the top level of this module"
+      ]
     }
   ]
 }

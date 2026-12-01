@@ -1,3 +1,6 @@
-task build
-  do "Build the project with make."
-  do "Run the unit tests."
+from runa import Do
+
+
+def build():
+    Do("Build the project with make.")
+    Do("Run the unit tests.")

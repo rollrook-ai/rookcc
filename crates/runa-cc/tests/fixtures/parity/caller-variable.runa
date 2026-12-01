@@ -1,5 +1,0 @@
-task a
-  let v = "1"
-  run b
-task b
-  do "{v}"

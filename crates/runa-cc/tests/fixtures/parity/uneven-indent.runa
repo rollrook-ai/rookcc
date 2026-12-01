@@ -1,4 +1,0 @@
-task a
-  if true
-      do "x"
-    do "y"

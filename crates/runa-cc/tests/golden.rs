@@ -78,10 +78,9 @@ fn runa_bin_matches_its_golden_files() {
         let runa_bin = build
             .runa_bin
             .unwrap_or_else(|| panic!("{} is refused", path.display()));
-        compare(
-            &path.with_extension("runabin"),
-            &(runa_bin.to_json().unwrap() + "\n"),
-        );
+        let json = runa_bin.to_json().unwrap();
+        assert_eq!(runa_bin::RunaBin::from_json(&json).unwrap(), runa_bin);
+        compare(&path.with_extension("runabin"), &(json + "\n"));
     }
 }
 

@@ -1,5 +1,8 @@
-let repo = "web-app"
+from runa import AskText, Do
 
-task release
-  let version = ask text "Which version is this release?"
-  do "Tag {repo} as {version} and push the tag."
+REPO = "web-app"
+
+
+def release():
+    version = AskText("Which version is this release?")
+    Do(f"Tag {REPO} as {version} and push the tag.")

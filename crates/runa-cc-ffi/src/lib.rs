@@ -163,46 +163,48 @@ mod tests {
     #[test]
     fn check_reports_diagnostics_as_json() {
         let report: serde_json::Value =
-            serde_json::from_str(&call(runa_cc_check, "task a\n  run b\n")).unwrap();
+            serde_json::from_str(&call(runa_cc_check, "def a():\n    b()\n")).unwrap();
         assert_eq!(report["ok"], false);
-        assert_eq!(report["diagnostics"][0]["code"], "RL0105");
+        assert_eq!(report["diagnostics"][0]["code"], "RL0110");
     }
 
     #[test]
     fn build_carries_the_runa_bin() {
-        let report: serde_json::Value =
-            serde_json::from_str(&call(runa_cc_build, "task a\n  do \"x\"\nstart a\n")).unwrap();
+        let report: serde_json::Value = serde_json::from_str(&call(
+            runa_cc_build,
+            "from runa import Do, Start\n\ndef a():\n    Do(\"x\")\n\nStart(a)\n",
+        ))
+        .unwrap();
         assert_eq!(report["ok"], true);
         assert_eq!(report["runa_bin"]["format"], "runa-bin");
+        assert_eq!(report["runa_bin"]["version"], 5);
     }
 
     #[test]
     fn outline_carries_the_program_and_its_diagnostics() {
         let report: serde_json::Value = serde_json::from_str(&call(
             runa_cc_outline,
-            "task a(v)\n  return v\ntask b\n  let r = run a(\"1\")\n  run c\n",
+            "def a(v: str) -> str:\n    return v\n\ndef b():\n    r = a(\"1\")\n    c()\n",
         ))
         .unwrap();
         assert_eq!(report["format"], "runa-cc-outline");
-        assert_eq!(report["version"], 1);
-        assert_eq!(report["diagnostics"][0]["code"], "RL0105");
+        assert_eq!(report["version"], 3);
+        assert_eq!(report["diagnostics"][0]["code"], "RL0110");
         assert_eq!(report["program"]["tasks"][0]["params"][0]["name"], "v");
+        assert_eq!(report["program"]["tasks"][0]["params"][0]["type"], "str");
         let call = &report["program"]["tasks"][1]["body"][0]["value"]["call"];
         assert_eq!(call["target"][0], "a");
-        assert_eq!(
-            report["program"]["tasks"][1]["body"][1]["call"]["target"],
-            serde_json::Value::Null
-        );
+        assert_eq!(report["program"]["tasks"][1]["body"][1]["kind"], "expr");
     }
 
     #[test]
     fn the_cookbook_functions_take_its_files_and_dependencies() {
         let cookbook = serde_json::json!({
             "files": {
-                "main.runa": "import a\nfrom dep.x import t\ntask main\n  run a.go\n  run t\nstart main\n",
-                "a.runa": "task go\n  do \"go\"\n",
+                "main.runa": "from runa import Start\nimport a\nfrom dep.x import t\n\ndef main():\n    a.go()\n    t()\n\nStart(main)\n",
+                "a.runa": "from runa import Do\n\ndef go():\n    Do(\"go\")\n",
             },
-            "dependencies": { "dep": { "files": { "x.runa": "task t\n  do \"t\"\n" } } },
+            "dependencies": { "dep": { "files": { "x.runa": "from runa import Do\n\ndef t():\n    Do(\"t\")\n" } } },
         })
         .to_string();
         let check: serde_json::Value =
@@ -214,7 +216,7 @@ mod tests {
         assert_eq!(build["runa_bin"]["sources"][2]["name"], "@dep/x.runa");
         let outline: serde_json::Value =
             serde_json::from_str(&call(runa_cc_outline_cookbook, &cookbook)).unwrap();
-        assert_eq!(outline["version"], 2);
+        assert_eq!(outline["version"], 4);
         assert_eq!(outline["files"]["a.runa"]["module"], "a");
         let refused: serde_json::Value =
             serde_json::from_str(&call(runa_cc_check_cookbook, "{")).unwrap();

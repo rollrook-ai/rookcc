@@ -4,7 +4,7 @@ use crate::cookbook::Cookbook;
 use crate::diagnostic::{Code, Diagnostic};
 use crate::lexer::Lexer;
 use crate::lower::Lowerer;
-use crate::modules::{Linker, Reach, Unit};
+use crate::modules::{Linker, ModuleId, Reach, Unit};
 use crate::parser::Parser;
 use crate::source::SourceFile;
 use crate::symbols::Symbols;
@@ -63,12 +63,19 @@ impl Compiler {
                     Self::COMPILER_SOURCE_MAX_CHARS
                 ),
             ));
-            return Program {
-                list_items: Vec::new(),
-            };
+            return Program::default();
         }
-        let list_lines = Lexer::new(source, list_diagnostics).lex();
-        Parser::new(list_lines, list_diagnostics).parse()
+        let list_tokens = Lexer::new(source, list_diagnostics).lex();
+        Parser::new(source, list_tokens, list_diagnostics).parse()
+    }
+
+    /// The names of some modules of a unit with their globals evaluated, for a pass that reads them
+    /// after checking: the outline, which reports nothing again.
+    pub fn symbols<'u>(unit: &'u Unit, list_modules: &[ModuleId]) -> Symbols<'u> {
+        let mut list_unused = vec![Vec::new(); unit.list_modules.len()];
+        let mut symbols = Symbols::build(unit, list_modules, &mut list_unused);
+        Lowerer::evaluate_globals(&mut symbols, &mut list_unused);
+        symbols
     }
 
     /// Parse and check a program of one file.
@@ -82,7 +89,9 @@ impl Compiler {
     pub fn analyse_cookbook(cookbook: &Cookbook, reach: Reach) -> Unit {
         let (mut unit, mut list_module_diagnostics) = Linker::link(cookbook, reach);
         {
-            let symbols = Symbols::build(&unit, &unit.list_checked, &mut list_module_diagnostics);
+            let mut symbols =
+                Symbols::build(&unit, &unit.list_checked, &mut list_module_diagnostics);
+            Lowerer::evaluate_globals(&mut symbols, &mut list_module_diagnostics);
             for id in &unit.list_checked {
                 if let Some(list_diagnostics) = list_module_diagnostics.get_mut(id.0) {
                     Checker::new(&symbols, *id, list_diagnostics).check();
@@ -111,12 +120,11 @@ impl Compiler {
     fn analysis_of(unit: Unit) -> Analysis {
         Analysis {
             list_diagnostics: unit.list_diagnostics,
-            program: unit.list_modules.into_iter().next().map_or(
-                Program {
-                    list_items: Vec::new(),
-                },
-                |module| module.program,
-            ),
+            program: unit
+                .list_modules
+                .into_iter()
+                .next()
+                .map_or_else(Program::default, |module| module.program),
         }
     }
 
@@ -141,7 +149,8 @@ impl Compiler {
         }
         let runa_bin = {
             let mut list_unused = vec![Vec::new(); unit.list_modules.len()];
-            let symbols = Symbols::build(&unit, &unit.list_program, &mut list_unused);
+            let mut symbols = Symbols::build(&unit, &unit.list_program, &mut list_unused);
+            Lowerer::evaluate_globals(&mut symbols, &mut list_unused);
             Lowerer::new(&symbols).lower()
         };
         CookbookBuild {
