@@ -1,7 +1,7 @@
 {
   "format": "runa-bin",
   "version": 2,
-  "compiler": "runa-cc 0.1.0",
+  "compiler": "runa-cc 0.2.0",
   "sources": [
     {
       "name": "async.runa",

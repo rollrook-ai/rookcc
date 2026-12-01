@@ -24,7 +24,8 @@ fn a_version_1_runa_bin_reads_as_the_version_2_of_its_source() {
             Some(format!("{name}.runa")),
             fixture(&format!("{name}.runa")),
         );
-        let compiled = Compiler::build(&source).runa_bin.unwrap();
+        let mut compiled = Compiler::build(&source).runa_bin.unwrap();
+        compiled.compiler.clone_from(&read.compiler);
         assert_eq!(read.version, RunaBin::RUNA_BIN_VERSION_2);
         assert_eq!(read, compiled, "{name}");
     }
