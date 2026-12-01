@@ -3,12 +3,17 @@
 //! a run's place is a function and an instruction. The format is described in `docs/runa-bin.md`.
 
 mod error;
+mod expr;
 mod instruction;
 mod program;
 mod source_map;
 mod span;
 
 pub use error::RunaBinError;
+pub use expr::{
+    BinaryOp, Builtin, CompareOp, Comparison, Constant, Conversion, DictEntry, Expr, FailureKind,
+    FormatField, FormatPart, Generator, Keyword, Target, TypeSpec, UnaryOp, ValueField,
+};
 pub use instruction::{
     AgentField, AskForm, Field, FunctionId, GlobalId, Instruction, InstructionId, Op, Operand,
     Part, RegionId, Slot, StatementId, Template, Test,

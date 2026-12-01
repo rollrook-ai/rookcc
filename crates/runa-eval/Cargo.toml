@@ -1,0 +1,16 @@
+[package]
+name = "runa-eval"
+description = "Runa's deterministic evaluator: Python's semantics for the expressions of a runa-bin, shared by runa-cc and runa-rt"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+runa-bin.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

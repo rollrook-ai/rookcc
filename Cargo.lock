@@ -267,6 +267,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "runa-eval"
+version = "0.2.0"
+dependencies = [
+ "runa-bin",
+ "serde",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
 name = "serde"
 version = "1.0.229"
 source = "registry+https://github.com/rust-lang/crates.io-index"
