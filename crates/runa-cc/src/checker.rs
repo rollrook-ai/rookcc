@@ -2026,6 +2026,7 @@ impl<'s, 'u> Checker<'s, 'u> {
                 Meaning::Runa(RunaName::AskText) => Some(Ty::Str),
                 Meaning::Runa(RunaName::AskList) => Some(Ty::List(Box::new(Ty::Str))),
                 Meaning::Runa(RunaName::Async) => Some(Ty::Job(Box::new(Ty::Any))),
+                Meaning::Runa(RunaName::After | RunaName::Every) => Some(Ty::Timer),
                 _ => None,
             },
             _ => None,
@@ -3783,6 +3784,56 @@ impl<'s, 'u> Checker<'s, 'u> {
                 self.refuse_step(expr.span, pure, "Async", true);
                 return self.async_call(expr, list_args, list_keywords, context, flow);
             }
+            RunaName::After | RunaName::Every => {
+                self.refuse_timer(expr.span, pure, runa_name);
+                return self.timer_call(runa_name, expr, list_args, list_keywords, context, flow);
+            }
+            RunaName::Sleep => {
+                let list_types = self.runa_arguments(
+                    runa_name,
+                    expr,
+                    &["seconds"],
+                    &[],
+                    list_args,
+                    list_keywords,
+                    context,
+                    flow,
+                    pure,
+                );
+                if let (Some(seconds), Some(ty)) = (
+                    Self::positional_or_keyword(list_args, list_keywords, "seconds"),
+                    list_types.first(),
+                ) {
+                    self.check_seconds(runa_name, seconds, ty);
+                }
+                return Ty::None;
+            }
+            RunaName::Cancel => {
+                let list_types = self.runa_arguments(
+                    runa_name,
+                    expr,
+                    &["timer"],
+                    &[],
+                    list_args,
+                    list_keywords,
+                    context,
+                    flow,
+                    pure,
+                );
+                if let (Some(timer), Some(ty)) = (list_args.first(), list_types.first())
+                    && !ty.fits(&Ty::Timer)
+                {
+                    self.report(
+                        Diagnostic::new(
+                            Code::NotATimer,
+                            timer.span,
+                            format!("a {} is not a timer", Self::widen(ty).display()),
+                        )
+                        .with_note("Cancel takes the timer After or Every gave"),
+                    );
+                }
+                return Ty::None;
+            }
             RunaName::Skill => {
                 self.report(
                     Diagnostic::new(
@@ -3822,7 +3873,7 @@ impl<'s, 'u> Checker<'s, 'u> {
                 );
                 return Ty::Any;
             }
-            RunaName::Window | RunaName::Job | RunaName::ShResult => {
+            RunaName::Window | RunaName::Job | RunaName::ShResult | RunaName::Timer => {
                 self.report(Diagnostic::new(
                     Code::NotSupported,
                     expr.span,
@@ -4100,6 +4151,193 @@ impl<'s, 'u> Checker<'s, 'u> {
                 Ty::Job(Box::new(Ty::Any))
             }
         }
+    }
+
+    /// Refuse `After` or `Every` where a step may not stand: in an f-string, a comprehension, a
+    /// global's value or a handler's `when=`.
+    fn refuse_timer(&mut self, span: Span, pure: Pure, runa_name: RunaName) {
+        if pure == Pure::When {
+            self.report(
+                Diagnostic::new(
+                    Code::HiddenStep,
+                    span,
+                    format!(
+                        "{} in when= would set a timer each time the event happens",
+                        runa_name.as_str()
+                    ),
+                )
+                .with_note("set timers in the handler's body"),
+            );
+            return;
+        }
+        self.refuse_step(span, pure, runa_name.as_str(), false);
+    }
+
+    /// The argument given by position, else by keyword, of a name.
+    fn positional_or_keyword<'a>(
+        list_args: &'a [Expr],
+        list_keywords: &'a [KeywordArg],
+        name: &str,
+    ) -> Option<&'a Expr> {
+        list_args.first().or_else(|| {
+            list_keywords
+                .iter()
+                .find(|keyword| keyword.name.name == name)
+                .map(|keyword| &keyword.value)
+        })
+    }
+
+    /// The value of a number literal, a negated one, or a global number.
+    fn constant_number(&self, expr: &Expr) -> Option<f64> {
+        match &expr.kind {
+            ExprKind::Float { value } => Some(*value),
+            ExprKind::Unary {
+                op: UnOp::Neg,
+                operand,
+            } => self.constant_number(operand).map(|value| -value),
+            ExprKind::Name { name } => match self.symbols.meaning(self.module, None, name) {
+                Meaning::Global(index) => match self.symbols.constant(index) {
+                    Some(Constant::Float { value }) => Some(*value),
+                    Some(Constant::Int { value }) => Some(*value as f64),
+                    _ => None,
+                },
+                _ => None,
+            },
+            _ => self.constant_int(expr).map(|value| value as f64),
+        }
+    }
+
+    /// Check the seconds of `Sleep`, `After` or `Every`: a number, and, when known before the run,
+    /// 0 or more, or at least [`runa_bin::Op::TIMER_EVERY_MIN_SECONDS`] for `Every`.
+    fn check_seconds(&mut self, runa_name: RunaName, seconds: &Expr, ty: &Ty) {
+        if !ty.fits(&Ty::Float) {
+            self.report(
+                Diagnostic::new(
+                    Code::SecondsNotNumber,
+                    seconds.span,
+                    format!(
+                        "the seconds are an int or a float, not {}",
+                        Self::widen(ty).display()
+                    ),
+                )
+                .with_note(if runa_name == RunaName::Sleep {
+                    "write Sleep(5)".to_string()
+                } else {
+                    format!("write {}(5, task, …)", runa_name.as_str())
+                }),
+            );
+            return;
+        }
+        let Some(value) = self.constant_number(seconds) else {
+            return;
+        };
+        let least = if runa_name == RunaName::Every {
+            runa_bin::Op::TIMER_EVERY_MIN_SECONDS
+        } else {
+            0.0
+        };
+        if value.is_nan() || value < least {
+            let note = if runa_name == RunaName::Every {
+                "Every runs its task at most once a second; give it 1 or more"
+            } else {
+                "give it 0 or more"
+            };
+            self.report(
+                Diagnostic::new(
+                    Code::SecondsOutOfRange,
+                    seconds.span,
+                    format!("{} cannot wait {value} seconds", runa_name.as_str()),
+                )
+                .with_note(note),
+            );
+        }
+    }
+
+    fn timer_call(
+        &mut self,
+        runa_name: RunaName,
+        expr: &Expr,
+        list_args: &[Expr],
+        list_keywords: &[KeywordArg],
+        context: &mut FunctionContext,
+        flow: &mut Flow,
+    ) -> Ty {
+        let name = runa_name.as_str();
+        let (Some(seconds), Some(task)) = (list_args.first(), list_args.get(1)) else {
+            if let Some(first) = list_args.first() {
+                self.expr(first, context, flow, Pure::No);
+            }
+            self.report(
+                Diagnostic::new(
+                    Code::ArityMismatch,
+                    expr.span,
+                    format!("{name} takes the seconds, a task, then its arguments"),
+                )
+                .with_note(format!("write {name}(5, task, …)")),
+            );
+            return Ty::Timer;
+        };
+        let mut is_refused = false;
+        for arg in [seconds, task] {
+            if let ExprKind::Call { function, .. } = &arg.kind
+                && matches!(
+                    self.callee_meaning(function, context),
+                    Some(Meaning::Task(_) | Meaning::Handler)
+                )
+            {
+                let called = Parser::last_name(function).unwrap_or("this");
+                self.report(
+                    Diagnostic::new(Code::CallsNow, arg.span, format!("this runs {called} now"))
+                        .with_note(format!(
+                            "write {name}(5, {called}, …), and the arguments after it"
+                        )),
+                );
+                is_refused = true;
+            }
+        }
+        if is_refused {
+            return Ty::Timer;
+        }
+        if matches!(
+            self.callee_meaning(seconds, context),
+            Some(Meaning::Task(_) | Meaning::Handler)
+        ) {
+            let named = Parser::last_name(seconds).unwrap_or("task");
+            self.report(
+                Diagnostic::new(
+                    Code::SecondsNotNumber,
+                    seconds.span,
+                    format!("{name} takes the seconds before the task"),
+                )
+                .with_note(format!("write {name}(5, {named}, …)")),
+            );
+            return Ty::Timer;
+        }
+        let seconds_ty = self.expr(seconds, context, flow, Pure::No);
+        self.check_seconds(runa_name, seconds, &seconds_ty);
+        match self.callee_meaning(task, context) {
+            Some(Meaning::Task(id)) => {
+                self.task_arguments(id, expr.span, &list_args[2..], list_keywords, context, flow);
+            }
+            Some(Meaning::Handler) => {
+                self.report(
+                    Diagnostic::new(
+                        Code::UnknownTask,
+                        task.span,
+                        "a handler is not run by a timer",
+                    )
+                    .with_note("move the steps into a task"),
+                );
+            }
+            Some(Meaning::Unresolved) => {}
+            _ => {
+                self.report(
+                    Diagnostic::new(Code::UnknownTask, task.span, format!("{name} runs a task"))
+                        .with_note(format!("name a task: {name}(5, task, …)")),
+                );
+            }
+        }
+        Ty::Timer
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -4693,6 +4931,7 @@ impl<'s, 'u> Checker<'s, 'u> {
         match runa_name {
             RunaName::Window => Ty::Window,
             RunaName::ShResult => Ty::ShResult,
+            RunaName::Timer => Ty::Timer,
             RunaName::Skill => Ty::Skill,
             RunaName::Failure => Ty::Failure(FailureKind::Failure),
             _ => Ty::Job(Box::new(result.unwrap_or(Ty::Any))),

@@ -1,0 +1,22 @@
+from runa import After, Cancel, Do, Every, Sleep, Start, Timer
+
+POLL_SECONDS = 300
+
+
+def watch(pr: int) -> None:
+    poll: Timer = Every(POLL_SECONDS, check_ci, pr)
+    After(3600, remind, f"PR {pr} has waited an hour.")
+    Do(f"Open PR {pr} and say what it changes.")
+    Sleep(1.5)
+    Cancel(poll)
+
+
+def check_ci(pr: int) -> None:
+    Do(f"Look at the CI of PR {pr}; fix what failed.")
+
+
+def remind(text: str) -> None:
+    Do(text)
+
+
+Start(watch)

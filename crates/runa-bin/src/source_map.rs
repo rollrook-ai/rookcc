@@ -104,6 +104,12 @@ pub enum StatementKind {
     Else,
     /// A `try`'s `finally`.
     Finally,
+    /// `Sleep(…)`.
+    Sleep,
+    /// `After(…)` or `Every(…)` as a statement.
+    Timer,
+    /// `Cancel(…)`.
+    Cancel,
 }
 
 /// Where one instruction came from.

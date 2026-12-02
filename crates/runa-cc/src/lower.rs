@@ -1265,6 +1265,37 @@ impl<'u> Builder<'u> {
                     self.end_statement();
                     return;
                 }
+                RunaName::After | RunaName::Every => {
+                    self.begin_statement(StatementKind::Timer, span);
+                    self.set_timer(lowerer, runa_name, list_args, list_keywords, None, span);
+                    self.end_statement();
+                    return;
+                }
+                RunaName::Sleep => {
+                    self.begin_statement(StatementKind::Sleep, span);
+                    let seconds = list_args
+                        .first()
+                        .or_else(|| Self::keyword(list_keywords, "seconds"))
+                        .map_or(
+                            runa_bin::Expr::constant(Constant::Int { value: 0 }),
+                            |seconds| self.value(lowerer, seconds),
+                        );
+                    self.emit(Op::Sleep { seconds });
+                    self.end_statement();
+                    return;
+                }
+                RunaName::Cancel => {
+                    self.begin_statement(StatementKind::Cancel, span);
+                    let timer = list_args
+                        .first()
+                        .or_else(|| Self::keyword(list_keywords, "timer"))
+                        .map_or(runa_bin::Expr::constant(Constant::None), |timer| {
+                            self.value(lowerer, timer)
+                        });
+                    self.emit(Op::Cancel { timer });
+                    self.end_statement();
+                    return;
+                }
                 _ => {}
             }
         }
@@ -1423,6 +1454,36 @@ impl<'u> Builder<'u> {
             list_args: list_values,
             dest,
         });
+    }
+
+    /// Set a timer: `After` or `Every`, the seconds first, then the task and its arguments.
+    fn set_timer(
+        &mut self,
+        lowerer: &Lowerer<'_, 'u>,
+        runa_name: RunaName,
+        list_args: &'u [Expr],
+        list_keywords: &'u [KeywordArg],
+        dest: Option<Slot>,
+        span: Span,
+    ) {
+        let (Some(seconds), Some(task)) = (list_args.first(), list_args.get(1)) else {
+            return;
+        };
+        let Some(id) = lowerer.task_of(self, task) else {
+            return;
+        };
+        let seconds = self.value(lowerer, seconds);
+        let list_values = lowerer.task_arguments(self, id, &list_args[2..], list_keywords);
+        self.emit_at(
+            Op::Timer {
+                function: id,
+                list_args: list_values,
+                seconds,
+                every: runa_name == RunaName::Every,
+                dest,
+            },
+            span,
+        );
     }
 
     fn assign(&mut self, lowerer: &Lowerer<'_, 'u>, target: &'u Expr, value: &'u Expr) {
@@ -1590,7 +1651,11 @@ impl<'u> Builder<'u> {
         match self.meaning(lowerer, function) {
             Some(Meaning::Task(_)) => true,
             Some(Meaning::Runa(runa_name)) => {
-                runa_name.is_turn() || runa_name.is_outside() || runa_name == RunaName::Async
+                runa_name.is_turn()
+                    || runa_name.is_outside()
+                    || runa_name == RunaName::Async
+                    || runa_name.is_timer()
+                    || runa_name == RunaName::Sleep
             }
             _ => false,
         }
@@ -1734,6 +1799,14 @@ impl<'u> Builder<'u> {
                     Some(Meaning::Runa(RunaName::Async)) => {
                         self.spawn(lowerer, list_args, list_keywords, Some(dest))
                     }
+                    Some(Meaning::Runa(runa_name)) if runa_name.is_timer() => self.set_timer(
+                        lowerer,
+                        runa_name,
+                        list_args,
+                        list_keywords,
+                        Some(dest),
+                        expr.span,
+                    ),
                     Some(Meaning::Runa(RunaName::Sh)) => {
                         let command = list_args
                             .first()

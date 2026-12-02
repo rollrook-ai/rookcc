@@ -46,14 +46,14 @@ The draft numbered three of its new codes before the skill codes of runa-bin 4 t
 | `RL0041` | error | `else` on a `for` or a `while`. |
 | `RL0042` | error | `MaxRounds` anywhere but as the first operand of a `while` condition's `and`. |
 | `RL0043` | error | A bare `except:`, or `except Exception` or `BaseException`. |
-| `RL0044` | error | `Defer` or `Async` given a call, which runs now, instead of what to call; or `Defer` of what it cannot keep. |
+| `RL0044` | error | `Defer`, `Async`, `After` or `Every` given a call, which runs now, instead of what to call; or `Defer` of what it cannot keep. |
 | `RL0045` | error | `error` read outside a block defer. |
 | `RL0046` | error | `async def`, `await`, `async for` or `async with`. |
 | `RL0047` | error | Python that Runa does not have: classes, `lambda`, function values, generators, `with`, `global`, `nonlocal`, `del`, `assert`, `match`. |
 | `RL0048` | error | Python that Runa does not have yet: sets, `%`-formatting of text, bytes, complex numbers, bitwise operators. |
 | `RL0049` | error | A built-in function, method or name that Runa does not have. |
 | `RL0050` | error | `import *`, a decorator Runa does not know, or `;` between statements. |
-| `RL0051` | error | An agent turn, a task call, `Sh` or a window query inside a comprehension, or a generator expression outside the calls that take one. |
+| `RL0051` | error | An agent turn, a task call, `Sh`, a window query, `After` or `Every` inside a comprehension, or a generator expression outside the calls that take one. |
 | `RL0052` | error | A name from `typing` that Runa does not have. |
 | `RL0053` | error | A value of a type that does not fit where it is used. |
 | `RL0054` | error | A `return` inside a `finally`. |
@@ -61,7 +61,7 @@ The draft numbered three of its new codes before the skill codes of runa-bin 4 t
 | `RL0102` | error | A task inside a task named as a task already seen there. |
 | `RL0103` | error | More than one `Start`. |
 | `RL0104` | error | A `Start` naming no top-level task of the entry. |
-| `RL0105` | error | A call of what is not a task: a handler, or a name of a module that has no such task. |
+| `RL0105` | error | A call of what is not a task: a handler, or a name of a module that has no such task; or `Async`, `After` or `Every` naming what is not a task. |
 | `RL0106` | retired | Was a task with rules and tasks but no statement; such a body is valid Python. No longer reported, and not reused. |
 | `RL0107` | error | `break` or `continue` outside a loop. |
 | `RL0108` | error | A statement a defer cannot hold. |
@@ -95,6 +95,9 @@ The draft numbered three of its new codes before the skill codes of runa-bin 4 t
 | `RL0136` | error | A global, a default or a pattern whose value needs the run: an agent turn, a task call, `Sh`, a window, `prompt`, or a failing computation. |
 | `RL0137` | error | A global changed: assigned in a task, or mutated by a method or an item assignment. |
 | `RL0138` | error | `Skill(path)` anywhere but as a global's whole value, or with a path that is not a plain string. |
+| `RL0139` | error | `Cancel` of a value that is not a timer. |
+| `RL0140` | error | The seconds of `Sleep`, `After` or `Every` not a number (`int` or `float`), or the task named before the seconds (`After(task, 5)`). |
+| `RL0141` | error | Seconds written as a constant below what they may be: below 0 for `Sleep` and `After`, below 1 for `Every`. |
 | `RL0901` | warning | A statement that can never run. |
 | `RL0902` | warning | A `return` with a value in a handler, which nothing reads. |
 | `RL0903` | warning | A key `cookbook.toml` does not know. |

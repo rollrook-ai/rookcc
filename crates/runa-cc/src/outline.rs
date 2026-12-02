@@ -174,6 +174,17 @@ pub enum OutlineValue {
         /// The call as written.
         span: Span,
     },
+    /// `After(seconds, task, …)` or `Every(seconds, task, …)`: the timer.
+    Timer {
+        /// Whether it runs every `seconds`, `Every`, rather than once, `After`.
+        every: bool,
+        /// The seconds.
+        seconds: Box<OutlineValue>,
+        /// The call of the task it runs.
+        call: OutlineCall,
+        /// The call as written.
+        span: Span,
+    },
     /// Any other expression: its source, and the names it reads.
     Expr {
         /// The expression as written.
@@ -445,6 +456,25 @@ pub enum OutlineStatementKind {
         /// The jobs; empty for every job.
         #[serde(rename = "jobs")]
         list_jobs: Vec<OutlineValue>,
+    },
+    /// `After(…)` or `Every(…)` as a statement.
+    Timer {
+        /// Whether it runs every `seconds`, `Every`, rather than once, `After`.
+        every: bool,
+        /// The seconds.
+        seconds: OutlineValue,
+        /// The call of the task it runs.
+        call: OutlineCall,
+    },
+    /// `Sleep(seconds)`.
+    Sleep {
+        /// The seconds.
+        seconds: OutlineValue,
+    },
+    /// `Cancel(timer)`.
+    Cancel {
+        /// The timer.
+        timer: OutlineValue,
     },
     /// `break`.
     Break,
@@ -1140,7 +1170,9 @@ impl<'p, 't> OutlineBuilder<'p, 't> {
                     Some(Meaning::Runa(runa_name))
                         if runa_name.is_turn()
                             || runa_name.is_outside()
-                            || runa_name == RunaName::Async =>
+                            || runa_name == RunaName::Async
+                            || runa_name.is_timer()
+                            || runa_name == RunaName::Sleep =>
                     {
                         has_step = true
                     }
@@ -1241,6 +1273,22 @@ impl<'p, 't> OutlineBuilder<'p, 't> {
             Some(Meaning::Runa(RunaName::Async)) => OutlineStatementKind::Async {
                 call: self.async_call(list_args, list_keywords, value.span, from),
             },
+            Some(Meaning::Runa(runa_name)) if runa_name.is_timer() => OutlineStatementKind::Timer {
+                every: runa_name == RunaName::Every,
+                seconds: first(),
+                call: self.async_call(
+                    list_args.get(1..).unwrap_or(&[]),
+                    list_keywords,
+                    value.span,
+                    from,
+                ),
+            },
+            Some(Meaning::Runa(RunaName::Sleep)) => {
+                OutlineStatementKind::Sleep { seconds: first() }
+            }
+            Some(Meaning::Runa(RunaName::Cancel)) => {
+                OutlineStatementKind::Cancel { timer: first() }
+            }
             Some(Meaning::Runa(RunaName::Defer)) => {
                 let body = list_args.first().map(|callable| {
                     let call = Expr {
@@ -1426,6 +1474,22 @@ impl<'p, 't> OutlineBuilder<'p, 't> {
                     Some(Meaning::Runa(RunaName::Async)) => {
                         return OutlineValue::Async {
                             call: self.async_call(list_args, list_keywords, expr.span, from),
+                            span: expr.span,
+                        };
+                    }
+                    Some(Meaning::Runa(runa_name)) if runa_name.is_timer() => {
+                        return OutlineValue::Timer {
+                            every: runa_name == RunaName::Every,
+                            seconds: Box::new(list_args.first().map_or_else(
+                                || self.empty_text(expr.span),
+                                |arg| self.value(arg, from),
+                            )),
+                            call: self.async_call(
+                                list_args.get(1..).unwrap_or(&[]),
+                                list_keywords,
+                                expr.span,
+                                from,
+                            ),
                             span: expr.span,
                         };
                     }

@@ -1,0 +1,749 @@
+{
+  "format": "runa-bin",
+  "version": 6,
+  "compiler": "runa-cc 0.3.0",
+  "sources": [
+    {
+      "name": "timers.runa",
+      "hash": "sha256:110d15a9b21d9658dc427530530fc0f67ff48d0bfb35560272551c49e15cf4af",
+      "length": 451,
+      "text": "from runa import After, Cancel, Do, Every, Sleep, Start, Timer\n\nPOLL_SECONDS = 300\n\n\ndef watch(pr: int) -> None:\n    poll: Timer = Every(POLL_SECONDS, check_ci, pr)\n    After(3600, remind, f\"PR {pr} has waited an hour.\")\n    Do(f\"Open PR {pr} and say what it changes.\")\n    Sleep(1.5)\n    Cancel(poll)\n\n\ndef check_ci(pr: int) -> None:\n    Do(f\"Look at the CI of PR {pr}; fix what failed.\")\n\n\ndef remind(text: str) -> None:\n    Do(text)\n\n\nStart(watch)\n"
+    }
+  ],
+  "globals": [
+    {
+      "name": "POLL_SECONDS",
+      "value": {
+        "type": "int",
+        "value": 300
+      },
+      "file": 0,
+      "span": {
+        "start": {
+          "line": 3,
+          "column": 1,
+          "offset": 64
+        },
+        "end": {
+          "line": 3,
+          "column": 19,
+          "offset": 82
+        }
+      }
+    }
+  ],
+  "rules": [],
+  "start": {
+    "function": 0,
+    "span": {
+      "start": {
+        "line": 22,
+        "column": 1,
+        "offset": 438
+      },
+      "end": {
+        "line": 22,
+        "column": 13,
+        "offset": 450
+      }
+    }
+  },
+  "handlers": [],
+  "functions": [
+    {
+      "id": 0,
+      "kind": "task",
+      "name": "watch",
+      "module": "",
+      "file": 0,
+      "path": [
+        "watch"
+      ],
+      "parent": null,
+      "rules": [],
+      "param_count": 1,
+      "params": [
+        {
+          "name": "pr",
+          "type": {
+            "type": "int"
+          },
+          "default": null
+        }
+      ],
+      "returns": {
+        "type": "none"
+      },
+      "doc": null,
+      "slot_count": 3,
+      "regions": [],
+      "try_regions": [],
+      "instructions": [
+        {
+          "id": 0,
+          "op": "timer",
+          "function": 1,
+          "args": [
+            {
+              "kind": "slot",
+              "slot": 0
+            }
+          ],
+          "seconds": {
+            "kind": "global",
+            "global": 0
+          },
+          "every": true,
+          "dest": 2
+        },
+        {
+          "id": 1,
+          "op": "assign",
+          "target": {
+            "kind": "slot",
+            "slot": 1
+          },
+          "value": {
+            "kind": "slot",
+            "slot": 2
+          }
+        },
+        {
+          "id": 2,
+          "op": "timer",
+          "function": 2,
+          "args": [
+            {
+              "kind": "format",
+              "parts": [
+                {
+                  "text": "PR "
+                },
+                {
+                  "field": {
+                    "value": {
+                      "kind": "slot",
+                      "slot": 0
+                    }
+                  }
+                },
+                {
+                  "text": " has waited an hour."
+                }
+              ]
+            }
+          ],
+          "seconds": {
+            "kind": "const",
+            "value": {
+              "type": "int",
+              "value": 3600
+            }
+          },
+          "every": false,
+          "dest": null
+        },
+        {
+          "id": 3,
+          "op": "do",
+          "text": {
+            "kind": "format",
+            "parts": [
+              {
+                "text": "Open PR "
+              },
+              {
+                "field": {
+                  "value": {
+                    "kind": "slot",
+                    "slot": 0
+                  }
+                }
+              },
+              {
+                "text": " and say what it changes."
+              }
+            ]
+          }
+        },
+        {
+          "id": 4,
+          "op": "sleep",
+          "seconds": {
+            "kind": "const",
+            "value": {
+              "type": "float",
+              "value": 1.5
+            }
+          }
+        },
+        {
+          "id": 5,
+          "op": "cancel",
+          "timer": {
+            "kind": "slot",
+            "slot": 1
+          }
+        },
+        {
+          "id": 6,
+          "op": "end"
+        }
+      ]
+    },
+    {
+      "id": 1,
+      "kind": "task",
+      "name": "check_ci",
+      "module": "",
+      "file": 0,
+      "path": [
+        "check_ci"
+      ],
+      "parent": null,
+      "rules": [],
+      "param_count": 1,
+      "params": [
+        {
+          "name": "pr",
+          "type": {
+            "type": "int"
+          },
+          "default": null
+        }
+      ],
+      "returns": {
+        "type": "none"
+      },
+      "doc": null,
+      "slot_count": 1,
+      "regions": [],
+      "try_regions": [],
+      "instructions": [
+        {
+          "id": 0,
+          "op": "do",
+          "text": {
+            "kind": "format",
+            "parts": [
+              {
+                "text": "Look at the CI of PR "
+              },
+              {
+                "field": {
+                  "value": {
+                    "kind": "slot",
+                    "slot": 0
+                  }
+                }
+              },
+              {
+                "text": "; fix what failed."
+              }
+            ]
+          }
+        },
+        {
+          "id": 1,
+          "op": "end"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "kind": "task",
+      "name": "remind",
+      "module": "",
+      "file": 0,
+      "path": [
+        "remind"
+      ],
+      "parent": null,
+      "rules": [],
+      "param_count": 1,
+      "params": [
+        {
+          "name": "text",
+          "type": {
+            "type": "str"
+          },
+          "default": null
+        }
+      ],
+      "returns": {
+        "type": "none"
+      },
+      "doc": null,
+      "slot_count": 1,
+      "regions": [],
+      "try_regions": [],
+      "instructions": [
+        {
+          "id": 0,
+          "op": "do",
+          "text": {
+            "kind": "slot",
+            "slot": 0
+          }
+        },
+        {
+          "id": 1,
+          "op": "end"
+        }
+      ]
+    }
+  ],
+  "source_map": {
+    "functions": [
+      {
+        "function": 0,
+        "span": {
+          "start": {
+            "line": 6,
+            "column": 1,
+            "offset": 85
+          },
+          "end": {
+            "line": 11,
+            "column": 17,
+            "offset": 301
+          }
+        },
+        "statements": [
+          {
+            "id": 0,
+            "kind": "assign",
+            "span": {
+              "start": {
+                "line": 7,
+                "column": 5,
+                "offset": 117
+              },
+              "end": {
+                "line": 7,
+                "column": 52,
+                "offset": 164
+              }
+            },
+            "entries": [
+              0
+            ]
+          },
+          {
+            "id": 1,
+            "kind": "timer",
+            "span": {
+              "start": {
+                "line": 8,
+                "column": 5,
+                "offset": 169
+              },
+              "end": {
+                "line": 8,
+                "column": 56,
+                "offset": 220
+              }
+            },
+            "entries": [
+              2
+            ]
+          },
+          {
+            "id": 2,
+            "kind": "do",
+            "span": {
+              "start": {
+                "line": 9,
+                "column": 5,
+                "offset": 225
+              },
+              "end": {
+                "line": 9,
+                "column": 49,
+                "offset": 269
+              }
+            },
+            "entries": [
+              3
+            ]
+          },
+          {
+            "id": 3,
+            "kind": "sleep",
+            "span": {
+              "start": {
+                "line": 10,
+                "column": 5,
+                "offset": 274
+              },
+              "end": {
+                "line": 10,
+                "column": 15,
+                "offset": 284
+              }
+            },
+            "entries": [
+              4
+            ]
+          },
+          {
+            "id": 4,
+            "kind": "cancel",
+            "span": {
+              "start": {
+                "line": 11,
+                "column": 5,
+                "offset": 289
+              },
+              "end": {
+                "line": 11,
+                "column": 17,
+                "offset": 301
+              }
+            },
+            "entries": [
+              5
+            ]
+          },
+          {
+            "id": 5,
+            "kind": "end",
+            "span": {
+              "start": {
+                "line": 11,
+                "column": 17,
+                "offset": 301
+              },
+              "end": {
+                "line": 11,
+                "column": 17,
+                "offset": 301
+              }
+            },
+            "entries": [
+              6
+            ]
+          }
+        ],
+        "instructions": [
+          {
+            "span": {
+              "start": {
+                "line": 7,
+                "column": 19,
+                "offset": 131
+              },
+              "end": {
+                "line": 7,
+                "column": 52,
+                "offset": 164
+              }
+            },
+            "statement": 0
+          },
+          {
+            "span": {
+              "start": {
+                "line": 7,
+                "column": 5,
+                "offset": 117
+              },
+              "end": {
+                "line": 7,
+                "column": 52,
+                "offset": 164
+              }
+            },
+            "statement": 0
+          },
+          {
+            "span": {
+              "start": {
+                "line": 8,
+                "column": 5,
+                "offset": 169
+              },
+              "end": {
+                "line": 8,
+                "column": 56,
+                "offset": 220
+              }
+            },
+            "statement": 1
+          },
+          {
+            "span": {
+              "start": {
+                "line": 9,
+                "column": 5,
+                "offset": 225
+              },
+              "end": {
+                "line": 9,
+                "column": 49,
+                "offset": 269
+              }
+            },
+            "statement": 2
+          },
+          {
+            "span": {
+              "start": {
+                "line": 10,
+                "column": 5,
+                "offset": 274
+              },
+              "end": {
+                "line": 10,
+                "column": 15,
+                "offset": 284
+              }
+            },
+            "statement": 3
+          },
+          {
+            "span": {
+              "start": {
+                "line": 11,
+                "column": 5,
+                "offset": 289
+              },
+              "end": {
+                "line": 11,
+                "column": 17,
+                "offset": 301
+              }
+            },
+            "statement": 4
+          },
+          {
+            "span": {
+              "start": {
+                "line": 11,
+                "column": 17,
+                "offset": 301
+              },
+              "end": {
+                "line": 11,
+                "column": 17,
+                "offset": 301
+              }
+            },
+            "statement": 5
+          }
+        ],
+        "locals": [
+          {
+            "name": "poll",
+            "slot": 1,
+            "type": "Timer",
+            "from": 0,
+            "to": 7
+          },
+          {
+            "name": "pr",
+            "slot": 0,
+            "type": "int",
+            "from": 0,
+            "to": 7
+          }
+        ],
+        "regions": []
+      },
+      {
+        "function": 1,
+        "span": {
+          "start": {
+            "line": 14,
+            "column": 1,
+            "offset": 304
+          },
+          "end": {
+            "line": 15,
+            "column": 55,
+            "offset": 389
+          }
+        },
+        "statements": [
+          {
+            "id": 0,
+            "kind": "do",
+            "span": {
+              "start": {
+                "line": 15,
+                "column": 5,
+                "offset": 339
+              },
+              "end": {
+                "line": 15,
+                "column": 55,
+                "offset": 389
+              }
+            },
+            "entries": [
+              0
+            ]
+          },
+          {
+            "id": 1,
+            "kind": "end",
+            "span": {
+              "start": {
+                "line": 15,
+                "column": 55,
+                "offset": 389
+              },
+              "end": {
+                "line": 15,
+                "column": 55,
+                "offset": 389
+              }
+            },
+            "entries": [
+              1
+            ]
+          }
+        ],
+        "instructions": [
+          {
+            "span": {
+              "start": {
+                "line": 15,
+                "column": 5,
+                "offset": 339
+              },
+              "end": {
+                "line": 15,
+                "column": 55,
+                "offset": 389
+              }
+            },
+            "statement": 0
+          },
+          {
+            "span": {
+              "start": {
+                "line": 15,
+                "column": 55,
+                "offset": 389
+              },
+              "end": {
+                "line": 15,
+                "column": 55,
+                "offset": 389
+              }
+            },
+            "statement": 1
+          }
+        ],
+        "locals": [
+          {
+            "name": "pr",
+            "slot": 0,
+            "type": "int",
+            "from": 0,
+            "to": 2
+          }
+        ],
+        "regions": []
+      },
+      {
+        "function": 2,
+        "span": {
+          "start": {
+            "line": 18,
+            "column": 1,
+            "offset": 392
+          },
+          "end": {
+            "line": 19,
+            "column": 13,
+            "offset": 435
+          }
+        },
+        "statements": [
+          {
+            "id": 0,
+            "kind": "do",
+            "span": {
+              "start": {
+                "line": 19,
+                "column": 5,
+                "offset": 427
+              },
+              "end": {
+                "line": 19,
+                "column": 13,
+                "offset": 435
+              }
+            },
+            "entries": [
+              0
+            ]
+          },
+          {
+            "id": 1,
+            "kind": "end",
+            "span": {
+              "start": {
+                "line": 19,
+                "column": 13,
+                "offset": 435
+              },
+              "end": {
+                "line": 19,
+                "column": 13,
+                "offset": 435
+              }
+            },
+            "entries": [
+              1
+            ]
+          }
+        ],
+        "instructions": [
+          {
+            "span": {
+              "start": {
+                "line": 19,
+                "column": 5,
+                "offset": 427
+              },
+              "end": {
+                "line": 19,
+                "column": 13,
+                "offset": 435
+              }
+            },
+            "statement": 0
+          },
+          {
+            "span": {
+              "start": {
+                "line": 19,
+                "column": 13,
+                "offset": 435
+              },
+              "end": {
+                "line": 19,
+                "column": 13,
+                "offset": 435
+              }
+            },
+            "statement": 1
+          }
+        ],
+        "locals": [
+          {
+            "name": "text",
+            "slot": 0,
+            "type": "str",
+            "from": 0,
+            "to": 2
+          }
+        ],
+        "regions": []
+      }
+    ]
+  }
+}

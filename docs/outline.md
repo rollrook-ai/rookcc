@@ -51,6 +51,7 @@ A value is tagged by `kind`:
 | `windows` | `query` (`app`, `window`, `stage`), `app`, `title`, `span` |
 | `call` | `call`, `span`: a task called for its value |
 | `async` | `call`, `span`: `Async(task, …)`, the job |
+| `timer` | `every` (`true` for `Every`, `false` for `After`), `seconds` (a value), `call` (the task it runs and its arguments), `span`: the timer |
 | `expr` | `source`, `refs`, `span`: any other expression, as written, with the names it reads |
 
 A **reference** is `{name, field, span}` and, for a dotted name of three or more, `module`: `x` is `{name: "x", field: null}`, `job.result` is `{name: "job", field: "result"}`, `diag.THRESHOLD` is `{name: "diag", field: "THRESHOLD"}` whether `diag` is a variable or a module (the file's `imports` tell), and `a.b.G` is `{module: "a", name: "b", field: "G"}`. A comprehension's own variables are left out of its references. Built-in values (`prompt`, `error`, `subject`, `agent`) appear like any other; `builtins` says which they are.
@@ -71,6 +72,9 @@ Each statement is an object with `kind`, `span` and the fields of its kind.
 | `while` | `condition` (with `MaxRounds` left out; `null` when nothing is left), `max` (as written, 100 for a loop with a step, `null` for one that only computes), `max_span` (where `MaxRounds` is written, or `null`), `body` |
 | `call`, `async` | `call`: a task called, or started by `Async`, as a statement |
 | `wait` | `jobs`: the values given, empty for every job |
+| `timer` | `every`, `seconds`, `call`: `After` or `Every` as a statement |
+| `sleep` | `seconds` |
+| `cancel` | `timer` (a value) |
 | `break`, `continue`, `pass` | none |
 | `warn`, `fail` | `text` |
 | `print` | `values` |

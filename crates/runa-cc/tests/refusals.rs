@@ -7,7 +7,7 @@ mod common;
 use common::{analyse, assert_accepted};
 use runa_cc::diagnostic::Diagnostic;
 
-const HEADER: &str = "from runa import Ask, AskText, AskList, AskChoice, AskWindow, Async, Wait, Sh, GetWindow, GetWindows, Warn, Fail, Failure, Rule, Skill, Start, Defer, MaxRounds, OnEdit, OnIdle, OnStart, Do\nfrom typing import Literal, Optional\n";
+const HEADER: &str = "from runa import After, Cancel, Every, Sleep, Ask, AskText, AskList, AskChoice, AskWindow, Async, Wait, Sh, GetWindow, GetWindows, Warn, Fail, Failure, Rule, Skill, Start, Defer, MaxRounds, OnEdit, OnIdle, OnStart, Do\nfrom typing import Literal, Optional\n";
 const HEADER_LINES: usize = 2;
 
 fn program(body: &str) -> String {
@@ -612,4 +612,102 @@ fn plain_text_naming_a_variable_is_warned_of() {
         "not an f-string",
     );
     clean("def t():\n    Sh(\"echo ${HOME} {not_a_name}\")\n");
+}
+
+#[test]
+fn timers_take_seconds_then_a_task() {
+    let tasks = "def check(target):\n    Do(target)\n\n";
+    refused(
+        &format!("{tasks}def t():\n    After(5, check(\"a\"))\n"),
+        "RL0044",
+        5,
+        "runs check now",
+    );
+    refused(
+        &format!("{tasks}def t():\n    After(check, 5)\n"),
+        "RL0140",
+        5,
+        "seconds before the task",
+    );
+    refused(
+        &format!("{tasks}def t():\n    Every(\"5\", check, \"a\")\n"),
+        "RL0140",
+        5,
+        "not str",
+    );
+    refused(
+        &format!("{tasks}def t():\n    Every(0.5, check, \"a\")\n"),
+        "RL0141",
+        5,
+        "0.5 seconds",
+    );
+    refused(
+        &format!("{tasks}def t():\n    After(-1, check, \"a\")\n"),
+        "RL0141",
+        5,
+        "-1 seconds",
+    );
+    refused(
+        "def t():\n    Sleep(-2)\n",
+        "RL0141",
+        2,
+        "Sleep cannot wait",
+    );
+    refused(
+        "def t():\n    Sleep(\"x\")\n",
+        "RL0140",
+        2,
+        "int or a float",
+    );
+    refused(
+        &format!("{tasks}def t():\n    After(5, nothing)\n"),
+        "RL0105",
+        5,
+        "After runs a task",
+    );
+    refused(
+        &format!("{tasks}def t():\n    After(5, check)\n"),
+        "RL0119",
+        5,
+        "target",
+    );
+    refused(
+        "@OnIdle\ndef idle():\n    Do(\"x\")\n\ndef t():\n    After(5, idle)\n",
+        "RL0105",
+        6,
+        "not run by a timer",
+    );
+    refused(
+        "def t():\n    Cancel(3)\n",
+        "RL0139",
+        2,
+        "int is not a timer",
+    );
+    refused(
+        "def t():\n    x = Sleep(3)\n",
+        "RL0053",
+        2,
+        "gives no value",
+    );
+    refused(
+        &format!("{tasks}def t():\n    Do(f\"{{After(5, check, 'a')}}\")\n"),
+        "RL0031",
+        5,
+        "f-string",
+    );
+    refused(
+        &format!("{tasks}def t():\n    xs = [After(5, check, n) for n in [\"a\"]]\n"),
+        "RL0051",
+        5,
+        "comprehension",
+    );
+    refused(
+        &format!("{tasks}@OnEdit(\"*\", when=After(5, check, \"a\"))\ndef e():\n    Do(\"x\")\n"),
+        "RL0031",
+        4,
+        "when=",
+    );
+    accepted(&format!(
+        "{tasks}def t():\n    every = 2\n    timer = Every(every, check, \"a\")\n    Sleep(0)\n    Cancel(timer)\n"
+    ));
 }

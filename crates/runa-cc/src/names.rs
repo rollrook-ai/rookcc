@@ -22,6 +22,14 @@ pub enum RunaName {
     Async,
     /// `Wait(*jobs)`.
     Wait,
+    /// `Sleep(seconds)`.
+    Sleep,
+    /// `After(seconds, task, *args, **kwargs) -> Timer`.
+    After,
+    /// `Every(seconds, task, *args, **kwargs) -> Timer`.
+    Every,
+    /// `Cancel(timer)`.
+    Cancel,
     /// `Sh(command) -> ShResult`.
     Sh,
     /// `GetWindows(app) -> list[Window]`.
@@ -62,6 +70,8 @@ pub enum RunaName {
     Job,
     /// The type of what `Sh` gives.
     ShResult,
+    /// The type of a timer, what `After` and `Every` give.
+    Timer,
 }
 
 /// A name `typing` gives that Runa reads in annotations.
@@ -122,7 +132,7 @@ pub struct BuiltinName {
 
 impl RunaName {
     /// Every name of `runa`, with its Python spelling.
-    pub const RUNA_ALL: [(&'static str, RunaName); 29] = [
+    pub const RUNA_ALL: [(&'static str, RunaName); 34] = [
         ("Do", RunaName::Do),
         ("Ask", RunaName::Ask),
         ("AskText", RunaName::AskText),
@@ -132,6 +142,10 @@ impl RunaName {
         ("AskWindows", RunaName::AskWindows),
         ("Async", RunaName::Async),
         ("Wait", RunaName::Wait),
+        ("Sleep", RunaName::Sleep),
+        ("After", RunaName::After),
+        ("Every", RunaName::Every),
+        ("Cancel", RunaName::Cancel),
         ("Sh", RunaName::Sh),
         ("GetWindows", RunaName::GetWindows),
         ("GetWindow", RunaName::GetWindow),
@@ -152,6 +166,7 @@ impl RunaName {
         ("Window", RunaName::Window),
         ("Job", RunaName::Job),
         ("ShResult", RunaName::ShResult),
+        ("Timer", RunaName::Timer),
     ];
 
     /// The name of `runa` a word spells, if it spells one.
@@ -203,12 +218,19 @@ impl RunaName {
             self,
             RunaName::Do
                 | RunaName::Wait
+                | RunaName::Sleep
+                | RunaName::Cancel
                 | RunaName::Warn
                 | RunaName::Fail
                 | RunaName::Rule
                 | RunaName::Start
                 | RunaName::Defer
         )
+    }
+
+    /// Whether a call of it sets a timer: `After` and `Every`.
+    pub fn is_timer(self) -> bool {
+        matches!(self, RunaName::After | RunaName::Every)
     }
 
     /// Whether it is a type, read in annotations.
@@ -218,6 +240,7 @@ impl RunaName {
             RunaName::Window
                 | RunaName::Job
                 | RunaName::ShResult
+                | RunaName::Timer
                 | RunaName::Skill
                 | RunaName::Failure
         )
@@ -268,7 +291,7 @@ impl ImplicitName {
 impl BuiltinName {
     /// Every name a program reads without declaring it, or imports from `runa` or `typing`, in the
     /// order the outline lists them.
-    pub const BUILTIN_NAMES: [BuiltinName; 68] = [
+    pub const BUILTIN_NAMES: [BuiltinName; 73] = [
         Self::implicit(
             "prompt",
             &[],
@@ -341,6 +364,26 @@ impl BuiltinName {
             "Wait",
             "Wait(*jobs) -> None",
             "Yield until the jobs end; with none, every job this task started.",
+        ),
+        Self::runa(
+            "Sleep",
+            "Sleep(seconds) -> None",
+            "Wait at least the seconds, with no turn of the agent; timers due meanwhile still run.",
+        ),
+        Self::runa(
+            "After",
+            "After(seconds, task, *args, **kwargs) -> Timer",
+            "Run a task once, the seconds from now, in this agent between its turns.",
+        ),
+        Self::runa(
+            "Every",
+            "Every(seconds, task, *args, **kwargs) -> Timer",
+            "Run a task each time the seconds pass, the first time the seconds from now, until cancelled.",
+        ),
+        Self::runa(
+            "Cancel",
+            "Cancel(timer) -> None",
+            "Stop a timer; one that has run out or was cancelled is left as it is.",
         ),
         Self::runa(
             "Sh",
@@ -429,6 +472,11 @@ impl BuiltinName {
             "ShResult",
             "",
             "What Sh gives, with .ok, .out and .code; true when ok.",
+        ),
+        Self::runa(
+            "Timer",
+            "",
+            "A timer After or Every set, which Cancel stops.",
         ),
         Self::python("range", "range(stop) / range(start, stop, step=1)"),
         Self::python("len", "len(x) -> int"),

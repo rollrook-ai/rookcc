@@ -1,0 +1,186 @@
+{
+  "format": "runa-cc-diagnostics",
+  "version": 1,
+  "file": "timers.runa",
+  "ok": false,
+  "error_count": 8,
+  "warning_count": 0,
+  "diagnostics": [
+    {
+      "code": "RL0044",
+      "severity": "error",
+      "message": "this runs check now",
+      "file": "timers.runa",
+      "span": {
+        "start": {
+          "line": 14,
+          "column": 14,
+          "offset": 211
+        },
+        "end": {
+          "line": 14,
+          "column": 25,
+          "offset": 222
+        }
+      },
+      "label": null,
+      "notes": [
+        "write After(5, check, …), and the arguments after it"
+      ]
+    },
+    {
+      "code": "RL0140",
+      "severity": "error",
+      "message": "After takes the seconds before the task",
+      "file": "timers.runa",
+      "span": {
+        "start": {
+          "line": 15,
+          "column": 11,
+          "offset": 234
+        },
+        "end": {
+          "line": 15,
+          "column": 16,
+          "offset": 239
+        }
+      },
+      "label": null,
+      "notes": [
+        "write After(5, check, …)"
+      ]
+    },
+    {
+      "code": "RL0140",
+      "severity": "error",
+      "message": "the seconds are an int or a float, not str",
+      "file": "timers.runa",
+      "span": {
+        "start": {
+          "line": 16,
+          "column": 11,
+          "offset": 254
+        },
+        "end": {
+          "line": 16,
+          "column": 17,
+          "offset": 260
+        }
+      },
+      "label": null,
+      "notes": [
+        "write After(5, task, …)"
+      ]
+    },
+    {
+      "code": "RL0141",
+      "severity": "error",
+      "message": "Every cannot wait 0.5 seconds",
+      "file": "timers.runa",
+      "span": {
+        "start": {
+          "line": 17,
+          "column": 11,
+          "offset": 285
+        },
+        "end": {
+          "line": 17,
+          "column": 14,
+          "offset": 288
+        }
+      },
+      "label": null,
+      "notes": [
+        "Every runs its task at most once a second; give it 1 or more"
+      ]
+    },
+    {
+      "code": "RL0141",
+      "severity": "error",
+      "message": "Sleep cannot wait -1 seconds",
+      "file": "timers.runa",
+      "span": {
+        "start": {
+          "line": 18,
+          "column": 11,
+          "offset": 313
+        },
+        "end": {
+          "line": 18,
+          "column": 13,
+          "offset": 315
+        }
+      },
+      "label": null,
+      "notes": [
+        "give it 0 or more"
+      ]
+    },
+    {
+      "code": "RL0105",
+      "severity": "error",
+      "message": "a handler is not run by a timer",
+      "file": "timers.runa",
+      "span": {
+        "start": {
+          "line": 19,
+          "column": 14,
+          "offset": 330
+        },
+        "end": {
+          "line": 19,
+          "column": 20,
+          "offset": 336
+        }
+      },
+      "label": null,
+      "notes": [
+        "move the steps into a task"
+      ]
+    },
+    {
+      "code": "RL0139",
+      "severity": "error",
+      "message": "a str is not a timer",
+      "file": "timers.runa",
+      "span": {
+        "start": {
+          "line": 20,
+          "column": 12,
+          "offset": 349
+        },
+        "end": {
+          "line": 20,
+          "column": 16,
+          "offset": 353
+        }
+      },
+      "label": null,
+      "notes": [
+        "Cancel takes the timer After or Every gave"
+      ]
+    },
+    {
+      "code": "RL0031",
+      "severity": "error",
+      "message": "After inside an f-string's braces would be a hidden step",
+      "file": "timers.runa",
+      "span": {
+        "start": {
+          "line": 21,
+          "column": 11,
+          "offset": 365
+        },
+        "end": {
+          "line": 21,
+          "column": 32,
+          "offset": 386
+        }
+      },
+      "label": null,
+      "notes": [
+        "keep it in a variable first"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+from runa import After, Cancel, Do, Every, OnEdit, Sleep
+
+
+def check(target: str) -> None:
+    Do(f"Check {target}.")
+
+
+@OnEdit("*.py")
+def edited():
+    Do("Lint the file.")
+
+
+def watch() -> None:
+    After(5, check("ci"))
+    After(check, 5)
+    After("soon", check, "ci")
+    Every(0.5, check, "ci")
+    Sleep(-1)
+    After(5, edited)
+    Cancel("ci")
+    Do(f"{After(5, check, 'ci')}")

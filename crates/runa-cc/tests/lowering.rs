@@ -8,7 +8,7 @@ use runa_bin::{
 use runa_cc::compiler::Compiler;
 use runa_cc::source::SourceFile;
 
-const HEADER: &str = "from runa import Ask, AskChoice, AskText, AskWindow, Async, Defer, Do, Fail, GetWindows, MaxRounds, OnPrompt, Sh, Start, Wait, Warn\n";
+const HEADER: &str = "from runa import After, Cancel, Every, Sleep, Timer, Ask, AskChoice, AskText, AskWindow, Async, Defer, Do, Fail, GetWindows, MaxRounds, OnPrompt, Sh, Start, Wait, Warn\n";
 
 fn build(body: &str) -> RunaBin {
     let build = Compiler::build(&SourceFile::new(None, format!("{HEADER}{body}")));
@@ -377,4 +377,42 @@ fn a_runa_bin_of_another_version_or_broken_is_refused() {
         target: InstructionId(99),
     };
     assert!(matches!(broken.validate(), Err(RunaBinError::Invalid(_))));
+}
+
+#[test]
+fn timers_set_sleep_and_cancel_in_version_6() {
+    let runa_bin = build(
+        "def watch():\n    poll: Timer = Every(60, check, \"ci\")\n    After(2.5, check, target=\"deploy\")\n    Sleep(1)\n    Cancel(poll)\n\ndef check(target: str):\n    Do(target)\n",
+    );
+    assert_eq!(runa_bin.version, RunaBin::RUNA_BIN_VERSION);
+    let list_ops = ops(&runa_bin, "watch");
+    let list_timers: Vec<(bool, bool, usize)> = list_ops
+        .iter()
+        .filter_map(|op| match op {
+            Op::Timer {
+                every,
+                dest,
+                list_args,
+                ..
+            } => Some((*every, dest.is_some(), list_args.len())),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(list_timers, vec![(true, true, 1), (false, false, 1)]);
+    assert!(list_ops.iter().any(|op| matches!(op, Op::Sleep { .. })));
+    assert!(list_ops.iter().any(|op| matches!(op, Op::Cancel { .. })));
+    let json = runa_bin.to_json().unwrap();
+    assert_eq!(RunaBin::from_json(&json).unwrap(), runa_bin);
+    let plain = build("def t():\n    Do(\"x\")\n");
+    assert_eq!(plain.version, RunaBin::RUNA_BIN_VERSION_BASE);
+}
+
+#[test]
+fn a_while_loop_that_sleeps_is_bounded() {
+    let runa_bin = build("def t():\n    while True:\n        Sleep(5)\n");
+    assert!(
+        ops(&runa_bin, "t")
+            .iter()
+            .any(|op| matches!(op, Op::Round { max: 100, .. }))
+    );
 }

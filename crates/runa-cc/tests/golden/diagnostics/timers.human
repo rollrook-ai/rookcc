@@ -1,0 +1,65 @@
+error[RL0044]: this runs check now
+  --> timers.runa:14:14
+   |
+14 |     After(5, check("ci"))
+   |              ^^^^^^^^^^^
+   |
+   = note: write After(5, check, …), and the arguments after it
+
+error[RL0140]: After takes the seconds before the task
+  --> timers.runa:15:11
+   |
+15 |     After(check, 5)
+   |           ^^^^^
+   |
+   = note: write After(5, check, …)
+
+error[RL0140]: the seconds are an int or a float, not str
+  --> timers.runa:16:11
+   |
+16 |     After("soon", check, "ci")
+   |           ^^^^^^
+   |
+   = note: write After(5, task, …)
+
+error[RL0141]: Every cannot wait 0.5 seconds
+  --> timers.runa:17:11
+   |
+17 |     Every(0.5, check, "ci")
+   |           ^^^
+   |
+   = note: Every runs its task at most once a second; give it 1 or more
+
+error[RL0141]: Sleep cannot wait -1 seconds
+  --> timers.runa:18:11
+   |
+18 |     Sleep(-1)
+   |           ^^
+   |
+   = note: give it 0 or more
+
+error[RL0105]: a handler is not run by a timer
+  --> timers.runa:19:14
+   |
+19 |     After(5, edited)
+   |              ^^^^^^
+   |
+   = note: move the steps into a task
+
+error[RL0139]: a str is not a timer
+  --> timers.runa:20:12
+   |
+20 |     Cancel("ci")
+   |            ^^^^
+   |
+   = note: Cancel takes the timer After or Every gave
+
+error[RL0031]: After inside an f-string's braces would be a hidden step
+  --> timers.runa:21:11
+   |
+21 |     Do(f"{After(5, check, 'ci')}")
+   |           ^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: keep it in a variable first
+
+error: timers.runa refused: 8 errors

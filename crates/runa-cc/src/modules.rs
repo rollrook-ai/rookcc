@@ -509,7 +509,7 @@ impl<'c> Linker<'c> {
                         import_name.name.span,
                         format!("runa has no {name}"),
                     )
-                    .with_note("runa gives Do, Ask, AskText, AskList, AskChoice, AskWindow, AskWindows, Async, Wait, Sh, GetWindows, GetWindow, StageWindows, Warn, Fail, Failure, Rule, Skill, Start, Defer, MaxRounds, the handler decorators and the types Window, Job, ShResult"),
+                    .with_note("runa gives Do, Ask, AskText, AskList, AskChoice, AskWindow, AskWindows, Async, Wait, Sleep, After, Every, Cancel, Sh, GetWindows, GetWindow, StageWindows, Warn, Fail, Failure, Rule, Skill, Start, Defer, MaxRounds, the handler decorators and the types Window, Job, ShResult, Timer"),
                 ),
                 None => list_diagnostics.push(
                     Diagnostic::new(

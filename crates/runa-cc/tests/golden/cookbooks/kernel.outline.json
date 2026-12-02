@@ -2058,6 +2058,42 @@
       "summary": "Yield until the jobs end; with none, every job this task started."
     },
     {
+      "name": "Sleep",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "Sleep(seconds) -> None",
+      "summary": "Wait at least the seconds, with no turn of the agent; timers due meanwhile still run."
+    },
+    {
+      "name": "After",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "After(seconds, task, *args, **kwargs) -> Timer",
+      "summary": "Run a task once, the seconds from now, in this agent between its turns."
+    },
+    {
+      "name": "Every",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "Every(seconds, task, *args, **kwargs) -> Timer",
+      "summary": "Run a task each time the seconds pass, the first time the seconds from now, until cancelled."
+    },
+    {
+      "name": "Cancel",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "Cancel(timer) -> None",
+      "summary": "Stop a timer; one that has run out or was cancelled is left as it is."
+    },
+    {
       "name": "Sh",
       "origin": "runa",
       "fields": [],
@@ -2236,6 +2272,15 @@
       "shadowable": false,
       "signature": "",
       "summary": "What Sh gives, with .ok, .out and .code; true when ok."
+    },
+    {
+      "name": "Timer",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "",
+      "summary": "A timer After or Every set, which Cancel stops."
     },
     {
       "name": "range",

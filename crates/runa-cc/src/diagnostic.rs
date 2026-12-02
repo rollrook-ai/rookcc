@@ -88,7 +88,7 @@ pub enum Code {
     MaxRoundsPlace,
     /// A bare `except:`, or `except Exception` or `BaseException`.
     BroadExcept,
-    /// `Defer` or `Async` given a call, which runs now, instead of what to call; or `Defer` of what it cannot keep.
+    /// `Defer`, `Async`, `After` or `Every` given a call, which runs now, instead of what to call; or `Defer` of what it cannot keep.
     CallsNow,
     /// `error` read outside a block defer.
     ErrorOutsideDefer,
@@ -178,6 +178,12 @@ pub enum Code {
     GlobalMutated,
     /// `Skill(path)` anywhere but as a global's whole value, or with a path that is not a plain string.
     SkillOutsideGlobal,
+    /// `Cancel` of a value that is not a timer.
+    NotATimer,
+    /// The seconds of `Sleep`, `After` or `Every` not a number, or the task named before them.
+    SecondsNotNumber,
+    /// Constant seconds below what `Sleep`, `After` or `Every` takes: below 0, or below 1 for `Every`.
+    SecondsOutOfRange,
     /// A statement that can never run.
     Unreachable,
     /// A `return` with a value in a handler, which nothing reads.
@@ -287,6 +293,9 @@ impl Code {
             Code::GlobalNeedsRun => "RL0136",
             Code::GlobalMutated => "RL0137",
             Code::SkillOutsideGlobal => "RL0138",
+            Code::NotATimer => "RL0139",
+            Code::SecondsNotNumber => "RL0140",
+            Code::SecondsOutOfRange => "RL0141",
             Code::Unreachable => "RL0901",
             Code::HandlerReturnValue => "RL0902",
             Code::ManifestUnknownKey => "RL0903",
