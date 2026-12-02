@@ -104,6 +104,9 @@ pub enum StatementKind {
     Else,
     /// A `try`'s `finally`.
     Finally,
+    /// A function of `rollrook` called as a statement, as `Notify(…)`.
+    #[serde(rename = "rollrook")]
+    RollRook,
 }
 
 /// Where one instruction came from.
