@@ -408,6 +408,13 @@ fn timers_set_sleep_and_cancel_in_version_6() {
 }
 
 #[test]
+fn calls_to_rollrook_are_version_6() {
+    let runa_bin = build("from rollrook import Notify\n\ndef t():\n    Notify(\"done\")\n");
+    assert_eq!(runa_bin.version, RunaBin::RUNA_BIN_VERSION);
+    assert!(ops(&runa_bin, "t").iter().any(Op::is_version_6));
+}
+
+#[test]
 fn a_while_loop_that_sleeps_is_bounded() {
     let runa_bin = build("def t():\n    while True:\n        Sleep(5)\n");
     assert!(

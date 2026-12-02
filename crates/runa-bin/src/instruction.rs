@@ -427,11 +427,12 @@ impl Op {
         )
     }
 
-    /// Whether the instruction is one runa-bin 6 added, which a version 5 reader does not know.
-    pub fn is_timer(&self) -> bool {
+    /// Whether the instruction is one runa-bin 6 added, which a version 5 reader does not know: a
+    /// timer's or a call to RollRook.
+    pub fn is_version_6(&self) -> bool {
         matches!(
             self,
-            Op::Sleep { .. } | Op::Timer { .. } | Op::Cancel { .. }
+            Op::Sleep { .. } | Op::Timer { .. } | Op::Cancel { .. } | Op::RollRook { .. }
         )
     }
 

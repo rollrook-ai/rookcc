@@ -61,7 +61,7 @@ The design gave `Sleep`, `After`, `Every` and `Cancel`; these are what the compi
 - **A firing due while the timer's last firing is still queued or running is skipped**, not queued behind it, and an `Every` that missed several periods runs once and stays on its schedule, next due at the first period boundary after now. So a slow task, or an agent in a long turn, never builds a backlog of firings.
 - **`After` and `Every` are steps where they stand**: they may be assigned, passed or kept in a list, as `Async` may, but not in a comprehension (RL0051, unlike `Async`), an f-string, a handler's `when=` or a global. `Sleep` and `Cancel` stand only as statements. A `while` loop whose body sleeps or sets a timer gets the 100-round bound of a loop with a step.
 - **Time is the run's inputs' time.** Runa still has no clock a program reads; a timer comes due by the time an input to the run arrived, which the event log records, so a replay or a fork fires the same timers at the same points.
-- **A program that uses timers is runa-bin 6**, every other one runa-bin 5, so a runtime that knows only version 5 still runs every program it could run before.
+- **A program that uses timers or calls RollRook is runa-bin 6**, every other one runa-bin 5, so a runtime that knows only version 5 still runs every program it could run before.
 
 ## Calling runa-cc from roost
 

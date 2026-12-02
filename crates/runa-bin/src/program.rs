@@ -10,8 +10,9 @@ use serde::{Deserialize, Serialize};
 pub struct RunaBin {
     /// Always `runa-bin`.
     pub format: String,
-    /// The format's version: [`RunaBin::RUNA_BIN_VERSION`] for a program that uses timers, else
-    /// [`RunaBin::RUNA_BIN_VERSION_BASE`], the lowest version that holds it; this crate reads both.
+    /// The format's version: [`RunaBin::RUNA_BIN_VERSION`] for a program that uses timers or calls
+    /// RollRook, else [`RunaBin::RUNA_BIN_VERSION_BASE`], the lowest version that holds it; this
+    /// crate reads both.
     pub version: u32,
     /// The compiler that wrote it, as `runa-cc <version>`.
     pub compiler: String,
@@ -245,13 +246,13 @@ impl RunaBin {
     /// The value of `format`.
     pub const RUNA_BIN_FORMAT: &'static str = "runa-bin";
     /// The version of the format this crate reads and writes: version 5 with timers (`sleep`,
-    /// `timer`, `cancel`, and `Timer` values and types).
+    /// `timer`, `cancel`, and `Timer` values and types) and calls to RollRook (`rollrook`).
     pub const RUNA_BIN_VERSION: u32 = 6;
-    /// The version a program that uses no timers is written as, which readers of version 5 still
+    /// The version a program that uses no timers and calls no RollRook is written as, which readers of version 5 still
     /// read: typed values, expressions, failures that propagate and try regions.
     pub const RUNA_BIN_VERSION_BASE: u32 = 5;
     /// The instructions version 6 added, by their `op`.
-    pub const RUNA_BIN_TIMER_OPS: [&'static str; 3] = ["sleep", "timer", "cancel"];
+    pub const RUNA_BIN_VERSION_6_OPS: [&'static str; 4] = ["sleep", "timer", "cancel", "rollrook"];
     /// The `type` of a `Timer` constant and of the `Timer` type, which version 6 added.
     pub const RUNA_BIN_TIMER_TYPE: &'static str = "timer";
 
@@ -288,26 +289,27 @@ impl RunaBin {
     }
 
     /// The lowest version of the format that holds the program: [`RunaBin::RUNA_BIN_VERSION`] when
-    /// anything in it is a timer's (a `sleep`, `timer` or `cancel` instruction, a `Timer` constant
-    /// or type, anywhere); else [`RunaBin::RUNA_BIN_VERSION_BASE`], which readers of version 5 read.
+    /// anything in it is version 6's (a `sleep`, `timer`, `cancel` or `rollrook` instruction, a
+    /// `Timer` constant or type, anywhere); else [`RunaBin::RUNA_BIN_VERSION_BASE`], which readers
+    /// of version 5 read.
     pub fn version_needed(&self) -> u32 {
         match serde_json::to_value(self) {
-            Ok(json) if !RunaBin::holds_timer(&json) => RunaBin::RUNA_BIN_VERSION_BASE,
+            Ok(json) if !RunaBin::holds_version_6(&json) => RunaBin::RUNA_BIN_VERSION_BASE,
             _ => RunaBin::RUNA_BIN_VERSION,
         }
     }
 
     /// Whether a runa-bin's JSON holds anything of version 6: an instruction whose `op`, or a
-    /// constant or type whose `type`, is a timer's.
-    fn holds_timer(json: &serde_json::Value) -> bool {
+    /// constant or type whose `type`, is one version 6 added.
+    fn holds_version_6(json: &serde_json::Value) -> bool {
         match json {
             serde_json::Value::Object(map_fields) => map_fields.iter().any(|(key, value)| {
                 let tag = value.as_str().unwrap_or_default();
-                (key == "op" && RunaBin::RUNA_BIN_TIMER_OPS.contains(&tag))
+                (key == "op" && RunaBin::RUNA_BIN_VERSION_6_OPS.contains(&tag))
                     || (key == "type" && tag == RunaBin::RUNA_BIN_TIMER_TYPE)
-                    || RunaBin::holds_timer(value)
+                    || RunaBin::holds_version_6(value)
             }),
-            serde_json::Value::Array(list_items) => list_items.iter().any(RunaBin::holds_timer),
+            serde_json::Value::Array(list_items) => list_items.iter().any(RunaBin::holds_version_6),
             _ => false,
         }
     }
