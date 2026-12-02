@@ -39,9 +39,9 @@ pub enum Meaning {
     Handler,
     /// A module bound by an import.
     Module(ModuleId),
-    /// A name of `runa`.
+    /// A name of `runa` or `rollrook`.
     Runa(RunaName),
-    /// The module `runa`.
+    /// The module `runa` or `rollrook`.
     RunaModule,
     /// A name of `typing`.
     Typing(TypingName),
@@ -265,6 +265,7 @@ impl<'u> Symbols<'u> {
                 RunaBinding::RunaModule => Meaning::RunaModule,
                 RunaBinding::Typing(typing_name) => Meaning::Typing(*typing_name),
                 RunaBinding::TypingModule => Meaning::TypingModule,
+                RunaBinding::RollRookModule => Meaning::RunaModule,
             };
         }
         if owner.set_unresolved.contains(name) {
@@ -310,7 +311,8 @@ impl<'u> Symbols<'u> {
     }
 
     /// What `module_name.name` stands for when the names before the last are a module binding of
-    /// a module, `runa` or `typing`: a task or global of that module, or a name of `runa` or
+    /// a module, `runa`, `rollrook` or `typing`: a task or global of that module, or a name of
+    /// `runa`, `rollrook` or
     /// `typing`. `None` when the prefix binds no module here.
     ///
     /// # Returns
@@ -324,6 +326,11 @@ impl<'u> Symbols<'u> {
             }
             Some(RunaBinding::TypingModule) => {
                 return Some(TypingName::from_name(name).map_or(Meaning::Unknown, Meaning::Typing));
+            }
+            Some(RunaBinding::RollRookModule) => {
+                return Some(
+                    RunaName::from_rollrook_name(name).map_or(Meaning::Unknown, Meaning::Runa),
+                );
             }
             _ => {}
         }

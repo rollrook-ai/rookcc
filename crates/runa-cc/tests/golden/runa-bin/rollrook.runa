@@ -1,0 +1,26 @@
+from runa import Do, Failure, Start
+from rollrook import AskUser, ListEvents, ListMail, Notify, ReadMail
+import rollrook as rr
+
+TONES = ["short", "warm"]
+
+
+def morning(days: int = 1) -> None:
+    for event in ListEvents(days):
+        print(event["start"], event["title"])
+    unread = ListMail(unread=True, limit=5)
+    if not unread:
+        Notify("Inbox clear")
+        return
+    first = ReadMail(unread[0]["id"])
+    tone = AskUser(f"Reply to {first['from']} how?", choices=TONES)
+    if tone == "short":
+        Do(f"Draft a short reply to this mail: {first['body']}")
+    try:
+        signer = rr.AskUser("Who signs it?")
+    except Failure:
+        signer = "me"
+    rr.Notify("Draft ready", f"signed by {signer}", level="warning")
+
+
+Start(morning)

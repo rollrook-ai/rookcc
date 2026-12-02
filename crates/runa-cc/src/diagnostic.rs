@@ -156,7 +156,8 @@ pub enum Code {
     ImportAboveRoot,
     /// An import naming no module of the cookbook or of its dependencies, a package, or a Python library.
     UnknownModule,
-    /// A `from` import naming what its module, package, `runa` or `typing` does not have.
+    /// A `from` import naming what its module, package, `runa`, `rollrook` or `typing` does not
+    /// have.
     UnknownImportName,
     /// A value in `cookbook.toml` of the wrong kind or form, or no `cookbook.name`.
     ManifestInvalid,

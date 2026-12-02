@@ -1,4 +1,4 @@
-use crate::expr::{Expr, Target};
+use crate::expr::{Constant, Expr, Target};
 use serde::{Deserialize, Serialize};
 
 /// The index of a function in the program's `functions`.
@@ -94,6 +94,19 @@ pub enum Op {
         title: Option<Expr>,
         /// Where the `list[Window]`, or the `Window | None`, is kept.
         dest: Slot,
+    },
+    /// Ask RollRook on the machine of the run, without the agent: post a notification, ask the
+    /// user, or read mail and calendars; keep the answer.
+    #[serde(rename = "rollrook")]
+    RollRook {
+        /// Which function of `rollrook`.
+        call: RollRookCall,
+        /// The arguments, one per parameter of the function, in order, defaults filled in by the
+        /// compiler.
+        #[serde(rename = "args")]
+        list_args: Vec<Expr>,
+        /// Where the answer is kept; `null` when the program does not take it.
+        dest: Option<Slot>,
     },
     /// Evaluate a value and keep it in a target.
     Assign {
@@ -288,6 +301,67 @@ pub enum WindowQuery {
     Stage,
 }
 
+/// Which function of `rollrook` a `rollrook` instruction calls. Each takes its parameters in the
+/// order [`RollRookCall::params`] gives.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RollRookCall {
+    /// `Notify(title, body="", level="info")`: post a notification in RollRook; gives `None`.
+    Notify,
+    /// `AskUser(question, choices=None)`: ask the user in RollRook and wait for the answer, a
+    /// `str`, one of `choices` when they are given.
+    AskUser,
+    /// `ListEvents(days=1)`: the events of the calendars RollRook may read, from the start of
+    /// today for `days` days, a `list[dict[str, str]]`.
+    ListEvents,
+    /// `ListMail(query=None, limit=20, unread=False)`: the messages RollRook may read, newest
+    /// first, a `list[dict[str, str]]`.
+    ListMail,
+    /// `ReadMail(id)`: one message whole, a `dict[str, str]`.
+    ReadMail,
+}
+
+impl RollRookCall {
+    /// Every function of `rollrook`, with its Python spelling.
+    pub const ROLLROOK_ALL: [(&'static str, RollRookCall); 5] = [
+        ("Notify", RollRookCall::Notify),
+        ("AskUser", RollRookCall::AskUser),
+        ("ListEvents", RollRookCall::ListEvents),
+        ("ListMail", RollRookCall::ListMail),
+        ("ReadMail", RollRookCall::ReadMail),
+    ];
+    /// The levels a notification is posted at, `Notify`'s `level`.
+    pub const ROLLROOK_NOTIFY_LEVELS: [&'static str; 3] = ["info", "warning", "error"];
+
+    /// The function's Python spelling.
+    pub fn as_str(self) -> &'static str {
+        Self::ROLLROOK_ALL
+            .iter()
+            .find(|(_, call)| *call == self)
+            .map_or("", |(spelling, _)| spelling)
+    }
+
+    /// The function's parameters, in order: each name, and its default, `None` for a parameter
+    /// that must be given.
+    pub fn params(self) -> Vec<(&'static str, Option<Constant>)> {
+        match self {
+            RollRookCall::Notify => vec![
+                ("title", None),
+                ("body", Some(Constant::str(""))),
+                ("level", Some(Constant::str("info"))),
+            ],
+            RollRookCall::AskUser => vec![("question", None), ("choices", Some(Constant::None))],
+            RollRookCall::ListEvents => vec![("days", Some(Constant::Int { value: 1 }))],
+            RollRookCall::ListMail => vec![
+                ("query", Some(Constant::None)),
+                ("limit", Some(Constant::Int { value: 20 })),
+                ("unread", Some(Constant::Bool { value: false })),
+            ],
+            RollRookCall::ReadMail => vec![("id", None)],
+        }
+    }
+}
+
 /// A fact about the agent, read by `agent.<field>`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -377,6 +451,7 @@ impl Op {
                 .chain(on.iter())
                 .collect(),
             Op::Sh { command, .. } => vec![command],
+            Op::RollRook { list_args, .. } => list_args.iter().collect(),
             Op::Windows { app, title, .. } => app.iter().chain(title.iter()).collect(),
             Op::Assign { value, .. } | Op::Eval { value } | Op::Branch { test: value, .. } => {
                 vec![value]
@@ -429,7 +504,10 @@ impl Op {
             | Op::IterStart { dest, .. } => list_slots.push(*dest),
             Op::IterNext { iter, .. } => list_slots.push(*iter),
             Op::RoundStart { counter } | Op::Round { counter, .. } => list_slots.push(*counter),
-            Op::Call { dest, .. } | Op::Spawn { dest, .. } | Op::Timer { dest, .. } => {
+            Op::Call { dest, .. }
+            | Op::Spawn { dest, .. }
+            | Op::Timer { dest, .. }
+            | Op::RollRook { dest, .. } => {
                 list_slots.extend(dest.iter().copied());
             }
             Op::Defer { capture, .. } => list_slots.extend(capture.iter().copied()),

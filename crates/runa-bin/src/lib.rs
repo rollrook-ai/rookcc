@@ -15,8 +15,8 @@ pub use expr::{
     FormatField, FormatPart, Generator, Keyword, Target, TypeSpec, UnaryOp, ValueField,
 };
 pub use instruction::{
-    AgentField, AskForm, FunctionId, GlobalId, Instruction, InstructionId, Op, RegionId, Slot,
-    StatementId, WindowQuery,
+    AgentField, AskForm, FunctionId, GlobalId, Instruction, InstructionId, Op, RegionId,
+    RollRookCall, Slot, StatementId, WindowQuery,
 };
 pub use program::{
     Clause, Event, Function, FunctionKind, Global, Handler, Param, Region, Rule, RunaBin,

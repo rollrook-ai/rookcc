@@ -1296,6 +1296,12 @@ impl<'u> Builder<'u> {
                     self.end_statement();
                     return;
                 }
+                _ if runa_name.rollrook_call().is_some() => {
+                    self.begin_statement(StatementKind::RollRook, span);
+                    self.rollrook(lowerer, runa_name, list_args, list_keywords, None, span);
+                    self.end_statement();
+                    return;
+                }
                 _ => {}
             }
         }
@@ -1774,6 +1780,40 @@ impl<'u> Builder<'u> {
         }
     }
 
+    /// Compile a call of a function of `rollrook` to a `rollrook` instruction, each parameter given
+    /// its argument or its default, keeping the answer in `dest` when there is one.
+    fn rollrook(
+        &mut self,
+        lowerer: &Lowerer<'_, 'u>,
+        runa_name: RunaName,
+        list_args: &'u [Expr],
+        list_keywords: &'u [KeywordArg],
+        dest: Option<Slot>,
+        span: Span,
+    ) {
+        let Some(call) = runa_name.rollrook_call() else {
+            return;
+        };
+        let list_bound = RunaName::bound_arguments(call, list_args, list_keywords);
+        let list_values = call
+            .params()
+            .into_iter()
+            .zip(list_bound)
+            .map(|((_, default), bound)| match bound {
+                Some(arg) => self.value(lowerer, arg),
+                None => runa_bin::Expr::constant(default.unwrap_or(Constant::None)),
+            })
+            .collect();
+        self.emit_at(
+            Op::RollRook {
+                call,
+                list_args: list_values,
+                dest,
+            },
+            span,
+        );
+    }
+
     /// Compile a unit to instructions keeping its value in a slot.
     fn unit(&mut self, lowerer: &Lowerer<'_, 'u>, expr: &'u Expr) -> Slot {
         match &expr.kind {
@@ -1835,6 +1875,16 @@ impl<'u> Builder<'u> {
                                 title,
                                 dest,
                             },
+                            expr.span,
+                        );
+                    }
+                    Some(Meaning::Runa(runa_name)) if runa_name.rollrook_call().is_some() => {
+                        self.rollrook(
+                            lowerer,
+                            runa_name,
+                            list_args,
+                            list_keywords,
+                            Some(dest),
                             expr.span,
                         );
                     }

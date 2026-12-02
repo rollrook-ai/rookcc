@@ -1,0 +1,79 @@
+error[RL0127]: rollrook has no Sh
+ --> rollrook.runa:2:59
+  |
+2 | from rollrook import AskUser, ListMail, Notify, ReadMail, Sh
+  |                                                           ^^
+  |
+  = note: Sh is runa's: from runa import Sh
+
+error[RL0136]: AskUser(…) needs the run, and a global is fixed before it
+ --> rollrook.runa:4:9
+  |
+4 | ASKED = AskUser("at compile time?")
+  |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: a global is computed by the compiler from literals, built-ins and other globals; do it in a task
+
+error[RL0053]: "loud" is not a level of Notify
+ --> rollrook.runa:8:26
+  |
+8 |     Notify("Done", level="loud")
+  |                          ^^^^^^
+  |
+  = note: level is "info", "warning" or "error"
+
+error[RL0119]: Notify takes title
+ --> rollrook.runa:9:5
+  |
+9 |     Notify()
+  |     ^^^^^^^^
+
+error[RL0053]: limit= is a Literal["ten"], where a int is expected
+  --> rollrook.runa:10:20
+   |
+10 |     ListMail(limit="ten", sort=True)
+   |                    ^^^^^
+   |
+   = note: convert it, or test its type with isinstance
+
+error[RL0119]: ListMail takes no sort=
+  --> rollrook.runa:10:27
+   |
+10 |     ListMail(limit="ten", sort=True)
+   |                           ^^^^
+   |
+   = note: it takes query, limit, unread
+
+error[RL0031]: a call to RollRook inside an f-string's braces would be a hidden step
+  --> rollrook.runa:11:14
+   |
+11 |     print(f"{AskUser('Which?')}")
+   |              ^^^^^^^^^^^^^^^^^
+   |
+   = note: keep it in a variable first
+
+error[RL0051]: a call to RollRook inside a comprehension
+  --> rollrook.runa:12:14
+   |
+12 |     found = [ReadMail(id) for id in ["1", "2"]]
+   |              ^^^^^^^^^^^^
+   |
+   = note: write a for loop, so each step shows in the trace
+
+error[RL0053]: the value of count is a Literal["one", "two"], where a int is expected
+  --> rollrook.runa:13:18
+   |
+13 |     count: int = AskUser("How many?", choices=["one", "two"])
+   |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: convert it, or test its type with isinstance
+
+error[RL0110]: ListEvents is not imported here
+  --> rollrook.runa:14:14
+   |
+14 |     events = ListEvents()
+   |              ^^^^^^^^^^
+   |
+   = note: add it to from rollrook import …: from rollrook import ListEvents
+
+error: rollrook.runa refused: 10 errors

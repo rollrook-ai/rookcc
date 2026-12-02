@@ -24,10 +24,10 @@ pub enum Bound {
     Global(ModuleId, String),
 }
 
-/// What a name bound by an import of `runa` or `typing` stands for.
+/// What a name bound by an import of `runa`, `rollrook` or `typing` stands for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RunaBinding {
-    /// A name of `runa`, as `Do` of `from runa import Do`.
+    /// A name of `runa` or `rollrook`, as `Do` of `from runa import Do`.
     Name(RunaName),
     /// The module `runa`, read through as `R.Do` of `import runa as R`.
     RunaModule,
@@ -35,6 +35,8 @@ pub enum RunaBinding {
     Typing(TypingName),
     /// The module `typing`, read through as `typing.Literal`.
     TypingModule,
+    /// The module `rollrook`, read through as `rollrook.Notify` of `import rollrook`.
+    RollRookModule,
 }
 
 /// What an import resolved to.
@@ -86,7 +88,7 @@ pub struct Module {
     ///
     /// [`SkillFolder::resolve`]: crate::skills::SkillFolder::resolve
     pub list_skills: Vec<LinkedSkill>,
-    /// The names its imports of `runa` and `typing` bind.
+    /// The names its imports of `runa`, `rollrook` and `typing` bind.
     pub map_runa: BTreeMap<String, RunaBinding>,
 }
 
@@ -406,7 +408,7 @@ impl<'c> Linker<'c> {
     fn unknown_module(&mut self, id: ModuleId, import: &Import, note: Option<String>) {
         let note = note.unwrap_or_else(|| {
             format!(
-                "Runa imports only runa, typing and the cookbook's modules and dependencies; if {} is a Python library, Runa does not run it: use Sh, or ask the agent",
+                "Runa imports only runa, rollrook, typing and the cookbook's modules and dependencies; if {} is a Python library, Runa does not run it: use Sh, or ask the agent",
                 import.module_text()
             )
         });
@@ -448,7 +450,7 @@ impl<'c> Linker<'c> {
         self.unit.list_modules[id.0].list_imports = list_linked;
     }
 
-    /// Whether an import names `runa` or `typing`, which no file of a cookbook is.
+    /// Whether an import names `runa`, `rollrook` or `typing`, which no file of a cookbook is.
     pub fn is_runa_import(import: &Import) -> bool {
         import.level == 0
             && import
@@ -457,17 +459,22 @@ impl<'c> Linker<'c> {
                 .is_some_and(|name| Parser::PARSER_RESERVED_MODULES.contains(&name.name.as_str()))
     }
 
-    /// Bind the names an import of `runa` or `typing` binds, reporting what neither has.
+    /// Bind the names an import of `runa`, `rollrook` or `typing` binds, reporting what none has.
     fn bind_runa(
         import: &Import,
         list_diagnostics: &mut Vec<Diagnostic>,
         list_bound: &mut Vec<(Ident, RunaBinding)>,
     ) {
-        let is_runa = import
-            .list_path
-            .first()
-            .is_some_and(|name| name.name == "runa");
-        let module_name = if is_runa { "runa" } else { "typing" };
+        let module_name =
+            import
+                .list_path
+                .first()
+                .map_or("typing", |name| match name.name.as_str() {
+                    RunaName::MODULE_RUNA => RunaName::MODULE_RUNA,
+                    RunaName::MODULE_ROLLROOK => RunaName::MODULE_ROLLROOK,
+                    _ => "typing",
+                });
+        let is_typing = module_name == "typing";
         if import.list_path.len() > 1 {
             list_diagnostics.push(
                 Diagnostic::new(
@@ -486,30 +493,38 @@ impl<'c> Linker<'c> {
                 name: module_name.to_string(),
                 span: import.module_span,
             });
-            let binding = if is_runa {
-                RunaBinding::RunaModule
-            } else {
-                RunaBinding::TypingModule
+            let binding = match module_name {
+                RunaName::MODULE_RUNA => RunaBinding::RunaModule,
+                RunaName::MODULE_ROLLROOK => RunaBinding::RollRookModule,
+                _ => RunaBinding::TypingModule,
             };
             list_bound.push((name, binding));
             return;
         };
         for import_name in list_names {
             let name = &import_name.name.name;
-            let binding = if is_runa {
-                RunaName::from_name(name).map(RunaBinding::Name)
-            } else {
+            let binding = if is_typing {
                 TypingName::from_name(name).map(RunaBinding::Typing)
+            } else {
+                RunaName::from_module_name(module_name, name).map(RunaBinding::Name)
             };
             match binding {
                 Some(binding) => list_bound.push((import_name.bound().clone(), binding)),
-                None if is_runa => list_diagnostics.push(
+                None if module_name == RunaName::MODULE_RUNA => list_diagnostics.push(
                     Diagnostic::new(
                         Code::UnknownImportName,
                         import_name.name.span,
                         format!("runa has no {name}"),
                     )
-                    .with_note("runa gives Do, Ask, AskText, AskList, AskChoice, AskWindow, AskWindows, Async, Wait, Sleep, After, Every, Cancel, Sh, GetWindows, GetWindow, StageWindows, Warn, Fail, Failure, Rule, Skill, Start, Defer, MaxRounds, the handler decorators and the types Window, Job, ShResult, Timer"),
+                    .with_note(Self::other_module_note(name, RunaName::MODULE_RUNA).unwrap_or_else(|| "runa gives Do, Ask, AskText, AskList, AskChoice, AskWindow, AskWindows, Async, Wait, Sleep, After, Every, Cancel, Sh, GetWindows, GetWindow, StageWindows, Warn, Fail, Failure, Rule, Skill, Start, Defer, MaxRounds, the handler decorators and the types Window, Job, ShResult, Timer".to_string())),
+                ),
+                None if module_name == RunaName::MODULE_ROLLROOK => list_diagnostics.push(
+                    Diagnostic::new(
+                        Code::UnknownImportName,
+                        import_name.name.span,
+                        format!("rollrook has no {name}"),
+                    )
+                    .with_note(Self::other_module_note(name, RunaName::MODULE_ROLLROOK).unwrap_or_else(|| "rollrook gives Notify, AskUser, ListEvents, ListMail and ReadMail".to_string())),
                 ),
                 None => list_diagnostics.push(
                     Diagnostic::new(
@@ -521,6 +536,20 @@ impl<'c> Linker<'c> {
                 ),
             }
         }
+    }
+
+    /// The note for a name imported from the wrong one of `runa` and `rollrook`, naming the other.
+    fn other_module_note(name: &str, module_name: &str) -> Option<String> {
+        let other = if module_name == RunaName::MODULE_RUNA {
+            RunaName::from_rollrook_name(name)
+        } else {
+            RunaName::from_name(name)
+        }?;
+        Some(format!(
+            "{name} is {}'s: from {} import {name}",
+            other.module(),
+            other.module()
+        ))
     }
 
     fn resolve_import(

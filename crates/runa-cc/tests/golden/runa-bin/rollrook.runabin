@@ -1,0 +1,1259 @@
+{
+  "format": "runa-bin",
+  "version": 5,
+  "compiler": "runa-cc 0.3.0",
+  "sources": [
+    {
+      "name": "rollrook.runa",
+      "hash": "sha256:f9d5603daf45a2e46f20cd4ff0ee0d991ab507c06e14462a8bc0d9348c621ccd",
+      "length": 758,
+      "text": "from runa import Do, Failure, Start\nfrom rollrook import AskUser, ListEvents, ListMail, Notify, ReadMail\nimport rollrook as rr\n\nTONES = [\"short\", \"warm\"]\n\n\ndef morning(days: int = 1) -> None:\n    for event in ListEvents(days):\n        print(event[\"start\"], event[\"title\"])\n    unread = ListMail(unread=True, limit=5)\n    if not unread:\n        Notify(\"Inbox clear\")\n        return\n    first = ReadMail(unread[0][\"id\"])\n    tone = AskUser(f\"Reply to {first['from']} how?\", choices=TONES)\n    if tone == \"short\":\n        Do(f\"Draft a short reply to this mail: {first['body']}\")\n    try:\n        signer = rr.AskUser(\"Who signs it?\")\n    except Failure:\n        signer = \"me\"\n    rr.Notify(\"Draft ready\", f\"signed by {signer}\", level=\"warning\")\n\n\nStart(morning)\n"
+    }
+  ],
+  "globals": [
+    {
+      "name": "TONES",
+      "value": {
+        "type": "list",
+        "items": [
+          {
+            "type": "str",
+            "value": "short"
+          },
+          {
+            "type": "str",
+            "value": "warm"
+          }
+        ]
+      },
+      "file": 0,
+      "span": {
+        "start": {
+          "line": 5,
+          "column": 1,
+          "offset": 128
+        },
+        "end": {
+          "line": 5,
+          "column": 26,
+          "offset": 153
+        }
+      }
+    }
+  ],
+  "rules": [],
+  "start": {
+    "function": 0,
+    "span": {
+      "start": {
+        "line": 26,
+        "column": 1,
+        "offset": 743
+      },
+      "end": {
+        "line": 26,
+        "column": 15,
+        "offset": 757
+      }
+    }
+  },
+  "handlers": [],
+  "functions": [
+    {
+      "id": 0,
+      "kind": "task",
+      "name": "morning",
+      "module": "",
+      "file": 0,
+      "path": [
+        "morning"
+      ],
+      "parent": null,
+      "rules": [],
+      "param_count": 1,
+      "params": [
+        {
+          "name": "days",
+          "type": {
+            "type": "int"
+          },
+          "default": {
+            "type": "int",
+            "value": 1
+          }
+        }
+      ],
+      "returns": {
+        "type": "none"
+      },
+      "doc": null,
+      "slot_count": 13,
+      "regions": [],
+      "try_regions": [
+        {
+          "start": 17,
+          "end": 19,
+          "clauses": [
+            {
+              "kinds": [
+                "Failure"
+              ],
+              "dest": 12,
+              "target": 20
+            }
+          ]
+        }
+      ],
+      "instructions": [
+        {
+          "id": 0,
+          "op": "rollrook",
+          "call": "list_events",
+          "args": [
+            {
+              "kind": "slot",
+              "slot": 0
+            }
+          ],
+          "dest": 7
+        },
+        {
+          "id": 1,
+          "op": "iter_start",
+          "dest": 6,
+          "iterable": {
+            "kind": "slot",
+            "slot": 7
+          }
+        },
+        {
+          "id": 2,
+          "op": "iter_next",
+          "iter": 6,
+          "item": {
+            "kind": "slot",
+            "slot": 1
+          },
+          "done": 5
+        },
+        {
+          "id": 3,
+          "op": "print",
+          "values": [
+            {
+              "kind": "index",
+              "value": {
+                "kind": "slot",
+                "slot": 1
+              },
+              "index": {
+                "kind": "const",
+                "value": {
+                  "type": "str",
+                  "value": "start"
+                }
+              }
+            },
+            {
+              "kind": "index",
+              "value": {
+                "kind": "slot",
+                "slot": 1
+              },
+              "index": {
+                "kind": "const",
+                "value": {
+                  "type": "str",
+                  "value": "title"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": 4,
+          "op": "jump",
+          "target": 2
+        },
+        {
+          "id": 5,
+          "op": "rollrook",
+          "call": "list_mail",
+          "args": [
+            {
+              "kind": "const",
+              "value": {
+                "type": "none"
+              }
+            },
+            {
+              "kind": "const",
+              "value": {
+                "type": "int",
+                "value": 5
+              }
+            },
+            {
+              "kind": "const",
+              "value": {
+                "type": "bool",
+                "value": true
+              }
+            }
+          ],
+          "dest": 8
+        },
+        {
+          "id": 6,
+          "op": "assign",
+          "target": {
+            "kind": "slot",
+            "slot": 5
+          },
+          "value": {
+            "kind": "slot",
+            "slot": 8
+          }
+        },
+        {
+          "id": 7,
+          "op": "branch",
+          "test": {
+            "kind": "unary",
+            "op": "not",
+            "operand": {
+              "kind": "slot",
+              "slot": 5
+            }
+          },
+          "then": 8,
+          "else": 10
+        },
+        {
+          "id": 8,
+          "op": "rollrook",
+          "call": "notify",
+          "args": [
+            {
+              "kind": "const",
+              "value": {
+                "type": "str",
+                "value": "Inbox clear"
+              }
+            },
+            {
+              "kind": "const",
+              "value": {
+                "type": "str",
+                "value": ""
+              }
+            },
+            {
+              "kind": "const",
+              "value": {
+                "type": "str",
+                "value": "info"
+              }
+            }
+          ],
+          "dest": null
+        },
+        {
+          "id": 9,
+          "op": "return",
+          "value": null
+        },
+        {
+          "id": 10,
+          "op": "rollrook",
+          "call": "read_mail",
+          "args": [
+            {
+              "kind": "index",
+              "value": {
+                "kind": "index",
+                "value": {
+                  "kind": "slot",
+                  "slot": 5
+                },
+                "index": {
+                  "kind": "const",
+                  "value": {
+                    "type": "int",
+                    "value": 0
+                  }
+                }
+              },
+              "index": {
+                "kind": "const",
+                "value": {
+                  "type": "str",
+                  "value": "id"
+                }
+              }
+            }
+          ],
+          "dest": 9
+        },
+        {
+          "id": 11,
+          "op": "assign",
+          "target": {
+            "kind": "slot",
+            "slot": 2
+          },
+          "value": {
+            "kind": "slot",
+            "slot": 9
+          }
+        },
+        {
+          "id": 12,
+          "op": "rollrook",
+          "call": "ask_user",
+          "args": [
+            {
+              "kind": "format",
+              "parts": [
+                {
+                  "text": "Reply to "
+                },
+                {
+                  "field": {
+                    "value": {
+                      "kind": "index",
+                      "value": {
+                        "kind": "slot",
+                        "slot": 2
+                      },
+                      "index": {
+                        "kind": "const",
+                        "value": {
+                          "type": "str",
+                          "value": "from"
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "text": " how?"
+                }
+              ]
+            },
+            {
+              "kind": "global",
+              "global": 0
+            }
+          ],
+          "dest": 10
+        },
+        {
+          "id": 13,
+          "op": "assign",
+          "target": {
+            "kind": "slot",
+            "slot": 4
+          },
+          "value": {
+            "kind": "slot",
+            "slot": 10
+          }
+        },
+        {
+          "id": 14,
+          "op": "branch",
+          "test": {
+            "kind": "compare",
+            "left": {
+              "kind": "slot",
+              "slot": 4
+            },
+            "comparisons": [
+              {
+                "op": "eq",
+                "right": {
+                  "kind": "const",
+                  "value": {
+                    "type": "str",
+                    "value": "short"
+                  }
+                }
+              }
+            ]
+          },
+          "then": 15,
+          "else": 17
+        },
+        {
+          "id": 15,
+          "op": "do",
+          "text": {
+            "kind": "format",
+            "parts": [
+              {
+                "text": "Draft a short reply to this mail: "
+              },
+              {
+                "field": {
+                  "value": {
+                    "kind": "index",
+                    "value": {
+                      "kind": "slot",
+                      "slot": 2
+                    },
+                    "index": {
+                      "kind": "const",
+                      "value": {
+                        "type": "str",
+                        "value": "body"
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": 16,
+          "op": "jump",
+          "target": 17
+        },
+        {
+          "id": 17,
+          "op": "rollrook",
+          "call": "ask_user",
+          "args": [
+            {
+              "kind": "const",
+              "value": {
+                "type": "str",
+                "value": "Who signs it?"
+              }
+            },
+            {
+              "kind": "const",
+              "value": {
+                "type": "none"
+              }
+            }
+          ],
+          "dest": 11
+        },
+        {
+          "id": 18,
+          "op": "assign",
+          "target": {
+            "kind": "slot",
+            "slot": 3
+          },
+          "value": {
+            "kind": "slot",
+            "slot": 11
+          }
+        },
+        {
+          "id": 19,
+          "op": "jump",
+          "target": 22
+        },
+        {
+          "id": 20,
+          "op": "assign",
+          "target": {
+            "kind": "slot",
+            "slot": 3
+          },
+          "value": {
+            "kind": "const",
+            "value": {
+              "type": "str",
+              "value": "me"
+            }
+          }
+        },
+        {
+          "id": 21,
+          "op": "jump",
+          "target": 22
+        },
+        {
+          "id": 22,
+          "op": "rollrook",
+          "call": "notify",
+          "args": [
+            {
+              "kind": "const",
+              "value": {
+                "type": "str",
+                "value": "Draft ready"
+              }
+            },
+            {
+              "kind": "format",
+              "parts": [
+                {
+                  "text": "signed by "
+                },
+                {
+                  "field": {
+                    "value": {
+                      "kind": "slot",
+                      "slot": 3
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "const",
+              "value": {
+                "type": "str",
+                "value": "warning"
+              }
+            }
+          ],
+          "dest": null
+        },
+        {
+          "id": 23,
+          "op": "end"
+        }
+      ]
+    }
+  ],
+  "source_map": {
+    "functions": [
+      {
+        "function": 0,
+        "span": {
+          "start": {
+            "line": 8,
+            "column": 1,
+            "offset": 156
+          },
+          "end": {
+            "line": 23,
+            "column": 69,
+            "offset": 740
+          }
+        },
+        "statements": [
+          {
+            "id": 0,
+            "kind": "for",
+            "span": {
+              "start": {
+                "line": 9,
+                "column": 5,
+                "offset": 196
+              },
+              "end": {
+                "line": 9,
+                "column": 35,
+                "offset": 226
+              }
+            },
+            "entries": [
+              0,
+              2
+            ]
+          },
+          {
+            "id": 1,
+            "kind": "print",
+            "span": {
+              "start": {
+                "line": 10,
+                "column": 9,
+                "offset": 235
+              },
+              "end": {
+                "line": 10,
+                "column": 46,
+                "offset": 272
+              }
+            },
+            "entries": [
+              3
+            ]
+          },
+          {
+            "id": 2,
+            "kind": "assign",
+            "span": {
+              "start": {
+                "line": 11,
+                "column": 5,
+                "offset": 277
+              },
+              "end": {
+                "line": 11,
+                "column": 44,
+                "offset": 316
+              }
+            },
+            "entries": [
+              5
+            ]
+          },
+          {
+            "id": 3,
+            "kind": "if",
+            "span": {
+              "start": {
+                "line": 12,
+                "column": 5,
+                "offset": 321
+              },
+              "end": {
+                "line": 12,
+                "column": 19,
+                "offset": 335
+              }
+            },
+            "entries": [
+              7
+            ]
+          },
+          {
+            "id": 4,
+            "kind": "rollrook",
+            "span": {
+              "start": {
+                "line": 13,
+                "column": 9,
+                "offset": 344
+              },
+              "end": {
+                "line": 13,
+                "column": 30,
+                "offset": 365
+              }
+            },
+            "entries": [
+              8
+            ]
+          },
+          {
+            "id": 5,
+            "kind": "return",
+            "span": {
+              "start": {
+                "line": 14,
+                "column": 9,
+                "offset": 374
+              },
+              "end": {
+                "line": 14,
+                "column": 15,
+                "offset": 380
+              }
+            },
+            "entries": [
+              9
+            ]
+          },
+          {
+            "id": 6,
+            "kind": "assign",
+            "span": {
+              "start": {
+                "line": 15,
+                "column": 5,
+                "offset": 385
+              },
+              "end": {
+                "line": 15,
+                "column": 38,
+                "offset": 418
+              }
+            },
+            "entries": [
+              10
+            ]
+          },
+          {
+            "id": 7,
+            "kind": "assign",
+            "span": {
+              "start": {
+                "line": 16,
+                "column": 5,
+                "offset": 423
+              },
+              "end": {
+                "line": 16,
+                "column": 68,
+                "offset": 486
+              }
+            },
+            "entries": [
+              12
+            ]
+          },
+          {
+            "id": 8,
+            "kind": "if",
+            "span": {
+              "start": {
+                "line": 17,
+                "column": 5,
+                "offset": 491
+              },
+              "end": {
+                "line": 17,
+                "column": 24,
+                "offset": 510
+              }
+            },
+            "entries": [
+              14
+            ]
+          },
+          {
+            "id": 9,
+            "kind": "do",
+            "span": {
+              "start": {
+                "line": 18,
+                "column": 9,
+                "offset": 519
+              },
+              "end": {
+                "line": 18,
+                "column": 65,
+                "offset": 575
+              }
+            },
+            "entries": [
+              15
+            ]
+          },
+          {
+            "id": 10,
+            "kind": "try",
+            "span": {
+              "start": {
+                "line": 19,
+                "column": 5,
+                "offset": 580
+              },
+              "end": {
+                "line": 19,
+                "column": 9,
+                "offset": 584
+              }
+            },
+            "entries": [
+              17
+            ]
+          },
+          {
+            "id": 11,
+            "kind": "assign",
+            "span": {
+              "start": {
+                "line": 20,
+                "column": 9,
+                "offset": 593
+              },
+              "end": {
+                "line": 20,
+                "column": 45,
+                "offset": 629
+              }
+            },
+            "entries": [
+              17
+            ]
+          },
+          {
+            "id": 12,
+            "kind": "except",
+            "span": {
+              "start": {
+                "line": 21,
+                "column": 5,
+                "offset": 634
+              },
+              "end": {
+                "line": 21,
+                "column": 20,
+                "offset": 649
+              }
+            },
+            "entries": [
+              20
+            ]
+          },
+          {
+            "id": 13,
+            "kind": "assign",
+            "span": {
+              "start": {
+                "line": 22,
+                "column": 9,
+                "offset": 658
+              },
+              "end": {
+                "line": 22,
+                "column": 22,
+                "offset": 671
+              }
+            },
+            "entries": [
+              20
+            ]
+          },
+          {
+            "id": 14,
+            "kind": "rollrook",
+            "span": {
+              "start": {
+                "line": 23,
+                "column": 5,
+                "offset": 676
+              },
+              "end": {
+                "line": 23,
+                "column": 69,
+                "offset": 740
+              }
+            },
+            "entries": [
+              22
+            ]
+          },
+          {
+            "id": 15,
+            "kind": "end",
+            "span": {
+              "start": {
+                "line": 23,
+                "column": 69,
+                "offset": 740
+              },
+              "end": {
+                "line": 23,
+                "column": 69,
+                "offset": 740
+              }
+            },
+            "entries": [
+              23
+            ]
+          }
+        ],
+        "instructions": [
+          {
+            "span": {
+              "start": {
+                "line": 9,
+                "column": 18,
+                "offset": 209
+              },
+              "end": {
+                "line": 9,
+                "column": 34,
+                "offset": 225
+              }
+            },
+            "statement": 0
+          },
+          {
+            "span": {
+              "start": {
+                "line": 9,
+                "column": 5,
+                "offset": 196
+              },
+              "end": {
+                "line": 9,
+                "column": 35,
+                "offset": 226
+              }
+            },
+            "statement": 0
+          },
+          {
+            "span": {
+              "start": {
+                "line": 9,
+                "column": 5,
+                "offset": 196
+              },
+              "end": {
+                "line": 9,
+                "column": 35,
+                "offset": 226
+              }
+            },
+            "statement": 0
+          },
+          {
+            "span": {
+              "start": {
+                "line": 10,
+                "column": 9,
+                "offset": 235
+              },
+              "end": {
+                "line": 10,
+                "column": 46,
+                "offset": 272
+              }
+            },
+            "statement": 1
+          },
+          {
+            "span": {
+              "start": {
+                "line": 9,
+                "column": 5,
+                "offset": 196
+              },
+              "end": {
+                "line": 9,
+                "column": 35,
+                "offset": 226
+              }
+            },
+            "statement": 0
+          },
+          {
+            "span": {
+              "start": {
+                "line": 11,
+                "column": 14,
+                "offset": 286
+              },
+              "end": {
+                "line": 11,
+                "column": 44,
+                "offset": 316
+              }
+            },
+            "statement": 2
+          },
+          {
+            "span": {
+              "start": {
+                "line": 11,
+                "column": 5,
+                "offset": 277
+              },
+              "end": {
+                "line": 11,
+                "column": 44,
+                "offset": 316
+              }
+            },
+            "statement": 2
+          },
+          {
+            "span": {
+              "start": {
+                "line": 12,
+                "column": 5,
+                "offset": 321
+              },
+              "end": {
+                "line": 12,
+                "column": 19,
+                "offset": 335
+              }
+            },
+            "statement": 3
+          },
+          {
+            "span": {
+              "start": {
+                "line": 13,
+                "column": 9,
+                "offset": 344
+              },
+              "end": {
+                "line": 13,
+                "column": 30,
+                "offset": 365
+              }
+            },
+            "statement": 4
+          },
+          {
+            "span": {
+              "start": {
+                "line": 14,
+                "column": 9,
+                "offset": 374
+              },
+              "end": {
+                "line": 14,
+                "column": 15,
+                "offset": 380
+              }
+            },
+            "statement": 5
+          },
+          {
+            "span": {
+              "start": {
+                "line": 15,
+                "column": 13,
+                "offset": 393
+              },
+              "end": {
+                "line": 15,
+                "column": 38,
+                "offset": 418
+              }
+            },
+            "statement": 6
+          },
+          {
+            "span": {
+              "start": {
+                "line": 15,
+                "column": 5,
+                "offset": 385
+              },
+              "end": {
+                "line": 15,
+                "column": 38,
+                "offset": 418
+              }
+            },
+            "statement": 6
+          },
+          {
+            "span": {
+              "start": {
+                "line": 16,
+                "column": 12,
+                "offset": 430
+              },
+              "end": {
+                "line": 16,
+                "column": 68,
+                "offset": 486
+              }
+            },
+            "statement": 7
+          },
+          {
+            "span": {
+              "start": {
+                "line": 16,
+                "column": 5,
+                "offset": 423
+              },
+              "end": {
+                "line": 16,
+                "column": 68,
+                "offset": 486
+              }
+            },
+            "statement": 7
+          },
+          {
+            "span": {
+              "start": {
+                "line": 17,
+                "column": 5,
+                "offset": 491
+              },
+              "end": {
+                "line": 17,
+                "column": 24,
+                "offset": 510
+              }
+            },
+            "statement": 8
+          },
+          {
+            "span": {
+              "start": {
+                "line": 18,
+                "column": 9,
+                "offset": 519
+              },
+              "end": {
+                "line": 18,
+                "column": 65,
+                "offset": 575
+              }
+            },
+            "statement": 9
+          },
+          {
+            "span": {
+              "start": {
+                "line": 17,
+                "column": 5,
+                "offset": 491
+              },
+              "end": {
+                "line": 17,
+                "column": 24,
+                "offset": 510
+              }
+            },
+            "statement": 8
+          },
+          {
+            "span": {
+              "start": {
+                "line": 20,
+                "column": 18,
+                "offset": 602
+              },
+              "end": {
+                "line": 20,
+                "column": 45,
+                "offset": 629
+              }
+            },
+            "statement": 11
+          },
+          {
+            "span": {
+              "start": {
+                "line": 20,
+                "column": 9,
+                "offset": 593
+              },
+              "end": {
+                "line": 20,
+                "column": 45,
+                "offset": 629
+              }
+            },
+            "statement": 11
+          },
+          {
+            "span": {
+              "start": {
+                "line": 8,
+                "column": 1,
+                "offset": 156
+              },
+              "end": {
+                "line": 8,
+                "column": 36,
+                "offset": 191
+              }
+            },
+            "statement": 0
+          },
+          {
+            "span": {
+              "start": {
+                "line": 22,
+                "column": 9,
+                "offset": 658
+              },
+              "end": {
+                "line": 22,
+                "column": 22,
+                "offset": 671
+              }
+            },
+            "statement": 13
+          },
+          {
+            "span": {
+              "start": {
+                "line": 8,
+                "column": 1,
+                "offset": 156
+              },
+              "end": {
+                "line": 8,
+                "column": 36,
+                "offset": 191
+              }
+            },
+            "statement": 0
+          },
+          {
+            "span": {
+              "start": {
+                "line": 23,
+                "column": 5,
+                "offset": 676
+              },
+              "end": {
+                "line": 23,
+                "column": 69,
+                "offset": 740
+              }
+            },
+            "statement": 14
+          },
+          {
+            "span": {
+              "start": {
+                "line": 23,
+                "column": 69,
+                "offset": 740
+              },
+              "end": {
+                "line": 23,
+                "column": 69,
+                "offset": 740
+              }
+            },
+            "statement": 15
+          }
+        ],
+        "locals": [
+          {
+            "name": "days",
+            "slot": 0,
+            "type": "int",
+            "from": 0,
+            "to": 24
+          },
+          {
+            "name": "event",
+            "slot": 1,
+            "type": "dict[str, str]",
+            "from": 0,
+            "to": 24
+          },
+          {
+            "name": "first",
+            "slot": 2,
+            "type": "dict[str, str]",
+            "from": 0,
+            "to": 24
+          },
+          {
+            "name": "signer",
+            "slot": 3,
+            "type": "str",
+            "from": 0,
+            "to": 24
+          },
+          {
+            "name": "tone",
+            "slot": 4,
+            "type": "Literal[\"short\", \"warm\"]",
+            "from": 0,
+            "to": 24
+          },
+          {
+            "name": "unread",
+            "slot": 5,
+            "type": "list[dict[str, str]]",
+            "from": 0,
+            "to": 24
+          }
+        ],
+        "regions": []
+      }
+    ]
+  }
+}

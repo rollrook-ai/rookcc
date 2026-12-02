@@ -1,0 +1,228 @@
+{
+  "format": "runa-cc-diagnostics",
+  "version": 1,
+  "file": "rollrook.runa",
+  "ok": false,
+  "error_count": 10,
+  "warning_count": 0,
+  "diagnostics": [
+    {
+      "code": "RL0127",
+      "severity": "error",
+      "message": "rollrook has no Sh",
+      "file": "rollrook.runa",
+      "span": {
+        "start": {
+          "line": 2,
+          "column": 59,
+          "offset": 81
+        },
+        "end": {
+          "line": 2,
+          "column": 61,
+          "offset": 83
+        }
+      },
+      "label": null,
+      "notes": [
+        "Sh is runa's: from runa import Sh"
+      ]
+    },
+    {
+      "code": "RL0136",
+      "severity": "error",
+      "message": "AskUser(…) needs the run, and a global is fixed before it",
+      "file": "rollrook.runa",
+      "span": {
+        "start": {
+          "line": 4,
+          "column": 9,
+          "offset": 93
+        },
+        "end": {
+          "line": 4,
+          "column": 36,
+          "offset": 120
+        }
+      },
+      "label": null,
+      "notes": [
+        "a global is computed by the compiler from literals, built-ins and other globals; do it in a task"
+      ]
+    },
+    {
+      "code": "RL0053",
+      "severity": "error",
+      "message": "\"loud\" is not a level of Notify",
+      "file": "rollrook.runa",
+      "span": {
+        "start": {
+          "line": 8,
+          "column": 26,
+          "offset": 168
+        },
+        "end": {
+          "line": 8,
+          "column": 32,
+          "offset": 174
+        }
+      },
+      "label": null,
+      "notes": [
+        "level is \"info\", \"warning\" or \"error\""
+      ]
+    },
+    {
+      "code": "RL0119",
+      "severity": "error",
+      "message": "Notify takes title",
+      "file": "rollrook.runa",
+      "span": {
+        "start": {
+          "line": 9,
+          "column": 5,
+          "offset": 180
+        },
+        "end": {
+          "line": 9,
+          "column": 13,
+          "offset": 188
+        }
+      },
+      "label": null,
+      "notes": []
+    },
+    {
+      "code": "RL0053",
+      "severity": "error",
+      "message": "limit= is a Literal[\"ten\"], where a int is expected",
+      "file": "rollrook.runa",
+      "span": {
+        "start": {
+          "line": 10,
+          "column": 20,
+          "offset": 208
+        },
+        "end": {
+          "line": 10,
+          "column": 25,
+          "offset": 213
+        }
+      },
+      "label": null,
+      "notes": [
+        "convert it, or test its type with isinstance"
+      ]
+    },
+    {
+      "code": "RL0119",
+      "severity": "error",
+      "message": "ListMail takes no sort=",
+      "file": "rollrook.runa",
+      "span": {
+        "start": {
+          "line": 10,
+          "column": 27,
+          "offset": 215
+        },
+        "end": {
+          "line": 10,
+          "column": 31,
+          "offset": 219
+        }
+      },
+      "label": null,
+      "notes": [
+        "it takes query, limit, unread"
+      ]
+    },
+    {
+      "code": "RL0031",
+      "severity": "error",
+      "message": "a call to RollRook inside an f-string's braces would be a hidden step",
+      "file": "rollrook.runa",
+      "span": {
+        "start": {
+          "line": 11,
+          "column": 14,
+          "offset": 239
+        },
+        "end": {
+          "line": 11,
+          "column": 31,
+          "offset": 256
+        }
+      },
+      "label": null,
+      "notes": [
+        "keep it in a variable first"
+      ]
+    },
+    {
+      "code": "RL0051",
+      "severity": "error",
+      "message": "a call to RollRook inside a comprehension",
+      "file": "rollrook.runa",
+      "span": {
+        "start": {
+          "line": 12,
+          "column": 14,
+          "offset": 273
+        },
+        "end": {
+          "line": 12,
+          "column": 26,
+          "offset": 285
+        }
+      },
+      "label": null,
+      "notes": [
+        "write a for loop, so each step shows in the trace"
+      ]
+    },
+    {
+      "code": "RL0053",
+      "severity": "error",
+      "message": "the value of count is a Literal[\"one\", \"two\"], where a int is expected",
+      "file": "rollrook.runa",
+      "span": {
+        "start": {
+          "line": 13,
+          "column": 18,
+          "offset": 325
+        },
+        "end": {
+          "line": 13,
+          "column": 62,
+          "offset": 369
+        }
+      },
+      "label": null,
+      "notes": [
+        "convert it, or test its type with isinstance"
+      ]
+    },
+    {
+      "code": "RL0110",
+      "severity": "error",
+      "message": "ListEvents is not imported here",
+      "file": "rollrook.runa",
+      "span": {
+        "start": {
+          "line": 14,
+          "column": 14,
+          "offset": 383
+        },
+        "end": {
+          "line": 14,
+          "column": 24,
+          "offset": 393
+        }
+      },
+      "label": null,
+      "notes": [
+        "add it to from rollrook import …: from rollrook import ListEvents"
+      ]
+    }
+  ]
+}

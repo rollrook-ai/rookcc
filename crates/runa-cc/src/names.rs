@@ -1,7 +1,10 @@
+use crate::ast::{Expr, KeywordArg};
+use runa_bin::RollRookCall;
 use serde::Serialize;
 
-/// A name of the `runa` module: an agent turn, a step outside the program, a declaration, a
-/// decorator or a type.
+/// A built-in name a module imports: of `runa`, an agent turn, a step outside the program, a
+/// declaration, a decorator or a type; or of `rollrook`, a call to RollRook on the machine of the
+/// run ([`RunaName::module`] says which).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 pub enum RunaName {
     /// `Do(text, on=…)`.
@@ -72,6 +75,16 @@ pub enum RunaName {
     ShResult,
     /// The type of a timer, what `After` and `Every` give.
     Timer,
+    /// `rollrook`'s `Notify(title, body="", level="info")`.
+    Notify,
+    /// `rollrook`'s `AskUser(question, choices=None) -> str`.
+    AskUser,
+    /// `rollrook`'s `ListEvents(days=1) -> list[dict[str, str]]`.
+    ListEvents,
+    /// `rollrook`'s `ListMail(query=None, limit=20, unread=False) -> list[dict[str, str]]`.
+    ListMail,
+    /// `rollrook`'s `ReadMail(id) -> dict[str, str]`.
+    ReadMail,
 }
 
 /// A name `typing` gives that Runa reads in annotations.
@@ -112,7 +125,8 @@ pub struct BuiltinName {
     /// The name.
     pub name: &'static str,
     /// Where it comes from: `implicit` for a value read without an import, `runa` for a name
-    /// imported from `runa`, `python` for a Python built-in, `typing` for a name from `typing`.
+    /// imported from `runa`, `rollrook` for one imported from `rollrook`, `python` for a Python
+    /// built-in, `typing` for a name from `typing`.
     pub origin: &'static str,
     /// The fields it is read by, as `agent.model`; empty for none.
     #[serde(rename = "fields")]
@@ -169,6 +183,19 @@ impl RunaName {
         ("Timer", RunaName::Timer),
     ];
 
+    /// Every name of `rollrook`, with its Python spelling.
+    pub const ROLLROOK_ALL: [(&'static str, RunaName); 5] = [
+        ("Notify", RunaName::Notify),
+        ("AskUser", RunaName::AskUser),
+        ("ListEvents", RunaName::ListEvents),
+        ("ListMail", RunaName::ListMail),
+        ("ReadMail", RunaName::ReadMail),
+    ];
+    /// The module `runa`.
+    pub const MODULE_RUNA: &'static str = "runa";
+    /// The module `rollrook`.
+    pub const MODULE_ROLLROOK: &'static str = "rollrook";
+
     /// The name of `runa` a word spells, if it spells one.
     pub fn from_name(name: &str) -> Option<RunaName> {
         Self::RUNA_ALL
@@ -177,12 +204,73 @@ impl RunaName {
             .map(|(_, runa_name)| *runa_name)
     }
 
+    /// The name of `rollrook` a word spells, if it spells one.
+    pub fn from_rollrook_name(name: &str) -> Option<RunaName> {
+        Self::ROLLROOK_ALL
+            .iter()
+            .find(|(spelling, _)| *spelling == name)
+            .map(|(_, runa_name)| *runa_name)
+    }
+
+    /// The name a word spells in a built-in module, `runa` or `rollrook`.
+    pub fn from_module_name(module: &str, name: &str) -> Option<RunaName> {
+        if module == Self::MODULE_ROLLROOK {
+            Self::from_rollrook_name(name)
+        } else {
+            Self::from_name(name)
+        }
+    }
+
     /// The name's Python spelling.
     pub fn as_str(self) -> &'static str {
         Self::RUNA_ALL
             .iter()
+            .chain(Self::ROLLROOK_ALL.iter())
             .find(|(_, runa_name)| *runa_name == self)
             .map_or("", |(spelling, _)| spelling)
+    }
+
+    /// The module the name is imported from: `runa` or `rollrook`.
+    pub fn module(self) -> &'static str {
+        if self.rollrook_call().is_some() {
+            Self::MODULE_ROLLROOK
+        } else {
+            Self::MODULE_RUNA
+        }
+    }
+
+    /// The function of `rollrook` the name calls, if it is one.
+    pub fn rollrook_call(self) -> Option<RollRookCall> {
+        match self {
+            RunaName::Notify => Some(RollRookCall::Notify),
+            RunaName::AskUser => Some(RollRookCall::AskUser),
+            RunaName::ListEvents => Some(RollRookCall::ListEvents),
+            RunaName::ListMail => Some(RollRookCall::ListMail),
+            RunaName::ReadMail => Some(RollRookCall::ReadMail),
+            _ => None,
+        }
+    }
+
+    /// The arguments a call of a function of `rollrook` gives each of its parameters, in the order
+    /// of [`RollRookCall::params`]: by position, then by keyword; `None` for a parameter left to
+    /// its default. Arguments past its parameters, and keywords it does not take, are left out.
+    pub fn bound_arguments<'e>(
+        call: RollRookCall,
+        list_args: &'e [Expr],
+        list_keywords: &'e [KeywordArg],
+    ) -> Vec<Option<&'e Expr>> {
+        call.params()
+            .iter()
+            .enumerate()
+            .map(|(position, (param, _))| {
+                list_args.get(position).or_else(|| {
+                    list_keywords
+                        .iter()
+                        .find(|keyword| keyword.name.name == *param)
+                        .map(|keyword| &keyword.value)
+                })
+            })
+            .collect()
     }
 
     /// Whether a call of it is one turn of this agent: `Do` and the asks.
@@ -204,12 +292,13 @@ impl RunaName {
         self.is_turn() && self != RunaName::Do
     }
 
-    /// Whether a call of it is work outside the program, with no turn: `Sh` and the window queries.
+    /// Whether a call of it is work outside the program, with no turn: `Sh`, the window queries
+    /// and the calls to RollRook.
     pub fn is_outside(self) -> bool {
         matches!(
             self,
             RunaName::Sh | RunaName::GetWindows | RunaName::GetWindow | RunaName::StageWindows
-        )
+        ) || self.rollrook_call().is_some()
     }
 
     /// Whether a call of it may stand only as a statement: it gives `None` and acts.
@@ -225,6 +314,7 @@ impl RunaName {
                 | RunaName::Rule
                 | RunaName::Start
                 | RunaName::Defer
+                | RunaName::Notify
         )
     }
 
@@ -289,9 +379,9 @@ impl ImplicitName {
 }
 
 impl BuiltinName {
-    /// Every name a program reads without declaring it, or imports from `runa` or `typing`, in the
-    /// order the outline lists them.
-    pub const BUILTIN_NAMES: [BuiltinName; 73] = [
+    /// Every name a program reads without declaring it, or imports from `runa`, `rollrook` or
+    /// `typing`, in the order the outline lists them.
+    pub const BUILTIN_NAMES: [BuiltinName; 78] = [
         Self::implicit(
             "prompt",
             &[],
@@ -478,6 +568,31 @@ impl BuiltinName {
             "",
             "A timer After or Every set, which Cancel stops.",
         ),
+        Self::rollrook(
+            "Notify",
+            "Notify(title, body=\"\", level=\"info\") -> None",
+            "Post a notification in RollRook; level is info, warning or error.",
+        ),
+        Self::rollrook(
+            "AskUser",
+            "AskUser(question, choices=None) -> str",
+            "Ask the user in RollRook and wait for the answer, one of choices when given.",
+        ),
+        Self::rollrook(
+            "ListEvents",
+            "ListEvents(days=1) -> list[dict[str, str]]",
+            "The calendars' events from the start of today for days days: id, title, start, end, location, calendar, notes.",
+        ),
+        Self::rollrook(
+            "ListMail",
+            "ListMail(query=None, limit=20, unread=False) -> list[dict[str, str]]",
+            "The mail, newest first: id, account, from, subject, date, snippet.",
+        ),
+        Self::rollrook(
+            "ReadMail",
+            "ReadMail(id) -> dict[str, str]",
+            "One message whole: id, account, from, to, cc, subject, date, body.",
+        ),
         Self::python("range", "range(stop) / range(start, stop, step=1)"),
         Self::python("len", "len(x) -> int"),
         Self::python("str", "str(x) -> str"),
@@ -546,6 +661,17 @@ impl BuiltinName {
             is_shadowable: false,
             signature,
             summary,
+        }
+    }
+
+    const fn rollrook(
+        name: &'static str,
+        signature: &'static str,
+        summary: &'static str,
+    ) -> BuiltinName {
+        BuiltinName {
+            origin: "rollrook",
+            ..Self::runa(name, signature, summary)
         }
     }
 

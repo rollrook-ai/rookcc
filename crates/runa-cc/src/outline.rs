@@ -6,7 +6,7 @@ use crate::checker::Checker;
 use crate::modules::{Bound, ModuleId};
 use crate::names::RunaName;
 use crate::symbols::{Meaning, Symbols};
-use runa_bin::{Constant, FunctionId, Span};
+use runa_bin::{Constant, FunctionId, RollRookCall, Span};
 use serde::Serialize;
 
 /// A program as a UI draws it, `docs/outline.md` describes each field: its docstring, rules,
@@ -157,6 +157,19 @@ pub enum OutlineValue {
         app: Option<Box<OutlineValue>>,
         /// The title looked for.
         title: Option<Box<OutlineValue>>,
+        /// The call as written.
+        span: Span,
+    },
+    /// A function of `rollrook` called: `Notify`, `AskUser`, `ListEvents`, `ListMail`, `ReadMail`.
+    #[serde(rename = "rollrook")]
+    RollRook {
+        /// The function, as runa-bin names it: `notify`, `ask_user`, `list_events`, `list_mail`
+        /// or `read_mail`.
+        call: RollRookCall,
+        /// The arguments given, each by its parameter's name, in the order of the parameters;
+        /// those left to their defaults are left out.
+        #[serde(rename = "args")]
+        list_args: Vec<OutlineKeyword>,
         /// The call as written.
         span: Span,
     },
@@ -1470,6 +1483,27 @@ impl<'p, 't> OutlineBuilder<'p, 't> {
                             title: keyword("title"),
                             span: expr.span,
                         };
+                    }
+                    Some(Meaning::Runa(runa_name)) if runa_name.rollrook_call().is_some() => {
+                        if let Some(call) = runa_name.rollrook_call() {
+                            let list_bound =
+                                RunaName::bound_arguments(call, list_args, list_keywords);
+                            return OutlineValue::RollRook {
+                                call,
+                                list_args: call
+                                    .params()
+                                    .into_iter()
+                                    .zip(list_bound)
+                                    .filter_map(|((name, _), bound)| {
+                                        bound.map(|arg| OutlineKeyword {
+                                            name: name.to_string(),
+                                            value: self.value(arg, from),
+                                        })
+                                    })
+                                    .collect(),
+                                span: expr.span,
+                            };
+                        }
                     }
                     Some(Meaning::Runa(RunaName::Async)) => {
                         return OutlineValue::Async {

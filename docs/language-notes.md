@@ -17,7 +17,7 @@ What runa-cc decides where [python-syntax.md](python-syntax.md), the language's 
 ## Input
 
 - **The input is Runa modules**: a cookbook, a directory of `.runa` files with a `cookbook.toml`, or a lone `.runa` file ([modules.md](modules.md)). A file is at most 100,000 characters.
-- **No module is named `runa` or `typing`**: an import of either name means Runa's own and Python's typing, never a file of the cookbook, and a file so named cannot be imported (RL0905).
+- **No module is named `runa`, `rollrook` or `typing`**: an import of any of these names means Runa's own, RollRook's and Python's typing, never a file of the cookbook, and a file so named cannot be imported (RL0905).
 - **As before Python 3.12, an f-string field cannot hold the quote that encloses the f-string**, nor a backslash: PEP 701's nesting is not read. Use the other quote inside.
 - **An unknown escape is refused** (RL0004), where Python 3.12 only warns of it: `Sh("grep '\d'")` is written `Sh(r"grep '\d'")` or with `\\`.
 - A tab in the indentation is refused (RL0002) and counts as eight columns.

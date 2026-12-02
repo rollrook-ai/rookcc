@@ -1,0 +1,17 @@
+from runa import Start
+from rollrook import AskUser, ListMail, Notify, ReadMail, Sh
+
+ASKED = AskUser("at compile time?")
+
+
+def main() -> None:
+    Notify("Done", level="loud")
+    Notify()
+    ListMail(limit="ten", sort=True)
+    print(f"{AskUser('Which?')}")
+    found = [ReadMail(id) for id in ["1", "2"]]
+    count: int = AskUser("How many?", choices=["one", "two"])
+    events = ListEvents()
+
+
+Start(main)
