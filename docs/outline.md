@@ -22,7 +22,7 @@ Version 3, the outline of one program, comes from `runa-cc outline -` (source on
 
 `file`, `ok`, the counts and `diagnostics` are those of the check report ([diagnostics.md](diagnostics.md)). A report the compiler could not make has `"ok": false` and `"internal_error"` instead of `program`.
 
-`builtins` lists every name a program reads without defining it: the implicit values `prompt`, `error`, `agent` and `subject` (`origin` `implicit`), the names of `runa` (`runa`), Python's built-ins Runa has (`python`) and the names of `typing` Runa reads (`typing`). Each has the `fields` it is read by (`agent`'s `model` and `harness`), whether only a handler reads it (`handler_only`, `subject`), whether a global, variable or parameter may take its name and hide it (`shadowable`, only `prompt`, with warning RL0906), its `signature` for a function, and a `summary`. An editor completes these and shows the signature and summary on hover. A name of `runa` or `typing` is read only where the module imports it.
+`builtins` lists every name a program reads without defining it: the implicit values `prompt`, `error`, `agent` and `subject` (`origin` `implicit`), the names of `runa` (`runa`), the names of `rollrook` (`rollrook`), Python's built-ins Runa has (`python`) and the names of `typing` Runa reads (`typing`). Each has the `fields` it is read by (`agent`'s `model` and `harness`), whether only a handler reads it (`handler_only`, `subject`), whether a global, variable or parameter may take its name and hide it (`shadowable`, only `prompt`, with warning RL0906), its `signature` for a function, and a `summary`. An editor completes these and shows the signature and summary on hover. A name of `runa`, `rollrook` or `typing` is read only where the module imports it.
 
 ## Spans
 
@@ -49,6 +49,7 @@ A value is tagged by `kind`:
 | `ask` | `form` (`yes`, `text`, `list`, `choice`, `window`, `windows`), `question` (a value), `options`, `among`, `on` (values or `null`), `span`: an agent turn that asks |
 | `sh` | `command`, `span` |
 | `windows` | `query` (`app`, `window`, `stage`), `app`, `title`, `span` |
+| `rollrook` | `call` (`notify`, `ask_user`, `list_events`, `list_mail`, `read_mail`), `args` (`[{name, value}]`, each argument given, by its parameter's name, in the order of the parameters; those left to their defaults are left out), `span`: a call to RollRook |
 | `call` | `call`, `span`: a task called for its value |
 | `async` | `call`, `span`: `Async(task, …)`, the job |
 | `expr` | `source`, `refs`, `span`: any other expression, as written, with the names it reads |

@@ -83,7 +83,7 @@ The draft numbered three of its new codes before the skill codes of runa-bin 4 t
 | `RL0124` | error | A `Start` in a module other than the entry, or not at the top level. |
 | `RL0125` | error | A relative import above the cookbook's root. |
 | `RL0126` | error | An import naming no module of the cookbook or of its dependencies, a package, or a Python library. |
-| `RL0127` | error | A `from` import naming what its module, package, `runa` or `typing` does not have. |
+| `RL0127` | error | A `from` import naming what its module, package, `runa`, `rollrook` or `typing` does not have; a name of the other one of `runa` and `rollrook` is named in the note (`Sh is runa's: from runa import Sh`). |
 | `RL0128` | retired | Was a task or a global read through names no import binds as a module; such a name is now one nothing defines (RL0110). No longer reported, and not reused. |
 | `RL0129` | error | A value in `cookbook.toml` of the wrong kind or form, or no `cookbook.name`. |
 | `RL0130` | error | A cookbook whose entry module is not one of its files. |
