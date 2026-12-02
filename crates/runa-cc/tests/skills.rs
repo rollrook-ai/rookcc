@@ -174,7 +174,7 @@ fn a_modules_declared_skills_reach_its_outline_and_its_runa_bin() {
     );
     assert_eq!(outline["name"], "frontend-design");
     let runa_bin = Lowerer::new(&symbols).lower();
-    assert_eq!(runa_bin.version, RunaBin::RUNA_BIN_VERSION);
+    assert_eq!(runa_bin.version, RunaBin::RUNA_BIN_VERSION_BASE);
     assert_eq!(
         runa_bin.skill_of(0, "design"),
         Some(&SkillLink {
@@ -236,7 +236,7 @@ fn a_skill_is_a_globals_whole_value_with_a_plain_path() {
 #[test]
 fn a_program_without_skills_records_none() {
     let runa_bin = Compiler::build_cookbook(&cookbook()).runa_bin.unwrap();
-    assert_eq!(runa_bin.version, RunaBin::RUNA_BIN_VERSION);
+    assert_eq!(runa_bin.version, RunaBin::RUNA_BIN_VERSION_BASE);
     assert!(!runa_bin.to_json().unwrap().contains("\"skills\""));
     assert!(!runa_bin.references_skills());
 }

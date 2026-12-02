@@ -194,6 +194,33 @@ pub enum Op {
         /// The jobs, each a value that is a `Job`; `null` for every job the frame started.
         jobs: Option<Vec<Expr>>,
     },
+    /// Yield until a number of seconds have passed, with no turn of the agent's.
+    Sleep {
+        /// The seconds, an `int` or `float` of 0 or more.
+        seconds: Expr,
+    },
+    /// Set a timer that runs a task in the run's own agent, between its turns: once, `seconds`
+    /// from now, or, when `every`, every `seconds`, the first time `seconds` from now. Goes on at
+    /// once.
+    Timer {
+        /// The task run.
+        function: FunctionId,
+        /// The arguments, one per parameter of the task, in order, evaluated now.
+        #[serde(rename = "args")]
+        list_args: Vec<Expr>,
+        /// The seconds, an `int` or `float`: of 0 or more for a timer that runs once, of at least
+        /// [`Op::TIMER_EVERY_MIN_SECONDS`] for one that repeats.
+        seconds: Expr,
+        /// Whether it runs every `seconds` until cancelled, rather than once.
+        every: bool,
+        /// Where the `Timer` is kept, when the program names it.
+        dest: Option<Slot>,
+    },
+    /// Cancel a timer: it runs no more. A timer that has run out or was cancelled is left as it is.
+    Cancel {
+        /// The timer, a value that is a `Timer`.
+        timer: Expr,
+    },
     /// End the frame as running out would, with a result.
     Return {
         /// The result; `null` for `None`.
@@ -272,6 +299,10 @@ pub enum AgentField {
 }
 
 impl Op {
+    /// The shortest interval a repeating timer takes, in seconds; the compiler refuses a constant
+    /// below it, and the runtime raises `ValueError` for a value below it.
+    pub const TIMER_EVERY_MIN_SECONDS: f64 = 1.0;
+
     /// The instructions this one may go on at, besides the next one.
     ///
     /// # Returns
@@ -314,9 +345,20 @@ impl Op {
         )
     }
 
-    /// Whether the run yields to the agent at this instruction: a step, a question or a wait.
+    /// Whether the run yields at this instruction: a step, a question, a wait or a sleep.
     pub fn is_yield_point(&self) -> bool {
-        matches!(self, Op::Do { .. } | Op::Ask { .. } | Op::Wait { .. })
+        matches!(
+            self,
+            Op::Do { .. } | Op::Ask { .. } | Op::Wait { .. } | Op::Sleep { .. }
+        )
+    }
+
+    /// Whether the instruction is one runa-bin 6 added, which a version 5 reader does not know.
+    pub fn is_timer(&self) -> bool {
+        matches!(
+            self,
+            Op::Sleep { .. } | Op::Timer { .. } | Op::Cancel { .. }
+        )
     }
 
     /// The expressions this instruction evaluates, in the order it evaluates them.
@@ -342,6 +384,11 @@ impl Op {
             Op::Print { list_values, sep } => list_values.iter().chain(sep.iter()).collect(),
             Op::IterStart { iterable, .. } => vec![iterable],
             Op::Call { list_args, .. } | Op::Spawn { list_args, .. } => list_args.iter().collect(),
+            Op::Sleep { seconds } => vec![seconds],
+            Op::Timer {
+                list_args, seconds, ..
+            } => list_args.iter().chain(std::iter::once(seconds)).collect(),
+            Op::Cancel { timer } => vec![timer],
             Op::Wait { jobs } => jobs.iter().flatten().collect(),
             Op::Return { value } => value.iter().collect(),
             Op::Warn { text } => vec![text],
@@ -382,7 +429,7 @@ impl Op {
             | Op::IterStart { dest, .. } => list_slots.push(*dest),
             Op::IterNext { iter, .. } => list_slots.push(*iter),
             Op::RoundStart { counter } | Op::Round { counter, .. } => list_slots.push(*counter),
-            Op::Call { dest, .. } | Op::Spawn { dest, .. } => {
+            Op::Call { dest, .. } | Op::Spawn { dest, .. } | Op::Timer { dest, .. } => {
                 list_slots.extend(dest.iter().copied());
             }
             Op::Defer { capture, .. } => list_slots.extend(capture.iter().copied()),

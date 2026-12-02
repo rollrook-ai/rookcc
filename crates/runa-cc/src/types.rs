@@ -36,6 +36,8 @@ pub enum Ty {
     ShResult,
     /// `Job[R]`.
     Job(Box<Ty>),
+    /// `Timer`.
+    Timer,
     /// `Window`.
     Window,
     /// `Skill`.
@@ -253,6 +255,7 @@ impl Ty {
             Ty::Range => "range".to_string(),
             Ty::ShResult => "ShResult".to_string(),
             Ty::Job(result) => format!("Job[{}]", result.display()),
+            Ty::Timer => "Timer".to_string(),
             Ty::Window => "Window".to_string(),
             Ty::Skill => "Skill".to_string(),
             Ty::Failure(kind) => kind.as_str().to_string(),
@@ -292,6 +295,7 @@ impl Ty {
             Ty::Job(result) => TypeSpec::Job {
                 result: Box::new(result.to_spec()),
             },
+            Ty::Timer => TypeSpec::Timer,
             Ty::Window => TypeSpec::Window,
             Ty::Skill => TypeSpec::Skill,
             Ty::Failure(kind) => TypeSpec::Failure { failure: *kind },
@@ -330,6 +334,7 @@ impl Ty {
             Constant::Skill { .. } => Ty::Skill,
             Constant::ShResult { .. } => Ty::ShResult,
             Constant::Job { .. } => Ty::Job(Box::new(Ty::Any)),
+            Constant::Timer { .. } => Ty::Timer,
             Constant::Window { .. } => Ty::Window,
             Constant::Failure { failure, .. } => Ty::Failure(*failure),
         }

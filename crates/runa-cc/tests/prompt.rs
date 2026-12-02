@@ -61,10 +61,10 @@ fn prompt_is_read_in_any_text_and_as_a_value() {
 #[test]
 fn every_program_is_version_5() {
     let reading = build("def main():\n    Do(f\"Do {prompt}.\")\n\nStart(main)\n");
-    assert_eq!(reading.version, RunaBin::RUNA_BIN_VERSION);
+    assert_eq!(reading.version, RunaBin::RUNA_BIN_VERSION_BASE);
     assert_eq!(reading.version, 5);
     let plain = build("def main():\n    Do(\"Do it.\")\n\nStart(main)\n");
-    assert_eq!(plain.version, RunaBin::RUNA_BIN_VERSION);
+    assert_eq!(plain.version, RunaBin::RUNA_BIN_VERSION_BASE);
     assert!(!plain.reads_prompt());
     let read_back = RunaBin::from_json(&reading.to_json().unwrap()).unwrap();
     assert_eq!(read_back, reading);

@@ -72,6 +72,11 @@ pub enum Value {
         /// The job's id.
         id: String,
     },
+    /// A timer, by its id.
+    Timer {
+        /// The timer's id.
+        id: String,
+    },
     /// A window.
     Window {
         /// The window host's id for it.
@@ -163,6 +168,7 @@ impl Value {
             Value::Range { .. } => "range",
             Value::ShResult { .. } => "ShResult",
             Value::Job { .. } => "Job",
+            Value::Timer { .. } => "Timer",
             Value::Window { .. } => "Window",
             Value::Skill { .. } => "Skill",
             Value::Failure { failure } => failure.kind.as_str(),

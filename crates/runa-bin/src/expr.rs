@@ -547,6 +547,11 @@ pub enum Constant {
         /// The job's id.
         id: String,
     },
+    /// A timer `After` or `Every` set, by the run's id for it.
+    Timer {
+        /// The timer's id.
+        id: String,
+    },
     /// A window, as the window host selected it.
     Window {
         /// The window host's id for it.
@@ -633,6 +638,8 @@ pub enum TypeSpec {
     Window,
     /// `Skill`.
     Skill,
+    /// `Timer`.
+    Timer,
     /// `Failure`, or one of its kinds.
     Failure {
         /// The kind; `Failure` for every failure.

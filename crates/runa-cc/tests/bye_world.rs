@@ -36,7 +36,7 @@ fn every_module_compiles_without_a_diagnostic() {
 #[test]
 fn the_runa_bin_reads_back_and_holds_together() {
     let runa_bin = runa_bin();
-    assert_eq!(runa_bin.version, RunaBin::RUNA_BIN_VERSION);
+    assert_eq!(runa_bin.version, RunaBin::RUNA_BIN_VERSION_BASE);
     let text = runa_bin.to_json().unwrap();
     let read = RunaBin::from_json(&text).unwrap();
     assert_eq!(read, runa_bin);

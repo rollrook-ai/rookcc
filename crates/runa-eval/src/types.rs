@@ -27,6 +27,7 @@ impl<H: Host + ?Sized> Evaluator<'_, H> {
             TypeSpec::Range => matches!(value, Value::Range { .. }),
             TypeSpec::ShResult => matches!(value, Value::ShResult { .. }),
             TypeSpec::Job { .. } => matches!(value, Value::Job { .. }),
+            TypeSpec::Timer => matches!(value, Value::Timer { .. }),
             TypeSpec::Window => matches!(value, Value::Window { .. }),
             TypeSpec::Skill => matches!(value, Value::Skill { .. }),
             TypeSpec::Failure { failure } => {
@@ -147,6 +148,7 @@ impl<H: Host + ?Sized> Evaluator<'_, H> {
             TypeSpec::Range
             | TypeSpec::ShResult
             | TypeSpec::Job { .. }
+            | TypeSpec::Timer
             | TypeSpec::Window
             | TypeSpec::Skill
             | TypeSpec::Failure { .. } => Err(Failure::value_error(

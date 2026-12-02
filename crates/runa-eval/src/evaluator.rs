@@ -297,6 +297,7 @@ impl<'a, H: Host + ?Sized> Evaluator<'a, H> {
             Value::Range { start, stop, step } => Value::range_len(*start, *stop, *step) > 0,
             Value::ShResult { ok, .. } => *ok,
             Value::Job { .. }
+            | Value::Timer { .. }
             | Value::Window { .. }
             | Value::Skill { .. }
             | Value::Failure { .. }
@@ -844,7 +845,8 @@ impl<'a, H: Host + ?Sized> Evaluator<'a, H> {
                 self.sequences_equal(&list_a, &list_b)?
             }
             (Value::Window { id: a, .. }, Value::Window { id: b, .. })
-            | (Value::Job { id: a }, Value::Job { id: b }) => a == b,
+            | (Value::Job { id: a }, Value::Job { id: b })
+            | (Value::Timer { id: a }, Value::Timer { id: b }) => a == b,
             (Value::Skill { path: a, .. }, Value::Skill { path: b, .. }) => a == b,
             (
                 Value::ShResult {
@@ -1210,7 +1212,11 @@ impl<'a, H: Host + ?Sized> Evaluator<'a, H> {
             Value::Int { value } => parsed.apply_int(*value),
             Value::Float { value } => parsed.apply_float(*value),
             Value::Str { value } => parsed.apply_str(value),
-            Value::None | Value::Window { .. } | Value::Skill { .. } | Value::Job { .. } => {
+            Value::None
+            | Value::Window { .. }
+            | Value::Skill { .. }
+            | Value::Job { .. }
+            | Value::Timer { .. } => {
                 let text = self.show(value)?;
                 parsed.apply_str(&text)
             }
@@ -1332,6 +1338,7 @@ impl<'a, H: Host + ?Sized> Evaluator<'a, H> {
                 Self::repr_str(out)
             ),
             Value::Job { id } => format!("Job({})", Self::repr_str(id)),
+            Value::Timer { id } => format!("Timer({})", Self::repr_str(id)),
             Value::Window { app, title, .. } => format!(
                 "Window(app={}, title={})",
                 Self::repr_str(app),
@@ -1457,6 +1464,7 @@ impl<'a, H: Host + ?Sized> Evaluator<'a, H> {
                 code: *code,
             },
             Value::Job { id } => Constant::Job { id: id.clone() },
+            Value::Timer { id } => Constant::Timer { id: id.clone() },
             Value::Window { id, app, title } => Constant::Window {
                 id: id.clone(),
                 app: app.clone(),
@@ -1548,6 +1556,7 @@ impl<'a, H: Host + ?Sized> Evaluator<'a, H> {
                 code: *code,
             },
             Constant::Job { id } => Value::Job { id: id.clone() },
+            Constant::Timer { id } => Value::Timer { id: id.clone() },
             Constant::Window { id, app, title } => Value::Window {
                 id: id.clone(),
                 app: app.clone(),

@@ -11,10 +11,14 @@ pub enum RunaBinError {
         found: String,
     },
     /// The JSON is a runa-bin of a version this crate does not read.
-    #[error("runa-bin version {found} is not read here; this reads versions 1 to {supported}")]
+    #[error(
+        "runa-bin version {found} is not read here; this reads versions {oldest} to {supported}"
+    )]
     Version {
         /// The version it carries.
         found: u64,
+        /// The oldest version this crate reads.
+        oldest: u32,
         /// The newest version this crate reads.
         supported: u32,
     },

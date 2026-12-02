@@ -296,7 +296,7 @@ impl<'s, 'u> Lowerer<'s, 'u> {
                 }
             })
             .collect();
-        RunaBin {
+        let mut runa_bin = RunaBin {
             format: RunaBin::RUNA_BIN_FORMAT.to_string(),
             version: RunaBin::RUNA_BIN_VERSION,
             compiler: format!("runa-cc {}", env!("CARGO_PKG_VERSION")),
@@ -309,7 +309,9 @@ impl<'s, 'u> Lowerer<'s, 'u> {
             source_map: SourceMap {
                 list_functions: list_function_maps,
             },
-        }
+        };
+        runa_bin.version = runa_bin.version_needed();
+        runa_bin
     }
 
     fn module_name(&self, module: ModuleId) -> String {
