@@ -623,6 +623,51 @@
       "summary": "What Sh gives, with .ok, .out and .code; true when ok."
     },
     {
+      "name": "Notify",
+      "origin": "rollrook",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "Notify(title, body=\"\", level=\"info\") -> None",
+      "summary": "Post a notification in RollRook; level is info, warning or error."
+    },
+    {
+      "name": "AskUser",
+      "origin": "rollrook",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "AskUser(question, choices=None) -> str",
+      "summary": "Ask the user in RollRook and wait for the answer, one of choices when given."
+    },
+    {
+      "name": "ListEvents",
+      "origin": "rollrook",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "ListEvents(days=1) -> list[dict[str, str]]",
+      "summary": "The calendars' events from the start of today for days days: id, title, start, end, location, calendar, notes."
+    },
+    {
+      "name": "ListMail",
+      "origin": "rollrook",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "ListMail(query=None, limit=20, unread=False) -> list[dict[str, str]]",
+      "summary": "The mail, newest first: id, account, from, subject, date, snippet."
+    },
+    {
+      "name": "ReadMail",
+      "origin": "rollrook",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "ReadMail(id) -> dict[str, str]",
+      "summary": "One message whole: id, account, from, to, cc, subject, date, body."
+    },
+    {
       "name": "range",
       "origin": "python",
       "fields": [],

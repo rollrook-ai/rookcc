@@ -8,7 +8,7 @@ use crate::names::{ImplicitName, RunaName, TypingName};
 use crate::parser::Parser;
 use crate::symbols::{Meaning, Symbols};
 use crate::types::{Lit, Ty};
-use runa_bin::{Builtin, Constant, FailureKind, FunctionId, Span};
+use runa_bin::{Builtin, Constant, FailureKind, FunctionId, RollRookCall, Span};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Checks that the tasks, handlers, rules and `Start` of one module hold together: names, types,
@@ -2801,7 +2801,10 @@ impl<'s, 'u> Checker<'s, 'u> {
     }
 
     fn unknown_name(&mut self, name: &str, span: Span, context: &FunctionContext) {
-        if RunaName::from_name(name).is_some() {
+        if let Some(runa_name) =
+            RunaName::from_name(name).or_else(|| RunaName::from_rollrook_name(name))
+        {
+            let module_name = runa_name.module();
             self.report(
                 Diagnostic::new(
                     Code::UnknownName,
@@ -2809,7 +2812,7 @@ impl<'s, 'u> Checker<'s, 'u> {
                     format!("{name} is not imported here"),
                 )
                 .with_note(format!(
-                    "add it to from runa import …: from runa import {name}"
+                    "add it to from {module_name} import …: from {module_name} import {name}"
                 )),
             );
             return;
@@ -3294,7 +3297,8 @@ impl<'s, 'u> Checker<'s, 'u> {
         )
     }
 
-    /// What `value.attribute` names when `value` is a module binding, `runa` or `typing`.
+    /// What `value.attribute` names when `value` is a module binding, `runa`, `rollrook` or
+    /// `typing`.
     fn qualified_meaning(
         &self,
         value: &Expr,
@@ -3736,6 +3740,10 @@ impl<'s, 'u> Checker<'s, 'u> {
         flow: &mut Flow,
         pure: Pure,
     ) -> Ty {
+        if let Some(call) = runa_name.rollrook_call() {
+            self.refuse_step(expr.span, pure, "a call to RollRook", false);
+            return self.rollrook_call(call, expr, list_args, list_keywords, context, flow, pure);
+        }
         let what = if runa_name.is_turn() {
             "an agent turn"
         } else if runa_name.is_outside() {
@@ -3751,6 +3759,11 @@ impl<'s, 'u> Checker<'s, 'u> {
             self.refuse_step(expr.span, pure, what, false);
         }
         let signature: (&[&str], &[&str]) = match runa_name {
+            RunaName::Notify
+            | RunaName::AskUser
+            | RunaName::ListEvents
+            | RunaName::ListMail
+            | RunaName::ReadMail => return Ty::Any,
             RunaName::Do | RunaName::Ask | RunaName::AskText | RunaName::AskList => {
                 (&["text"], &["on"])
             }
@@ -3871,6 +3884,131 @@ impl<'s, 'u> Checker<'s, 'u> {
             }
             RunaName::Sh => Ty::ShResult,
             _ => Ty::Any,
+        }
+    }
+
+    /// Check a call of a function of `rollrook`: its arguments, by position or keyword, against its
+    /// parameters. Returns what it gives.
+    #[allow(clippy::too_many_arguments)]
+    fn rollrook_call(
+        &mut self,
+        call: RollRookCall,
+        expr: &Expr,
+        list_args: &[Expr],
+        list_keywords: &[KeywordArg],
+        context: &mut FunctionContext,
+        flow: &mut Flow,
+        pure: Pure,
+    ) -> Ty {
+        let list_params = call.params();
+        let takes = list_params
+            .iter()
+            .map(|(param, _)| *param)
+            .collect::<Vec<_>>()
+            .join(", ");
+        let mut list_types: Vec<Option<Ty>> = vec![None; list_params.len()];
+        for (position, arg) in list_args.iter().enumerate() {
+            let ty = self.expr(arg, context, flow, pure);
+            match list_types.get_mut(position) {
+                Some(slot) => *slot = Some(ty),
+                None => self.report(
+                    Diagnostic::new(
+                        Code::ArityMismatch,
+                        arg.span,
+                        format!(
+                            "{} takes {} arguments at most",
+                            call.as_str(),
+                            list_params.len()
+                        ),
+                    )
+                    .with_note(format!("it takes {takes}")),
+                ),
+            }
+        }
+        for keyword in list_keywords {
+            let name = keyword.name.name.as_str();
+            let ty = self.expr(&keyword.value, context, flow, pure);
+            let Some(position) = list_params.iter().position(|(param, _)| *param == name) else {
+                self.report(
+                    Diagnostic::new(
+                        Code::ArityMismatch,
+                        keyword.name.span,
+                        format!("{} takes no {name}=", call.as_str()),
+                    )
+                    .with_note(format!("it takes {takes}")),
+                );
+                continue;
+            };
+            if list_types[position].is_some() {
+                self.report(Diagnostic::new(
+                    Code::ArityMismatch,
+                    keyword.name.span,
+                    format!("{name} is given twice"),
+                ));
+                continue;
+            }
+            list_types[position] = Some(ty);
+        }
+        for ((param, default), ty) in list_params.iter().zip(&list_types) {
+            if default.is_none() && ty.is_none() {
+                self.report(Diagnostic::new(
+                    Code::ArityMismatch,
+                    expr.span,
+                    format!("{} takes {param}", call.as_str()),
+                ));
+            }
+        }
+        let list_bound = RunaName::bound_arguments(call, list_args, list_keywords);
+        for (((param, _), ty), bound) in list_params.iter().zip(&list_types).zip(&list_bound) {
+            let (Some(ty), Some(arg)) = (ty, bound) else {
+                continue;
+            };
+            let expected = match *param {
+                "title" | "body" | "question" => {
+                    self.expect_text(arg, ty);
+                    continue;
+                }
+                "level" => {
+                    if let Some(level) = arg.as_str()
+                        && !RollRookCall::ROLLROOK_NOTIFY_LEVELS.contains(&level)
+                    {
+                        self.report(
+                            Diagnostic::new(
+                                Code::TypeMismatch,
+                                arg.span,
+                                format!("{level:?} is not a level of Notify"),
+                            )
+                            .with_note("level is \"info\", \"warning\" or \"error\""),
+                        );
+                        continue;
+                    }
+                    Ty::Str
+                }
+                "choices" => Ty::optional(Ty::union(vec![
+                    Ty::List(Box::new(Ty::Str)),
+                    Ty::TupleOf(Box::new(Ty::Str)),
+                ])),
+                "days" | "limit" => Ty::Int,
+                "query" => Ty::optional(Ty::Str),
+                "unread" => Ty::Bool,
+                "id" => Ty::union(vec![Ty::Str, Ty::Int]),
+                _ => Ty::Any,
+            };
+            if !ty.fits(&expected) {
+                self.mismatch(arg.span, ty, &expected, &format!("{param}="));
+            }
+        }
+        let record = || Ty::Dict(Box::new(Ty::Str), Box::new(Ty::Str));
+        match call {
+            RollRookCall::Notify => Ty::None,
+            RollRookCall::AskUser => match list_bound.get(1).copied().flatten() {
+                Some(choices) if !matches!(choices.kind, ExprKind::None) => {
+                    self.choice_type(Some(choices))
+                }
+                _ => Ty::Str,
+            },
+            RollRookCall::ListEvents | RollRookCall::ListMail => Ty::List(Box::new(record())),
+            RollRookCall::ReadMail => record(),
         }
     }
 

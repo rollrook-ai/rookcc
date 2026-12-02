@@ -1,0 +1,1014 @@
+{
+  "format": "runa-cc-outline",
+  "version": 3,
+  "file": "rollrook.runa",
+  "ok": true,
+  "error_count": 0,
+  "warning_count": 0,
+  "diagnostics": [],
+  "program": {
+    "doc": null,
+    "rules": [],
+    "globals": [],
+    "handlers": [],
+    "tasks": [
+      {
+        "name": "triage",
+        "path": [
+          "triage"
+        ],
+        "doc": null,
+        "params": [],
+        "returns": "None",
+        "return_type": "None",
+        "signature": "def triage() -> None",
+        "rules": [],
+        "tasks": [],
+        "locals": [
+          {
+            "name": "answer",
+            "type": "Literal[\"yes\", \"later\"]"
+          },
+          {
+            "name": "unread",
+            "type": "list[dict[str, str]]"
+          }
+        ],
+        "body": [
+          {
+            "kind": "assign",
+            "target": "unread",
+            "names": [
+              "unread"
+            ],
+            "annotation": null,
+            "op": null,
+            "value": {
+              "kind": "rollrook",
+              "call": "list_mail",
+              "args": [
+                {
+                  "name": "query",
+                  "value": {
+                    "kind": "text",
+                    "text": "invoice",
+                    "is_fstring": false,
+                    "refs": [],
+                    "span": {
+                      "start": {
+                        "line": 6,
+                        "column": 29,
+                        "offset": 122
+                      },
+                      "end": {
+                        "line": 6,
+                        "column": 38,
+                        "offset": 131
+                      }
+                    }
+                  }
+                },
+                {
+                  "name": "unread",
+                  "value": {
+                    "kind": "expr",
+                    "source": "True",
+                    "refs": [],
+                    "span": {
+                      "start": {
+                        "line": 6,
+                        "column": 47,
+                        "offset": 140
+                      },
+                      "end": {
+                        "line": 6,
+                        "column": 51,
+                        "offset": 144
+                      }
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "line": 6,
+                  "column": 14,
+                  "offset": 107
+                },
+                "end": {
+                  "line": 6,
+                  "column": 52,
+                  "offset": 145
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "line": 6,
+                "column": 5,
+                "offset": 98
+              },
+              "end": {
+                "line": 6,
+                "column": 52,
+                "offset": 145
+              }
+            }
+          },
+          {
+            "kind": "assign",
+            "target": "answer",
+            "names": [
+              "answer"
+            ],
+            "annotation": null,
+            "op": null,
+            "value": {
+              "kind": "rollrook",
+              "call": "ask_user",
+              "args": [
+                {
+                  "name": "question",
+                  "value": {
+                    "kind": "text",
+                    "text": "Pay {len(unread)} invoices?",
+                    "is_fstring": true,
+                    "refs": [
+                      {
+                        "name": "unread",
+                        "field": null,
+                        "span": {
+                          "start": {
+                            "line": 7,
+                            "column": 33,
+                            "offset": 178
+                          },
+                          "end": {
+                            "line": 7,
+                            "column": 39,
+                            "offset": 184
+                          }
+                        }
+                      }
+                    ],
+                    "span": {
+                      "start": {
+                        "line": 7,
+                        "column": 22,
+                        "offset": 167
+                      },
+                      "end": {
+                        "line": 7,
+                        "column": 52,
+                        "offset": 197
+                      }
+                    }
+                  }
+                },
+                {
+                  "name": "choices",
+                  "value": {
+                    "kind": "expr",
+                    "source": "[\"yes\", \"later\"]",
+                    "refs": [],
+                    "span": {
+                      "start": {
+                        "line": 7,
+                        "column": 62,
+                        "offset": 207
+                      },
+                      "end": {
+                        "line": 7,
+                        "column": 78,
+                        "offset": 223
+                      }
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "line": 7,
+                  "column": 14,
+                  "offset": 159
+                },
+                "end": {
+                  "line": 7,
+                  "column": 79,
+                  "offset": 224
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "line": 7,
+                "column": 5,
+                "offset": 150
+              },
+              "end": {
+                "line": 7,
+                "column": 79,
+                "offset": 224
+              }
+            }
+          },
+          {
+            "kind": "expr",
+            "value": {
+              "kind": "rollrook",
+              "call": "notify",
+              "args": [
+                {
+                  "name": "title",
+                  "value": {
+                    "kind": "text",
+                    "text": "Triage done",
+                    "is_fstring": false,
+                    "refs": [],
+                    "span": {
+                      "start": {
+                        "line": 8,
+                        "column": 12,
+                        "offset": 236
+                      },
+                      "end": {
+                        "line": 8,
+                        "column": 25,
+                        "offset": 249
+                      }
+                    }
+                  }
+                },
+                {
+                  "name": "body",
+                  "value": {
+                    "kind": "expr",
+                    "source": "answer",
+                    "refs": [
+                      {
+                        "name": "answer",
+                        "field": null,
+                        "span": {
+                          "start": {
+                            "line": 8,
+                            "column": 27,
+                            "offset": 251
+                          },
+                          "end": {
+                            "line": 8,
+                            "column": 33,
+                            "offset": 257
+                          }
+                        }
+                      }
+                    ],
+                    "span": {
+                      "start": {
+                        "line": 8,
+                        "column": 27,
+                        "offset": 251
+                      },
+                      "end": {
+                        "line": 8,
+                        "column": 33,
+                        "offset": 257
+                      }
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "line": 8,
+                  "column": 5,
+                  "offset": 229
+                },
+                "end": {
+                  "line": 8,
+                  "column": 34,
+                  "offset": 258
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "line": 8,
+                "column": 5,
+                "offset": 229
+              },
+              "end": {
+                "line": 8,
+                "column": 34,
+                "offset": 258
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "line": 5,
+            "column": 1,
+            "offset": 72
+          },
+          "end": {
+            "line": 5,
+            "column": 22,
+            "offset": 93
+          }
+        },
+        "full_span": {
+          "start": {
+            "line": 5,
+            "column": 1,
+            "offset": 72
+          },
+          "end": {
+            "line": 8,
+            "column": 34,
+            "offset": 258
+          }
+        }
+      }
+    ],
+    "start": {
+      "task": "triage",
+      "target": [
+        "triage"
+      ],
+      "span": {
+        "start": {
+          "line": 11,
+          "column": 1,
+          "offset": 261
+        },
+        "end": {
+          "line": 11,
+          "column": 14,
+          "offset": 274
+        }
+      }
+    }
+  },
+  "builtins": [
+    {
+      "name": "prompt",
+      "origin": "implicit",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": true,
+      "signature": "",
+      "summary": "The words the run was started with: the user's first prompt, the spawn's, or the one given at launch; empty when there were none."
+    },
+    {
+      "name": "error",
+      "origin": "implicit",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "",
+      "summary": "In a block defer, why its task is ending: a str, empty when it ran out or returned."
+    },
+    {
+      "name": "agent",
+      "origin": "implicit",
+      "fields": [
+        "model",
+        "harness"
+      ],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "",
+      "summary": "The agent the program runs in: agent.model and agent.harness."
+    },
+    {
+      "name": "subject",
+      "origin": "implicit",
+      "fields": [],
+      "handler_only": true,
+      "shadowable": false,
+      "signature": "",
+      "summary": "In a handler, what set it off: the path edited, the command run, or the prompt."
+    },
+    {
+      "name": "Do",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "Do(text, on=None) -> None",
+      "summary": "One turn of the agent: hand it a step."
+    },
+    {
+      "name": "Ask",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "Ask(question, on=None) -> bool",
+      "summary": "One turn of the agent: a yes or no question; the reason stays in the trace."
+    },
+    {
+      "name": "AskText",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "AskText(question, on=None) -> str",
+      "summary": "One turn of the agent: a question answered in text."
+    },
+    {
+      "name": "AskList",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "AskList(question, on=None) -> list[str]",
+      "summary": "One turn of the agent: a question answered with a list."
+    },
+    {
+      "name": "AskChoice",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "AskChoice(question, options, on=None) -> Literal[...]",
+      "summary": "One turn of the agent: a question answered with one of the options, asked again otherwise."
+    },
+    {
+      "name": "AskWindow",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "AskWindow(question, among=None, on=None) -> Window | None",
+      "summary": "One turn of the agent: pick a window, None when none fits."
+    },
+    {
+      "name": "AskWindows",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "AskWindows(question, among=None, on=None) -> list[Window]",
+      "summary": "One turn of the agent: pick windows."
+    },
+    {
+      "name": "Async",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "Async(task, *args, **kwargs) -> Job[R]",
+      "summary": "Start a task in a subagent, beside this one."
+    },
+    {
+      "name": "Wait",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "Wait(*jobs) -> None",
+      "summary": "Yield until the jobs end; with none, every job this task started."
+    },
+    {
+      "name": "Sh",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "Sh(command) -> ShResult",
+      "summary": "Run a command in the project, without the agent, for ten minutes at most."
+    },
+    {
+      "name": "GetWindows",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "GetWindows(app) -> list[Window]",
+      "summary": "The app's windows, front to back."
+    },
+    {
+      "name": "GetWindow",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "GetWindow(app, title=None) -> Window | None",
+      "summary": "The app's frontmost window whose title contains title."
+    },
+    {
+      "name": "StageWindows",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "StageWindows() -> list[Window]",
+      "summary": "The windows RollRook's stage manages, in stage order."
+    },
+    {
+      "name": "Warn",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "Warn(text) -> None",
+      "summary": "Note a warning shown to the user; the run carries on."
+    },
+    {
+      "name": "Fail",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "Fail(text) -> NoReturn",
+      "summary": "Raise Failure(text)."
+    },
+    {
+      "name": "Failure",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "Failure(message)",
+      "summary": "The base of every failure; caught by except Failure."
+    },
+    {
+      "name": "Rule",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "Rule(text) -> None",
+      "summary": "A rule the agent keeps: session-wide at the top level, while the task runs in a task."
+    },
+    {
+      "name": "Skill",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "Skill(path) -> Skill",
+      "summary": "A skill of the cookbook, by its folder relative to this file; a global's value only."
+    },
+    {
+      "name": "Start",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "Start(task) -> None",
+      "summary": "The entry's task the run starts with."
+    },
+    {
+      "name": "Defer",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "Defer(callable, *args) / @Defer",
+      "summary": "Keep a call, or a block, to run as the task ends, the last kept first."
+    },
+    {
+      "name": "MaxRounds",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "MaxRounds(n)",
+      "summary": "The most rounds a while loop runs, as the first operand of its condition's and."
+    },
+    {
+      "name": "OnStart",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "@OnStart(when=None)",
+      "summary": "A handler run as the program is loaded."
+    },
+    {
+      "name": "OnEdit",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "@OnEdit(glob, when=None)",
+      "summary": "A handler run when the agent edits a file matching the glob."
+    },
+    {
+      "name": "OnCommand",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "@OnCommand(glob, when=None)",
+      "summary": "A handler run when the agent runs a command matching the glob."
+    },
+    {
+      "name": "OnPrompt",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "@OnPrompt(glob=None, when=None)",
+      "summary": "A handler run when the user's prompt arrives."
+    },
+    {
+      "name": "OnIdle",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "@OnIdle(when=None)",
+      "summary": "A handler run when the agent ends a turn with no step waiting."
+    },
+    {
+      "name": "Window",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "",
+      "summary": "A window, with .app and .title."
+    },
+    {
+      "name": "Job",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "",
+      "summary": "A job, Job[R], with .result, .error and .done."
+    },
+    {
+      "name": "ShResult",
+      "origin": "runa",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "",
+      "summary": "What Sh gives, with .ok, .out and .code; true when ok."
+    },
+    {
+      "name": "Notify",
+      "origin": "rollrook",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "Notify(title, body=\"\", level=\"info\") -> None",
+      "summary": "Post a notification in RollRook; level is info, warning or error."
+    },
+    {
+      "name": "AskUser",
+      "origin": "rollrook",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "AskUser(question, choices=None) -> str",
+      "summary": "Ask the user in RollRook and wait for the answer, one of choices when given."
+    },
+    {
+      "name": "ListEvents",
+      "origin": "rollrook",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "ListEvents(days=1) -> list[dict[str, str]]",
+      "summary": "The calendars' events from the start of today for days days: id, title, start, end, location, calendar, notes."
+    },
+    {
+      "name": "ListMail",
+      "origin": "rollrook",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "ListMail(query=None, limit=20, unread=False) -> list[dict[str, str]]",
+      "summary": "The mail, newest first: id, account, from, subject, date, snippet."
+    },
+    {
+      "name": "ReadMail",
+      "origin": "rollrook",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "ReadMail(id) -> dict[str, str]",
+      "summary": "One message whole: id, account, from, to, cc, subject, date, body."
+    },
+    {
+      "name": "range",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "range(stop) / range(start, stop, step=1)",
+      "summary": ""
+    },
+    {
+      "name": "len",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "len(x) -> int",
+      "summary": ""
+    },
+    {
+      "name": "str",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "str(x) -> str",
+      "summary": ""
+    },
+    {
+      "name": "int",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "int(x, base=10) -> int",
+      "summary": ""
+    },
+    {
+      "name": "float",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "float(x) -> float",
+      "summary": ""
+    },
+    {
+      "name": "bool",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "bool(x) -> bool",
+      "summary": ""
+    },
+    {
+      "name": "list",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "list(iterable) -> list",
+      "summary": ""
+    },
+    {
+      "name": "dict",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "dict(pairs, **kwargs) -> dict",
+      "summary": ""
+    },
+    {
+      "name": "tuple",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "tuple(iterable) -> tuple",
+      "summary": ""
+    },
+    {
+      "name": "enumerate",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "enumerate(iterable, start=0)",
+      "summary": ""
+    },
+    {
+      "name": "zip",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "zip(*iterables, strict=False)",
+      "summary": ""
+    },
+    {
+      "name": "min",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "min(iterable, default=…) / min(a, b, …)",
+      "summary": ""
+    },
+    {
+      "name": "max",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "max(iterable, default=…) / max(a, b, …)",
+      "summary": ""
+    },
+    {
+      "name": "sum",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "sum(iterable, start=0)",
+      "summary": ""
+    },
+    {
+      "name": "sorted",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "sorted(iterable, reverse=False) -> list",
+      "summary": ""
+    },
+    {
+      "name": "reversed",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "reversed(sequence)",
+      "summary": ""
+    },
+    {
+      "name": "any",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "any(iterable) -> bool",
+      "summary": ""
+    },
+    {
+      "name": "all",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "all(iterable) -> bool",
+      "summary": ""
+    },
+    {
+      "name": "abs",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "abs(x)",
+      "summary": ""
+    },
+    {
+      "name": "round",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "round(x, ndigits=None)",
+      "summary": ""
+    },
+    {
+      "name": "print",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "print(*values, sep=' ') -> None",
+      "summary": ""
+    },
+    {
+      "name": "isinstance",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "isinstance(x, type) -> bool",
+      "summary": ""
+    },
+    {
+      "name": "repr",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "repr(x) -> str",
+      "summary": ""
+    },
+    {
+      "name": "ValueError",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "ValueError(message)",
+      "summary": ""
+    },
+    {
+      "name": "TypeError",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "TypeError(message)",
+      "summary": ""
+    },
+    {
+      "name": "KeyError",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "KeyError(key)",
+      "summary": ""
+    },
+    {
+      "name": "IndexError",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "IndexError(message)",
+      "summary": ""
+    },
+    {
+      "name": "ZeroDivisionError",
+      "origin": "python",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "ZeroDivisionError(message)",
+      "summary": ""
+    },
+    {
+      "name": "List",
+      "origin": "typing",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "",
+      "summary": ""
+    },
+    {
+      "name": "Dict",
+      "origin": "typing",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "",
+      "summary": ""
+    },
+    {
+      "name": "Tuple",
+      "origin": "typing",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "",
+      "summary": ""
+    },
+    {
+      "name": "Optional",
+      "origin": "typing",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "",
+      "summary": ""
+    },
+    {
+      "name": "Union",
+      "origin": "typing",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "",
+      "summary": ""
+    },
+    {
+      "name": "Literal",
+      "origin": "typing",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "",
+      "summary": ""
+    },
+    {
+      "name": "Any",
+      "origin": "typing",
+      "fields": [],
+      "handler_only": false,
+      "shadowable": false,
+      "signature": "",
+      "summary": ""
+    }
+  ]
+}

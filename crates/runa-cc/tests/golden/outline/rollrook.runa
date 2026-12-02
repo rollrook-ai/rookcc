@@ -1,0 +1,11 @@
+from runa import Start
+from rollrook import AskUser, ListMail, Notify
+
+
+def triage() -> None:
+    unread = ListMail(query="invoice", unread=True)
+    answer = AskUser(f"Pay {len(unread)} invoices?", choices=["yes", "later"])
+    Notify("Triage done", answer)
+
+
+Start(triage)

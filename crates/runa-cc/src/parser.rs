@@ -29,9 +29,9 @@ impl<'a> Parser<'a> {
         "if", "import", "in", "is", "lambda", "nonlocal", "not", "or", "pass", "raise", "return",
         "try", "while", "with", "yield",
     ];
-    /// The module names a cookbook's module may not have: Runa's and Python's typing, which every
-    /// module imports by these names.
-    pub const PARSER_RESERVED_MODULES: [&'static str; 2] = ["runa", "typing"];
+    /// The module names a cookbook's module may not have: Runa's, RollRook's and Python's typing,
+    /// which every module imports by these names.
+    pub const PARSER_RESERVED_MODULES: [&'static str; 3] = ["runa", "typing", "rollrook"];
     /// The decorators that make a `def` a handler, each with its event.
     pub const PARSER_HANDLER_DECORATORS: [(&'static str, HandlerEvent); 5] = [
         ("OnStart", HandlerEvent::Start),
@@ -77,7 +77,7 @@ impl<'a> Parser<'a> {
     }
 
     /// Whether a word can name a module or a package: letters, digits and `_`, not starting with a
-    /// digit, not a keyword, and not `runa` or `typing`.
+    /// digit, not a keyword, and not `runa`, `rollrook` or `typing`.
     pub fn is_module_name(word: &str) -> bool {
         let mut list_chars = word.chars();
         list_chars
