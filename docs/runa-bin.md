@@ -1,15 +1,15 @@
-# runa-bin, version 5
+# runa-bin, version 6
 
-runa-bin is what runa-cc compiles a Runa program to, what runa-rt runs and what runa-gdb debugs. It is JSON. Every task and every handler is a *function*: a flat list of *instructions* with stable ids, so a run's place is always a function and an instruction. Values are typed (Python's `None`, `bool`, `int`, `float`, `str`, `list`, `dict`, `tuple`, and Runa's own `ShResult`, `Job`, `Window`, `Skill`, `Failure`); instructions read *expressions*, trees runa-rt evaluates at once with the evaluator of `crates/runa-eval`, which runa-cc also uses to compute globals. The Rust types are in `crates/runa-bin`; this page is the contract they implement. [python-syntax.md](python-syntax.md) is the language this compiles.
+runa-bin is what runa-cc compiles a Runa program to, what runa-rt runs and what runa-gdb debugs. It is JSON. Every task and every handler is a *function*: a flat list of *instructions* with stable ids, so a run's place is always a function and an instruction. Values are typed (Python's `None`, `bool`, `int`, `float`, `str`, `list`, `dict`, `tuple`, and Runa's own `ShResult`, `Job`, `Timer`, `Window`, `Skill`, `Failure`); instructions read *expressions*, trees runa-rt evaluates at once with the evaluator of `crates/runa-eval`, which runa-cc also uses to compute globals. The Rust types are in `crates/runa-bin`; this page is the contract they implement. [python-syntax.md](python-syntax.md) is the language this compiles.
 
-Version 5 replaces versions 1 to 4 outright: `RunaBin::from_json` reads version 5 only, and no reader reads both shapes.
+Version 6 is version 5 with timers: the instructions `sleep`, `timer` and `cancel`, the `timer` constant and the `timer` type. Nothing else differs, so a program that uses no timer is written as version 5, which runtimes that know only version 5 still run, and one that uses any is written as version 6 (`RunaBin::version_needed`: anything whose `op` is `sleep`, `timer` or `cancel`, or whose `type` is `timer`). `RunaBin::from_json` reads versions 5 and 6. Version 5 replaced versions 1 to 4 outright; no reader reads those.
 
 ## The file
 
 ```json
 {
   "format": "runa-bin",
-  "version": 5,
+  "version": 6,
   "compiler": "runa-cc 0.2.0",
   "sources": [ { "name": "main.runa", "hash": "sha256:…", "length": 412, "text": "…", "skills": [ … ] }, … ],
   "globals": [ … ],
@@ -24,7 +24,7 @@ Version 5 replaces versions 1 to 4 outright: `RunaBin::from_json` reads version 
 | Field | Is |
 |---|---|
 | `format` | always `"runa-bin"` |
-| `version` | `5` |
+| `version` | `6` for a program that uses timers, else `5` |
 | `compiler` | the compiler that wrote it |
 | `sources` | the files of the program, the entry first, then each module in the order first imported ([modules.md](modules.md)): the path from the cookbook root (the file name of a lone file, `null` for source from a string), `sha256:` and the SHA-256 of the UTF-8 bytes, the length in bytes, the text, and `skills`, the skills the file declares (left out when none): `[{"alias": "design", "path": "skills/frontend-design", "name": "frontend-design"}]`, `alias` the global that holds it, `path` its folder from the cookbook root (a dependency's after `@<dependency>/`), `name` its `SKILL.md`'s `name`, else its folder's. A *file index* is an index here |
 | `globals` | the globals of every module, the entry's first, then each module's in the order of `sources`; a `GlobalId` is an index here |
@@ -54,12 +54,13 @@ A **constant** is a value fixed in the file: a global, a literal, a parameter's 
 | `skill` | `name`, `path` | a `Skill` |
 | `sh_result` | `ok`, `out`, `code` (`-1` when the command did not exit on its own) | a `ShResult` |
 | `job` | `id`, the run's id for the job | a `Job` |
+| `timer` | `id`, the run's id for the timer | a `Timer` (version 6) |
 | `window` | `id` (the window host's), `app`, `title` | a `Window` |
 | `failure` | `failure` (the kind), `message`, `cause` (a failure constant, left out for none) | a `Failure` |
 
 The failure kinds are `Failure`, `ValueError`, `TypeError`, `KeyError`, `IndexError` and `ZeroDivisionError`. `Failure` is the base: an `except Failure` catches every kind.
 
-A **type** (`TypeSpec`), tagged by `type`, is what an annotation spells: `any`, `none`, `bool`, `int`, `float`, `str`, `list {item}`, `dict {key, value}`, `tuple {items}` (exactly these), `tuple_of {item}` (`tuple[T, ...]`), `union {options}`, `literal {values}` (constants), `range`, `sh_result`, `job {result}`, `window`, `skill`, `failure {failure}`. A `bool` is an `int` and an `int` a `float`; `list` checks every item; `literal` compares values with `==`.
+A **type** (`TypeSpec`), tagged by `type`, is what an annotation spells: `any`, `none`, `bool`, `int`, `float`, `str`, `list {item}`, `dict {key, value}`, `tuple {items}` (exactly these), `tuple_of {item}` (`tuple[T, ...]`), `union {options}`, `literal {values}` (constants), `range`, `sh_result`, `job {result}`, `timer` (version 6), `window`, `skill`, `failure {failure}`. A `bool` is an `int` and an `int` a `float`; `list` checks every item; `literal` compares values with `==`.
 
 ## Globals, rules, start and handlers
 
@@ -170,10 +171,13 @@ Every instruction is `{"id": n, "op": "<op>", …}`. Unless the table says other
 | `iter_start` | `dest`, `iterable` | keeps a cursor over the value in `dest`: a `list` walked live by index, as Python does; a `tuple`, `str`, `range` or a `dict`'s keys from a snapshot. A value that is not iterable raises `TypeError` |
 | `iter_next` | `iter`, `item`, `done` | a `for` loop's head: the cursor's next item goes into the target `item`, or, with none left, the run goes on at `done` |
 | `round_start` | `counter` | keeps 0 in `counter` |
-| `round` | `counter`, `max`, `done` | a `while` loop's head, before its condition: with `max` rounds begun, goes on at `done`; else counts one more round. Emitted only for a loop with `MaxRounds(n)` or whose condition or body holds a turn, a task call, `Async`, `Sh` or a window query (then `max` is 100) |
+| `round` | `counter`, `max`, `done` | a `while` loop's head, before its condition: with `max` rounds begun, goes on at `done`; else counts one more round. Emitted only for a loop with `MaxRounds(n)` or whose condition or body holds a turn, a task call, `Async`, `Sh`, a window query, `Sleep`, `After` or `Every` (then `max` is 100) |
 | `call` | `function`, `args`, `dest` | evaluates the arguments, one per parameter in order (the compiler filled in keywords and defaults), and pushes a frame for the task with copies of them in its first slots. When that frame ends, keeps a copy of what it returned in `dest` (`None` when it returned nothing) unless `dest` is `null`, and goes on; when it ends failed, raises its failure here |
 | `spawn` | `function`, `args`, `dest` | evaluates the arguments and starts the task with copies of them as a job, beside this frame, in a subagent (in turn, as `call`, where no subagent can be); keeps the `Job` in `dest` when it is not `null`, and records it as one of the frame's jobs. A failed job does not fail this frame |
 | `wait` | `jobs` | **yields** until the jobs (each value a `Job`), or with `null` every job the frame started, have ended |
+| `sleep` | `seconds` | **yields**, with no turn of the agent, until `seconds` (an `int` or `float`, 0 or more) have passed, then goes on. Timers that come due meanwhile run on top of the frame. Seconds below 0 or not finite raise `ValueError`, a value that is not a number `TypeError`. Version 6 |
+| `timer` | `function`, `args`, `seconds`, `every`, `dest` | evaluates the arguments, one per parameter in order, and the seconds, and sets a timer that runs the task with copies of them in the run's own agent, between its turns: once `seconds` from now, or, with `every`, every `seconds`, the first time `seconds` from now. Keeps the `Timer` in `dest` when it is not `null`, and goes on at once. Seconds below 0, not finite, or below 1 (`Op::TIMER_EVERY_MIN_SECONDS`) for `every` raise `ValueError`; a value that is not a number `TypeError`. Version 6 |
+| `cancel` | `timer` | cancels the timer (a `Timer`, else `TypeError`): it runs no more, a firing already running finishing. A timer that has run out or was cancelled is left as it is. Version 6 |
 | `return` | `value` | ends the frame as running out would, with the value (`null` for `None`) as what the caller's `call` keeps and a job's `result` |
 | `warn` | `text` | records the text, shown as text, as a warning in the trace and shows it to the user; the run carries on, with no turn of the agent's |
 | `raise` | `value`, `cause` | raises the failure `value` evaluates to (anything else raises `TypeError`), with `cause` (a `Failure` or `None`; left out for none) kept as its cause, shown in the trace |
@@ -182,7 +186,7 @@ Every instruction is `{"id": n, "op": "<op>", …}`. Unless the table says other
 | `defer_end` | | the end of a defer region: goes on with the frame's ending |
 | `decline` | | a handler whose `when=` does not hold: pops the frame with no defers, no rules and no trace of a run |
 
-Only `do`, `ask` and `wait` yield to the agent; everything between two of them runs at once.
+Only `do`, `ask`, `wait` and `sleep` yield; everything between two of them runs at once. How a runtime runs a timer's task, skips a firing that would overlap the last and keeps a run alive while timers are pending is [python-syntax.md](python-syntax.md#timers)'s and runa-rt's.
 
 **Limits.** runa-rt bounds the work done between two yields to 1,000,000 evaluation steps (`Budget::BUDGET_STEPS`; the evaluator counts one per node it evaluates and one per item a built-in, method or comprehension walks, and runa-rt adds one per instruction run), a `str` to 10 MB and a `list`, `dict` or `tuple` to 100,000 items. Past any of them it raises `Failure("the program computed too long without a step")` (or the size's message), which a `try` can catch. `Budget::reset` is called at each yield.
 
@@ -226,6 +230,9 @@ Nothing in a region leaves it: the compiler refuses `raise` and `Fail` in a bloc
 | `t(a, b=1)` / `x = t(a)` | `call` with `dest` `null` / a temporary |
 | `Async(t, a)` / `j = Async(t, a)` | `spawn` |
 | `Wait(j)` / `Wait()` | `wait` with those jobs / `null` |
+| `Sleep(s)` | `sleep` |
+| `After(s, t, a)` / `t1 = Every(s, t, a)` | `timer` with `every` `false` / `true`, `dest` `null` / a temporary then `assign` |
+| `Cancel(t1)` | `cancel` |
 | `if` … `elif` … `else` | each condition's branches, its body, `jump` to the end |
 | `for x in v` | `iter_start`, head: `iter_next`, body, `jump` head |
 | `while MaxRounds(n) and c` | `round_start`, head: `round`, c's branches, body, `jump` head |
@@ -237,7 +244,7 @@ Nothing in a region leaves it: the compiler refuses `raise` and `Fail` in a bloc
 | `@Defer def …` | `defer` capturing nothing, and a region holding the block's body |
 | a handler's `when=` | its branches, `decline`, the body |
 
-A condition holding no step is one `branch` on the whole expression. One holding a step lowers to branches, left to right, evaluating no more than needed (`a and b` takes `b`'s step only when `a` holds); each step goes into a temporary slot that the `branch` tests. In any other expression, each step (a turn, a task call, `Async`, `Sh`, a window query), and each `and`, `or`, conditional or comprehension holding one, becomes its instructions into a temporary slot, in the order written, and the rest of the expression reads those slots. A comprehension holding `Async` lowers to loops of `iter_start`, `iter_next`, `spawn` and `assign`.
+A condition holding no step is one `branch` on the whole expression. One holding a step lowers to branches, left to right, evaluating no more than needed (`a and b` takes `b`'s step only when `a` holds); each step goes into a temporary slot that the `branch` tests. In any other expression, each step (a turn, a task call, `Async`, `After`, `Every`, `Sh`, a window query), and each `and`, `or`, conditional or comprehension holding one, becomes its instructions into a temporary slot, in the order written, and the rest of the expression reads those slots. A comprehension holding `Async` lowers to loops of `iter_start`, `iter_next`, `spawn` and `assign`.
 
 ## The source map
 
@@ -257,14 +264,14 @@ A condition holding no step is one `branch` on the whole expression. One holding
 | Field | Is |
 |---|---|
 | `span` | the task or handler as written, body included |
-| `statements` | every statement, by `StatementId`: its kind (`do`, `assign`, `if`, `elif`, `for`, `while`, `call`, `async`, `wait`, `break`, `continue`, `warn`, `fail`, `return`, `defer`, `condition` for a handler's `when=`, `end` for the end of a body or of a defer region, `print`, `raise`, `sh`, `expr`, `try`, `except`, `else`, `finally`), its span (a block opener's first line only), and the instructions it begins at: its first, and for a loop its head too |
+| `statements` | every statement, by `StatementId`: its kind (`do`, `assign`, `if`, `elif`, `for`, `while`, `call`, `async`, `wait`, `sleep`, `timer` for `After` or `Every` as a statement, `cancel`, `break`, `continue`, `warn`, `fail`, `return`, `defer`, `condition` for a handler's `when=`, `end` for the end of a body or of a defer region, `print`, `raise`, `sh`, `expr`, `try`, `except`, `else`, `finally`), its span (a block opener's first line only), and the instructions it begins at: its first, and for a loop its head too |
 | `instructions` | one per instruction: its span (a turn, a call or a command inside a statement has its own; others their statement's) and its statement |
 | `locals` | each named slot, with the type the compiler infers for it (`list[str]`, `Any` when it does not know) and the instructions `[from, to)` where its name reads it: the whole function, as Python scopes names |
 | `regions` | the `Defer` each region came from |
 
 ## What runtime state refers to
 
-A run's state needs no syntax tree: a stack of frames, each its function, `pc` (the next instruction, or the one it yields at), its `runa_eval::Frame` (slots and heap), its error and result, its kept defers with their captured copies, its jobs and its ending, plus the run's pending yield, handler queue and jobs, and the hashes of `sources`. A state saved against one set of hashes is not resumed against another.
+A run's state needs no syntax tree: a stack of frames, each its function, `pc` (the next instruction, or the one it yields at), its `runa_eval::Frame` (slots and heap), its error and result, its kept defers with their captured copies, its jobs and its ending, plus the run's pending yield, handler queue, jobs and timers, and the hashes of `sources`. A state saved against one set of hashes is not resumed against another.
 
 ## How the debugger maps a run back
 

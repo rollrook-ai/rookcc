@@ -29,11 +29,12 @@ A Runa name used without being imported is refused: `Do is not imported here; ad
 |---|---|---|
 | `runa`: agent turns | `Do`, `Ask`, `AskText`, `AskList`, `AskChoice`, `AskWindow`, `AskWindows` | **yes**, one turn each |
 | `runa`: jobs | `Async` (starts a subagent), `Wait` (yields until jobs end) | `Wait` yields; the job's own turns are its subagent's |
+| `runa`: timers | `Sleep` (yields for a time), `After`, `Every` (run a task later), `Cancel` | no; the task a timer runs takes this agent's turns |
 | `runa`: outside the program, no agent | `Sh`, `GetWindows`, `GetWindow`, `StageWindows` | no |
 | `runa`: notes and failure | `Warn`, `Fail`, `Failure` | no |
 | `runa`: declarations | `Rule`, `Skill`, `Start`, `Defer`, `MaxRounds` | no |
 | `runa`: handler decorators | `OnStart`, `OnEdit`, `OnCommand`, `OnPrompt`, `OnIdle` | no |
-| `runa`: types | `Window`, `Job`, `ShResult`, `Skill`, `Failure` | — |
+| `runa`: types | `Window`, `Job`, `ShResult`, `Timer`, `Skill`, `Failure` | — |
 | Python built-ins, no import | `range` `len` `str` `int` `float` `bool` `list` `dict` `tuple` `enumerate` `zip` `min` `max` `sum` `sorted` `reversed` `any` `all` `abs` `round` `print` `isinstance` | no, evaluated by runa-rt |
 | Python exceptions, no import | `ValueError` `TypeError` `KeyError` `IndexError` `ZeroDivisionError` | no |
 | `typing` | `List` `Dict` `Tuple` `Optional` `Union` `Literal` `Any` | — |
@@ -81,6 +82,7 @@ Do(f"Tag release {version} and push the tag.")
 | `tuple[…]` | `(a, b)`, `a, b` | immutable; from unpacking, `zip`, `enumerate`, `dict.items` |
 | `ShResult` | `Sh(…)` | `.ok: bool`, `.out: str`, `.code: int`; true when `.ok` |
 | `Job[T]` | `Async(…)` | `.result: T`, `.error: str`, `.done: bool` |
+| `Timer` | `After(…)`, `Every(…)` | no fields; `Cancel(timer)` stops it |
 | `Window` | window functions | `.app: str`, `.title: str` |
 | `Skill` | `Skill(…)` | no fields |
 | `Failure` | caught by `except` | `.message: str`; `str(failure)` is the message |
@@ -156,8 +158,9 @@ def pick(chats: list[Window]) -> Optional[Window]:
 | `AskWindows(…)`, `GetWindows(…)`, `StageWindows()` | `list[Window]` |
 | `Sh(…)` | `ShResult` |
 | `Async(task, …)` | `Job[R]`, `R` the task's return type |
+| `After(seconds, task, …)`, `Every(seconds, task, …)` | `Timer` |
 | `Skill(…)` | `Skill` |
-| `Do`, `Warn`, `Wait`, `Rule`, `print` | `None` |
+| `Do`, `Warn`, `Wait`, `Sleep`, `Cancel`, `Rule`, `print` | `None` |
 | `Fail` | never returns |
 | a task with no `return value` | `None` (today, empty text) |
 
@@ -465,6 +468,41 @@ Do(f"Tests say: {tests_job.result}")
 ```
 
 `Async(task, *args, **kwargs)` starts the task in a subagent and gives a `Job[R]`. `Async(tests("web-app"))` is refused (RL0044, "this runs tests now; write Async(tests, \"web-app\")"). `Wait(a, b)` waits for those jobs and `Wait()` for every job the task started (RL0113 on a non-job). `async def`, `await`, `async for` and `async with` are refused (proposed RL0046, "a job is a separate agent: Async(task, …), then Wait(job)"). *Python reads* `async` as cooperative tasks in one thread, which Runa's jobs are not.
+
+### Timers
+
+```python
+from runa import After, Ask, Cancel, Do, Every, Sh, Sleep, Start, Timer
+
+def watch(pr: int):
+    poll: Timer = Every(300, check_ci, pr)
+    After(3600, remind, f"PR {pr} has waited an hour for review.")
+    Do(f"Open PR {pr} and say what it changes.")
+    Sleep(90)
+    Do(f"Read the first review comments on PR {pr}.")
+    if Ask(f"Is PR {pr} merged?"):
+        Cancel(poll)
+
+def check_ci(pr: int):
+    if not Sh(f"gh pr checks {pr}"):
+        Do(f"The CI of PR {pr} failed; find out why and fix it.")
+
+def remind(text: str):
+    Do(text)
+
+Start(watch)
+```
+
+- **`Sleep(seconds)`** waits at least that long, then the task goes on: no turn of the agent's, and nothing is told it. `seconds` is an `int` or `float` of 0 or more. A timer that comes due while the task sleeps still runs.
+- **`After(seconds, task, *args, **kwargs)`** runs `task(*args, **kwargs)` once, `seconds` from now, and gives a `Timer`. **`Every(seconds, task, *args, **kwargs)`** runs it every `seconds`, the first time `seconds` from now, until it is cancelled; its interval is at least 1 second. The arguments are evaluated and copied when the timer is set, as `Async`'s are.
+- **Where the task runs:** in the run's own agent, the session's, even when the timer was set inside a job, between its turns, as a handler does. When it comes due it is queued and runs before the program's next instruction: if the agent is in a turn, as that turn ends; while the program sleeps, or has nothing left to do, at once. A timer's task takes the agent's turns like any task and may set or cancel timers itself.
+- **No overlap:** two firings of one timer never run at once. One that comes due while the timer's last firing is still queued or running is skipped, and the trace says so. An `Every` that missed several periods runs once and keeps its schedule: it is next due at the first period boundary after now.
+- **`Cancel(timer)`** stops a timer. Cancelling one that has run out or was cancelled already does nothing, and a firing already running finishes.
+- **Lifetime:** a timer outlives the task that set it. A run ends when its start task has returned and no timer is pending, every `After` having run and every `Every` cancelled; or when a failure no `try` catches fails it, a timer's task included, as a handler's does; or when it is stopped (`runa-rt run stop`). `Wait()` waits for jobs only, never for timers.
+- **Checks:** a timer names a task the way `Async` does. `After(5, check("ci"))` is refused (RL0044, "this runs check now; write After(5, check, …)"), as is `After(check, 5)` (RL0140, the seconds come first). The task must be one the module can call, with arguments that fit it (RL0105, RL0119); a handler is not run by a timer (RL0105). The seconds must be a number (RL0140), and when they are written as a constant, a literal or a global, 0 or more, at least 1 for `Every` (RL0141). `Cancel` takes a `Timer` (RL0139). `After` and `Every` may stand wherever `Async` may but in a comprehension: not in an f-string's braces (RL0031), a comprehension (RL0051), a handler's `when=` (RL0031) or a global (RL0136); `Sleep` and `Cancel` stand only as statements. A `while` loop whose body sleeps or sets a timer is bounded as one with a step is.
+- **At run time** seconds below 0, not finite, or below 1 for `Every` raise `ValueError`; seconds that are not a number raise `TypeError`, as does `Cancel` of what is not a `Timer`. A `Timer` shows as `Timer('t1')`.
+
+*Python reads* `After` and `Every` as `threading.Timer` and `sched` do, but nothing here runs beside the task: a timer's task waits for the agent to be between turns, and so does the task that set it while the timer's task runs.
 
 ### Built-in values
 

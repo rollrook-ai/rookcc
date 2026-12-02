@@ -52,6 +52,17 @@ What runa-cc decides where [python-syntax.md](python-syntax.md), the language's 
 - **A global is frozen**: changing one by a method (`LANES.append(…)`) or an item (`RETRIES["x"] = 1`) through its name is RL0137, and reading one gives a copy, so a task changing a list it read from a global changes only its copy.
 - **`when=` is evaluated lazily**, each time the event happens; it may hold an agent turn but no task call or `Async` (RL0031).
 
+## Timers
+
+The design gave `Sleep`, `After`, `Every` and `Cancel`; these are what the compiler and runa-rt decided where it was silent.
+
+- **The seconds come first**, before the task: `After(5, check, "ci")`. A task named first (`After(check, 5)`) is RL0140 with that hint, and a call in either place (`After(5, check("ci"))`) is RL0044.
+- **The shortest interval of `Every` is 1 second** (`Op::TIMER_EVERY_MIN_SECONDS`). A constant below it, a literal or a global, is RL0141 at compile time, as are negative constant seconds of `After` and `Sleep`; seconds computed at run time are checked there, raising `ValueError`.
+- **A firing due while the timer's last firing is still queued or running is skipped**, not queued behind it, and an `Every` that missed several periods runs once and stays on its schedule, next due at the first period boundary after now. So a slow task, or an agent in a long turn, never builds a backlog of firings.
+- **`After` and `Every` are steps where they stand**: they may be assigned, passed or kept in a list, as `Async` may, but not in a comprehension (RL0051, unlike `Async`), an f-string, a handler's `when=` or a global. `Sleep` and `Cancel` stand only as statements. A `while` loop whose body sleeps or sets a timer gets the 100-round bound of a loop with a step.
+- **Time is the run's inputs' time.** Runa still has no clock a program reads; a timer comes due by the time an input to the run arrived, which the event log records, so a replay or a fork fires the same timers at the same points.
+- **A program that uses timers is runa-bin 6**, every other one runa-bin 5, so a runtime that knows only version 5 still runs every program it could run before.
+
 ## Calling runa-cc from roost
 
 Until there are Python bindings, roost can run `runa-cc build - --format json -o -` with a lone program's source on stdin (or `runa-cc build <dir> --format json -o -` for a cookbook it has written out), reading the runa-bin from stdout and the diagnostics report from stderr (or `runa-cc check - --format json` to check only), and map the first error's `span.start` onto its own error type, or return every diagnostic.
