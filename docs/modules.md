@@ -1,6 +1,6 @@
 # Cookbooks and modules
 
-A Runa program can span many files. A **cookbook** is a directory with a `cookbook.toml` at its root; each `.runa` file in it is a **module**, and a module uses another's tasks and globals by importing it, as Python does ([python-syntax.md](python-syntax.md#imports)). A single `.runa` file with no `cookbook.toml` around it is still a program of its own, as before. This page is the contract runa-cc, runa-rt, runa-gdb, roost, RollRook, the VS Code extension and `npx cookbooks` build to.
+A Runa program can span many files. A **cookbook** is a directory with a `cookbook.toml` at its root; each `.runa` file in it is a **module**, and a module uses another's tasks and globals by importing it, as Python does ([python-syntax.md](python-syntax.md#imports)). A single `.runa` file with no `cookbook.toml` around it is still a program of its own, as before. This page is the contract runa-cc, runa-rt, runa-gdb, roost, RollRook, the VS Code extension and `npx @rollrook-ai/cookbooks` build to.
 
 ## The manifest
 
@@ -22,9 +22,9 @@ local-helper = { path = "../local-helper" }
 | `cookbook.version` | semver |
 | `cookbook.description` | one line |
 | `cookbook.entry` | the module whose `start` the cookbook runs, a path from the root; `main.runa` when left out |
-| `dependencies.<name>` | another cookbook this one imports, by `git` and `ref` (a tag, branch or commit) or by `path`; `npx cookbooks` fetches it, and the compiler is handed it already fetched (below) |
+| `dependencies.<name>` | another cookbook this one imports, by `git` and `ref` (a tag, branch or commit) or by `path`; `npx @rollrook-ai/cookbooks` fetches it, and the compiler is handed it already fetched (below) |
 
-runa-cc reads `[cookbook]` and the names under `[dependencies]`; the rest is `npx cookbooks`'. An unknown key is a warning (RL0903), not an error. The manifest names no skills: a cookbook's skills are the folders its modules reference ([below](#skills)), and a `[skills]` table, which listed them before, is refused (RL0134). `cookbook.name` is required, and a value of the wrong kind or form (a name, version, description or entry not as the table says, a dependency name that cannot name a cookbook) is refused (RL0129); a manifest that does not parse as TOML is refused (RL0027).
+runa-cc reads `[cookbook]` and the names under `[dependencies]`; the rest is `npx @rollrook-ai/cookbooks`'. An unknown key is a warning (RL0903), not an error. The manifest names no skills: a cookbook's skills are the folders its modules reference ([below](#skills)), and a `[skills]` table, which listed them before, is refused (RL0134). `cookbook.name` is required, and a value of the wrong kind or form (a name, version, description or entry not as the table says, a dependency name that cannot name a cookbook) is refused (RL0129); a manifest that does not parse as TOML is refused (RL0027).
 
 ## Modules
 
@@ -63,7 +63,7 @@ A module declares a skill as a global whose whole value is `Skill(path)`, the pa
 - The path is followed from the directory of the module's file (`./` may begin it, `..` goes up one). It stays inside the cookbook: an absolute path or one above the root is refused (RL0133). The folder must be there (RL0131) and hold a `SKILL.md` (RL0132); a git submodule not checked out is an empty folder. `SkillFolder::resolve` in `crates/runa-cc/src/skills.rs` does all of it, and gives the diagnostic at the path.
 - Where a skill comes from and at which version is git's: it is usually a git submodule under `skills/`, pinned at a commit by `.gitmodules` and the cookbook's tree. The manifest says nothing of it.
 - A skill's **name** is its `SKILL.md` front matter's `name`, else its folder's last name, with a warning (RL0908): the name `npx skills` installs it under, and so the name the agent has it by. The global's value is the constant `{"type": "skill", "name", "path"}`.
-- Each module keeps its linked skills (`Module::list_skills`). The outline lists them per file, and every folder the cookbook's own modules declare once, for `npx cookbooks` to install ([outline.md](outline.md)); runa-bin records each file's in its source's `skills` ([runa-bin.md](runa-bin.md#the-file)).
+- Each module keeps its linked skills (`Module::list_skills`). The outline lists them per file, and every folder the cookbook's own modules declare once, for `npx @rollrook-ai/cookbooks` to install ([outline.md](outline.md)); runa-bin records each file's in its source's `skills` ([runa-bin.md](runa-bin.md#the-file)).
 - `@name` in text is plain text: an `@word` naming a skill the module declares is warned of (RL0909), with the f-string to write instead.
 
 ## What each module brings to the program

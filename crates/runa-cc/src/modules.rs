@@ -398,7 +398,7 @@ impl<'c> Linker<'c> {
         }
         let note = self.missing_seen(cookbook_index, &first).map(|declared| {
             format!(
-                "the dependency {declared} is declared in cookbook.toml but not fetched: hand it over with --dep {declared}=<dir>, or fetch it into .cookbooks/{declared} with npx cookbooks"
+                "the dependency {declared} is declared in cookbook.toml but not fetched: hand it over with --dep {declared}=<dir>, or fetch it into .cookbooks/{declared} with npx @rollrook-ai/cookbooks"
             )
         });
         self.unknown_module(id, import, note);

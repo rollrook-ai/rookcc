@@ -549,7 +549,7 @@ impl Cookbook {
     }
 
     /// Read `cookbook.toml`, if there is one, reporting what does not parse, values of the wrong
-    /// kind or form, and keys runa-cc and `npx cookbooks` do not know.
+    /// kind or form, and keys runa-cc and `npx @rollrook-ai/cookbooks` do not know.
     fn read_manifest(&mut self) {
         let Some(text) = self.read(Self::COOKBOOK_MANIFEST) else {
             return;
